@@ -1,0 +1,250 @@
+#hud.storyScene > :not(header, #opening, #inspect, #discovery),
+#hud.speaking :is(#objective, #waypoint),
+#hud.storyScene header .brand {
+  display: none;
+}
+#opening,
+#discovery {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#opening {
+  background: linear-gradient(90deg, #071d17e8, #091d16bd 22%, #12241900 63%);
+  padding: 0 7vw;
+  align-items: start;
+}
+#hud.storyScene header {
+  justify-content: flex-end;
+  z-index: 1;
+}
+#opening h2 {
+  max-width: 8em;
+  font-size: clamp(34px, 5.4vw, 88px);
+  line-height: 1.05;
+  margin: 18px 0;
+}
+#opening p {
+  font:
+    clamp(16px, 1.55vw, 23px)/1.52 Georgia,
+    serif;
+  max-width: min(19em, 40vw);
+  color: #ffefcd;
+}
+.chapterLabel {
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.chapterLabel:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  transform: rotate(45deg);
+  outline: 1px solid;
+  outline-offset: 2px;
+  margin-left: 3px;
+}
+#opening button,
+#continue,
+#inspect {
+  pointer-events: auto;
+  margin-top: 30px;
+  color: #1b2b21;
+  border: 1px solid #ffeba9;
+  border-radius: 7px;
+  background: linear-gradient(#ffe4a2, #e2b568);
+  padding: 10px 18px;
+  box-shadow: 0 5px 20px #10090040;
+  font-weight: 700;
+}
+#opening button:hover,
+#continue:hover,
+#inspect:hover {
+  filter: brightness(1.12);
+}
+#opening kbd,
+#continue kbd,
+#inspect kbd {
+  margin-right: 7px;
+  background: #28372b;
+  color: #ffe3a6;
+  text-shadow: none;
+}
+#objective {
+  position: absolute;
+  top: clamp(90px, 14vh, 130px);
+  left: var(--space);
+  padding: 13px 24px 14px 16px;
+  max-width: calc(100vw - var(--space) * 2);
+  background: linear-gradient(100deg, #071e18ed, #0e281fc9);
+  border-left: 2px solid #edc77e;
+  border-radius: 0 6px 6px 0;
+}
+#objective .chapterLabel {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+}
+#objective strong {
+  display: block;
+  margin: 6px 0 3px;
+  font-size: 17px;
+}
+#objective small {
+  font-size: 13px;
+  color: #f3dcab;
+}
+#waypoint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  filter: drop-shadow(0 2px 3px #271500);
+}
+#waypoint i {
+  display: block;
+  width: 13px;
+  height: 13px;
+  background: #ffd376;
+  transform: rotate(45deg);
+  margin: 0 auto 9px;
+  outline: 1px solid #fff0c6;
+  outline-offset: 2px;
+}
+#waypoint.edge i {
+  transform: rotate(var(--bearing));
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+  width: 21px;
+  height: 21px;
+}
+#waypoint span {
+  font-size: 12px;
+  font-weight: bold;
+  color: #fff4d3;
+  background: #122b22cf;
+  border-radius: 12px;
+  padding: 2px 8px;
+}
+#inspect {
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#discovery {
+  align-items: center;
+  background: #070e0bcb;
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  overflow: auto;
+  padding: 24px 0;
+  justify-content: safe center;
+}
+.paper {
+  color: #492b19;
+  width: min(92vw, 790px);
+  padding: clamp(18px, 3vw, 44px);
+  background: radial-gradient(ellipse, #ffedc5, #f3d49a 75%, #d6ae6c);
+  box-shadow:
+    0 12px 45px #060803aa,
+    inset 0 0 34px #84390c36;
+  outline: 1px solid #75410f66;
+  outline-offset: -9px;
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 16px;
+  align-items: center;
+  text-shadow: none;
+  margin-bottom: 28px;
+}
+.paper .chapterLabel {
+  color: #905119;
+}
+.paper h2 {
+  margin-top: 18px;
+  font-size: clamp(20px, 2vw, 28px);
+}
+.paper p {
+  font:
+    clamp(15px, 1.27vw, 19px)/1.45 Georgia,
+    serif;
+  margin-top: 12px;
+}
+.paper .signature {
+  font-style: italic;
+}
+.paper figure {
+  margin: 0;
+  text-align: center;
+}
+.paper img {
+  width: 100%;
+  max-height: 35vh;
+  transform: rotate(3deg);
+  filter: drop-shadow(2px 5px 6px #6437144a);
+}
+.paper figcaption {
+  font-size: 13px;
+  font-weight: bold;
+}
+#discovery > h2 {
+  font-size: clamp(19px, 3vw, 36px);
+  margin-top: 8px;
+  text-align: center;
+}
+#continue {
+  margin-top: 15px;
+}
+@media (max-width: 620px) {
+  #opening {
+    background: linear-gradient(0deg, #071d17ed 10%, transparent 85%);
+    justify-content: flex-end;
+    padding-bottom: 7vh;
+  }
+  #opening h2,
+  #opening p {
+    max-width: 90vw;
+  }
+  .paper {
+    grid-template-columns: 1fr;
+  }
+  .paper img {
+    max-height: 20vh;
+  }
+  #objective {
+    top: 78px;
+    padding: 10px 12px;
+  }
+  #objective strong {
+    font-size: 15px;
+  }
+  #objective small {
+    font-size: 12px;
+  }
+  #inspect {
+    bottom: 25%;
+  }
+}
+@media (max-height: 520px) {
+  #opening button {
+    margin-top: 14px;
+  }
+  #objective {
+    top: 70px;
+    padding: 7px 10px;
+  }
+  #objective .chapterLabel {
+    display: none;
+  }
+  #objective strong {
+    margin: 0;
+  }
+}

@@ -124,7 +124,15 @@ test('walk into and back out of all homes, stop player and camera at rear wall',
     start(...entry)
     follow(threshold(p), [p.x, p.z])
     const dir = new Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw))
-    const distance = sim.cameraLimit(new Vector3(p.x, height(p.x, p.z) + 1.55, p.z), dir, 6)
+    const eye = new Vector3(p.x, height(p.x, p.z) + 1.55, p.z)
+    if (p === plots[0]) {
+      const cabinet = sim.cameraLimit(eye, dir, 6)
+      assert.ok(cabinet > 2.18 && cabinet < 2.28, 'cabinet ' + cabinet)
+      // Check the exposed wall beside the new cabinet as well.
+      eye.x += 1.42 * Math.cos(p.yaw)
+      eye.z -= 1.42 * Math.sin(p.yaw)
+    }
+    const distance = sim.cameraLimit(eye, dir, 6)
     assert.ok(distance > p.d / 2 - 0.6 && distance < p.d / 2, p.name + ' wall ' + distance)
     for (let i = 0; i < 60; i++) sim.tick(dir.x, -dir.z, 0, true, false)
     assert.ok(Math.hypot(sim.feet.x - p.x, sim.feet.z - p.z) < p.d / 2, p.name)

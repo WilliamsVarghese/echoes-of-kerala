@@ -1,9 +1,10 @@
 import type { VillageLife } from '../life/VillageLife.ts'
 import type { Input } from '../input.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
+import type { ChapterOne } from '../story/ChapterOne.ts'
 import './dialogue.css'
 
-export function createDialogue(input: Input, life: VillageLife, bike: Bicycle) {
+export function createDialogue(input: Input, life: VillageLife, bike: Bicycle, story: ChapterOne) {
   const hud = document.querySelector<HTMLElement>('#hud')!
   hud.insertAdjacentHTML(
     'beforeend',
@@ -14,6 +15,7 @@ export function createDialogue(input: Input, life: VillageLife, bike: Bicycle) {
       <button id="leave"><kbd>F</kbd> Leave</button>
     </div>
     <p aria-live="polite"></p>
+    <button id="storyQuestion" hidden><kbd>3</kbd> What did Grandfather leave me?</button>
     <div class="topics">
       <button><kbd>1</kbd><span></span></button>
       <button><kbd>2</kbd><span></span></button>
@@ -24,6 +26,16 @@ export function createDialogue(input: Input, life: VillageLife, bike: Bicycle) {
   const who = talk.querySelector('span')!
   const panel = hud.querySelector<HTMLElement>('#conversation')!
   const line = panel.querySelector('p')!
+  const question = panel.querySelector<HTMLButtonElement>('#storyQuestion')!
+  function askStory() {
+    if (!story.canAsk && question.hidden) return
+    if (story.ask() || story.stage === 'return') {
+      line.textContent =
+        'I helped him hide a little teak box. Back in your room, slide the sunset painting beside your bed to the left. He wanted you to find it yourself.'
+      topics.forEach((b) => b.setAttribute('aria-pressed', 'false'))
+    }
+  }
+  question.onclick = askStory
   const topics = panel.querySelectorAll<HTMLButtonElement>('.topics button')
   function close() {
     life.end()
@@ -41,6 +53,7 @@ export function createDialogue(input: Input, life: VillageLife, bike: Bicycle) {
   function open() {
     if (!life.begin(bike)) return
     const person = life.speaker!.person
+    question.hidden = !story.canAsk
     input.dialogue(true)
     talk.hidden = true
     panel.hidden = false
@@ -48,6 +61,9 @@ export function createDialogue(input: Input, life: VillageLife, bike: Bicycle) {
     panel.querySelector('#speaker')!.textContent = person.name
     panel.querySelector('#occupation')!.textContent = person.role
     line.textContent = life.line
+    if (story.canAsk)
+      line.textContent =
+        'Arjun! Seeing you on that bicycle takes me back. Your grandfather made me promise to tell you something when you rode out here.'
     topics.forEach((button, i) => {
       button.querySelector('span')!.textContent = person.topics[i][0]
       button.setAttribute('aria-pressed', 'false')
@@ -61,6 +77,7 @@ export function createDialogue(input: Input, life: VillageLife, bike: Bicycle) {
     if (code === 'KeyF' || code === 'Escape') life.speaker ? close() : open()
     else if (code === 'Digit1' || code === 'Numpad1') ask(0)
     else if (code === 'Digit2' || code === 'Numpad2') ask(1)
+    else if (code === 'Digit3' || code === 'Numpad3') askStory()
     else return false
     return true
   }

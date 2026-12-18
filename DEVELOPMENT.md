@@ -1,14 +1,20 @@
 # Echoes of Kerala – The Hidden Treasure
 
-## Phase 4 · NPCs and village life
+## Phase 5 · Chapter 1 — An Ordinary Day
 
-Last checked 18 December 2026. The game starts outside Arjun’s house in the southwest. A single 224 m east–west by 288 m north–south terrain connects the coast, 15 furnished homes, market, paddy fields, four bridges, temple and forest. Coordinates are in metres. North is negative Z and west is negative X.
+Last checked 18 December 2026. The game starts in Arjun’s bedroom in the southwest. A single 224 m east–west by 288 m north–south terrain connects the coast, 15 furnished homes, market, paddy fields, four bridges, temple and forest. Coordinates are in metres. North is negative Z and west is negative X.
 
-**First conversation** — Approach Madhavan, the elder beside the garden gate. He waits for about 18 seconds before setting off along the lane. Walk within 2.8 m and press F or click the prompt. Choose a question with 1 or 2, then press F or Esc to leave. Mint dots on the trail map track nearby villagers. Use `?start=elder` in development for a repeatable close-up.
+### Play the opening chapter
 
-[See the conversation with Madhavan](docs/screenshots/conversation.png)
+1. Press **Enter** or click **Wake up**. Arjun sits up and the camera settles behind him. Use WASD to cross the room. Holding W from the initial view takes him through the open doors.
+2. Find the bicycle just off the veranda and press **E** beside it. Follow the gold marker north into the village. Use W to pedal, A and D to steer and Space to brake. If you step off early, the objective points back to the bicycle.
+3. Follow the marker to Madhavan. Press **E** to stop and dismount, walk close and press **F**. Choose **3** to ask about Grandfather. His other two questions still work. Leaving early lets you come back for the clue.
+4. Return home by bicycle or on foot. Inside the bedroom, approach the sunset painting and press **F** to slide it aside. Press **F** again to open the box. Esc at the closed box backs out without losing the discovery.
+5. Read the letter and inspect the torn map. The message “A forgotten treasure awaits.” marks the Chapter 2 unlock. Continue exploring with **F** or **Esc**. Return to the open box to reread both items.
 
-**First ride** — Walk through the gate towards the bicycle on the right of the veranda. Press E when the prompt appears. Pedal onto the road and follow it north. At the bend, take the western fork for the beach or continue north for the houseboats. Press E again to brake and step off. The bicycle stays where you park it until reset or reload.
+Progress lasts for the current play session. Restarting Chapter I from the pause menu or reloading resets the story, bicycle and villagers. The Chapter 2 unlock is recorded in memory. The next playable chapter, inventory, temple puzzle and permanent saves are future work.
+
+[Opening scene](docs/screenshots/chapter-one.png) · [Hidden box](docs/screenshots/hidden-box.png) · [Letter and map](docs/screenshots/letter-and-map.png)
 
 ### Run locally
 
@@ -16,7 +22,7 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 
 | Command | Purpose |
 | --- | --- |
-| `npm.cmd test` | Run the simulation, navigation, conversation, camera and asset tests with tsx |
+| `npm.cmd test` | Run the chapter, simulation, navigation, conversation, camera and asset tests with tsx |
 | `npm.cmd run model` | Regenerate the bundled Arjun GLB after changing the source rig or clips |
 | `npm.cmd run optimize -- source.glb new-output.glb` | Compress a self-contained GLB into a new file. Keep the original for editing |
 | `npm.cmd run build` | Check TypeScript, build into dist and compress the production copy of Arjun when smaller |
@@ -26,10 +32,12 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 
 | Input | Action |
 | --- | --- |
+| Enter or click Wake up | Start Chapter I |
 | WASD | Walk relative to the camera |
 | Hold Shift | Run |
 | Space | Jump |
-| F on foot | Talk to the closest visible villager within reach |
+| F on foot | Talk to a nearby villager or use the highlighted story object |
+| 3 during Madhavan’s story conversation | Ask about Grandfather’s box |
 | 1 / 2 or click a topic | Ask either question during a conversation |
 | F / Esc or click Leave | Finish talking and return to play |
 | E | Mount when grounded within 2 m of the bicycle, or stop and dismount |
@@ -42,9 +50,18 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 | C | Smoothly centre the view behind Arjun or the bicycle. Manual look cancels the turn |
 | Click the scene | Request pointer capture where supported |
 | Wheel | Zoom |
-| Escape or pause icon | Pause, release the pointer, adjust sensitivity or render quality, resume or return to spawn |
+| Escape or pause icon | Pause, release the pointer, adjust sensitivity or render quality, resume or restart Chapter I |
 
 The compass follows the camera. The circular trail map keeps north at the top. Its arrow shows the viewing direction. The walking guide fades after movement and reappears after resuming. The riding guide and speed display stay visible while cycling. Smaller windows hide secondary labels to keep the view clear.
+
+### Phase 5 implementation and verification
+
+- `src/story/ChapterOne.ts` tracks the chapter at the same fixed step as movement. Progress depends on moving across the floor, passing the veranda threshold, mounting, riding into the village, choosing the elder’s story question and inspecting the cabinet in person. Animation timers only control the rise, sliding panel and hinged lid.
+- `src/story/StoryView.ts` coordinates the bedroom and inspection cameras with Arjun’s articulated wake-up pose and folding coverlet. `src/world/regions/heirloom.ts` builds the shutters, teak cabinet, painting, brass-bound box and sealed letter in the existing house. The cabinet blocks the player and the camera. Inspection checks the room boundary, grounded state, bicycle, distance and BVH sight line.
+- `src/ui/story.ts` provides prompts, directions and a rereadable letter with an original [map fragment](public/fragment.svg). The gold diamond follows Madhavan’s position. He walks his normal route and waits at the fork while the clue is pending. He takes priority within clear talking range so a passing villager cannot intercept the story prompt. Asking the story question releases him to resume his errands.
+- Development URLs support `?start=meeting` for the special conversation, `?start=painting` for the cabinet and `?start=garden` for the previous outdoor start. Other landmark starts remain available. Normal play and restarting always begin in the bedroom.
+- The TypeScript check, Vite production build and **62 automated tests** passed. `tests/story.test.ts` plays from bed to discovery without teleporting, checks interrupted interactions, rejects premature or out-of-reach attempts, verifies review and restarts the chapter. The home camera test separately checks the cabinet and exposed rear wall. All earlier systems remain covered. The existing large-chunk and Rapier initialization warnings remain.
+- Headless Chrome WebGL checks covered both the opening and the later story interactions using development checkpoints. The full continuous route runs in the simulation tests. No new package dependencies were needed.
 
 ### Exploring Vellara
 
@@ -61,6 +78,8 @@ The compass follows the camera. The circular trail map keeps north at the top. I
 
 Arjun can wade in the pond, on the beach and along shallow banks. Deep water returns him to his last safe footing. Release and press movement keys again to continue. Swimming is outside this phase.
 
+## Phase 4 · NPCs and village life
+
 ### Villagers and their routes
 
 | Residents | Where to find them |
@@ -72,7 +91,7 @@ Arjun can wade in the pond, on the beach and along shallow banks. Deep water ret
 | Unni, temple drummer · Fathima, tailor | Vellara Bridge and the path past Lotus Pond, respectively |
 | Jose, farm hand · Anju, tea picker | Eastern paddies and the upland path to the falls, respectively |
 
-Each villager has a first greeting, a return greeting and two questions with individual answers. The other villagers keep walking while Arjun speaks. Pause stops the whole simulation. Returning to the starting point or reloading clears greetings and restarts the routes. The conversations include local directions and family stories. Story objectives and persistent progress belong to later phases.
+Each villager has a first greeting, a return greeting and two questions with individual answers. The other villagers keep walking while Arjun speaks. Pause stops the whole simulation. Returning to the starting point or reloading clears greetings and restarts the routes. The conversations include local directions and family stories. Madhavan also has a Chapter 1 question after the village ride. [Earlier conversation preview](docs/screenshots/conversation.png)
 
 ### Phase 4 implementation
 
@@ -191,7 +210,7 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 - Pointer lock depends on browser support and embedding permissions. The embedded browser did not confirm capture. Drag and arrow control remain available. Recheck click capture and Escape release in a standalone desktop browser.
 - Rapier compat emits a deprecation warning inside its initialization wrapper. The application uses the package's typed zero-argument initializer. The Three.js, Recast and Rapier chunks load at startup.
 - The surrounding ridges are scenery. The boundary limits travel to the test terrain. Grass, flowers, small stones and palm crowns are decorative. The camera can pass through leaves.
-- Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. Furniture and story props have no interactions yet.
+- Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. The sunset painting and hidden box are interactive. Other furniture is decorative.
 - The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Parked positions last for the current play session only.
 - No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage before adding animated crowds. The Performance preset lowers pixel resolution. This build assumes desktop keyboard and mouse controls.
 - The houses share a furniture kit and their upper roof rooms are exterior detail. The market vendors can talk. Trading is pending. The temple courtyard and colonnade are accessible. There are no quest locks, puzzles or pickups in the chamber.
@@ -199,6 +218,5 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 
 ### Pending work
 
-1. **Phase 5** — Build the indoor opening, tutorial objectives, Madhavan’s story conversation and box discovery.
-2. **Phase 6** — Add inventory, journal, world map, treasure clues and puzzle progression.
-3. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.
+1. **Phase 6** — Add inventory, journal, world map, treasure clues and puzzle progression.
+2. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.

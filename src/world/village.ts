@@ -1,5 +1,6 @@
 import type { Scene } from 'three'
 import { garden } from './regions/home.ts'
+import { heirloom } from './regions/heirloom.ts'
 import type { Simulation } from '../physics/Simulation.ts'
 import { plots, shops, well, type Plot } from './plan.ts'
 import { Build, roof, column, wood, teak, tile, stone, gold, lamp } from './build.ts'
@@ -34,6 +35,7 @@ function room(b: Build, p: Plot, index: number) {
     b.box(wood, w - 0.954, 0.41 + j * 0.57, d - 1.36, 0.05, 0.49, 1.24)
     b.dome(gold, w - 1, 0.41 + j * 0.57, d - 1.36, 0.087, 0.086)
   }
+  if (index === 0) return
   b.box(wood, 0, 1.74, -d + 0.14, 1.6, 1.18, 0.075)
   b.box(0x42958b, 0, 1.74, -d + 0.19, 1.39, 0.99, 0.036)
   b.dome(0xf5c564, 0.21, 1.87, -d + 0.22, 0.48, 0.48, 0.04)
@@ -204,4 +206,5 @@ export function village(scene: Scene, sim: Simulation) {
   b.beam(0xe0ad72, [0, 2.1, 0], [0, 0.99, 0], 0.032)
   b.post(stone, 0, 0.96, 0, 0.33, 0.31)
   b.finish()
+  return heirloom(scene, sim)
 }

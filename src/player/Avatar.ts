@@ -187,6 +187,25 @@ export class Avatar {
       m.opacity = visibility
     }
   }
+  // Pose over the idle clip. Sit up first, swing both legs over the edge,
+  // then plant the feet and straighten into the normal walking pose.
+  wake(progress: number) {
+    const smooth = T.MathUtils.smoothstep
+    const sit = smooth(progress, 0.02, 0.48)
+    const swivel = smooth(progress, 0.28, 0.69)
+    const stand = smooth(progress, 0.65, 0.97)
+    const lean = Math.sin(stand * Math.PI)
+    this.body.rotation.x = 1.52 * (1 - sit) - 0.19 * sit * (1 - stand) - 0.48 * lean
+    this.head.rotation.x = -0.19 * (1 - stand) - 0.14 * lean
+    for (const { s, hip, knee, foot, arm, elbow } of this.limbs) {
+      hip.rotation.x = (Math.PI / 2 - 0.31 * swivel) * (1 - stand)
+      knee.rotation.x = -1.31 * swivel * (1 - stand)
+      foot.rotation.x = 0.12 * swivel * (1 - stand)
+      arm.rotation.x = (-0.09 + 0.54 * sit) * (1 - stand)
+      arm.rotation.z = s * 0.09 * (1 - stand)
+      elbow.rotation.x = (0.22 + 0.14 * sit) * (1 - stand)
+    }
+  }
   private ride(bike: Bicycle, seat: number, swing: number) {
     for (const { s, hip, knee, foot, arm, elbow } of this.limbs) {
       // Keep the sole over the pedal through the full crank revolution.

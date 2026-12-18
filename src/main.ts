@@ -11,6 +11,9 @@ import { village } from './world/village.ts'
 import { waterside } from './world/water.ts'
 import { landmarks } from './world/landmarks.ts'
 import { plots, bikeStand, spawn, spawnYaw, cave, ruin } from './world/plan.ts'
+import { ChapterOne, bedside, openingYaw, indoors } from './story/ChapterOne.ts'
+import { storyView } from './story/StoryView.ts'
+import { storyHud } from './ui/story.ts'
 import { Bicycle } from './vehicles/Bicycle.ts'
 import { BikeView } from './vehicles/BikeView.ts'
 import { initializeNavigation, bakeLanes } from './navigation/lanes.ts'
@@ -31,7 +34,7 @@ async function start() {
   const [avatar] = await Promise.all([Avatar.load(), RAPIER.init(), initializeNavigation()])
   scene.add(avatar.root)
   const sim = new Simulation()
-  village(scene, sim)
+  const animateBox = village(scene, sim)
   waterside(scene, sim, clock)
   landmarks(scene, sim, clock)
   const updateTerrain = dressTerrain(scene, sim, clock)
@@ -41,20 +44,28 @@ async function start() {
   const villagers = life.walkers.map(villagerView)
   for (const v of villagers) scene.add(v.root)
   const bike = new Bicycle(sim)
+  const story = new ChapterOne(sim, bike, life)
+  const direct = storyView(rig.camera, avatar, animateBox)
   const model = new BikeView()
   scene.add(model.root)
   function returnHome() {
-    sim.reset(...spawn)
-    rig.reset(spawnYaw)
-    sim.facing = -spawnYaw
+    story.reset()
+    sim.reset(bedside.x, bedside.z)
+    rig.reset(openingYaw)
+    sim.facing = -openingYaw
+    for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
   }
   returnHome()
   // Development-only inspection points make landmark playtests repeatable.
-  // Reset always takes the player back to the garden.
+  // Reset always restarts Chapter I inside the house.
   if (import.meta.env.DEV) {
+    const cabinet = indoors(0, 0, -1.2)
     const views: Record<string, [number, number, number]> = {
+      garden: [...spawn, spawnYaw],
       home: [plots[0].x, plots[0].z, -plots[0].yaw],
       elder: [-52, 60.8, 0.14],
+      meeting: [-52, 60.8, 0.14],
+      painting: [cabinet.x, cabinet.z, -plots[0].yaw],
       bike: [bikeStand[0] + 1.14, bikeStand[1] + 0.98, -0.75],
       coast: [-86, 19, -0.8],
       harbour: [-76, -26, 0.06],
@@ -75,6 +86,7 @@ async function start() {
     }
     const key = new URLSearchParams(location.search).get('start')
     if (key && Object.hasOwn(views, key)) {
+      story.stage = key === 'meeting' ? 'elder' : key === 'painting' ? 'return' : 'free'
       const [x, z, yaw] = views[key]
       sim.reset(x, z)
       rig.yaw = yaw
@@ -114,7 +126,8 @@ async function start() {
       resize()
     },
   )
-  const dialogue = createDialogue(input, life, bike)
+  const dialogue = createDialogue(input, life, bike, story)
+  const showStory = storyHud(story, input, rig.camera)
   for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
   rig.update(sim, sim.feet, 1)
   let then = performance.now(),
@@ -132,7 +145,7 @@ async function start() {
     while (accumulated >= step) {
       previous.copy(sim.feet)
       angle = sim.facing
-      if (life.speaker) sim.hold()
+      if (life.speaker || story.locked) sim.hold()
       else
         bike.tick(
           input.axis('KeyD', 'KeyA'),
@@ -143,6 +156,7 @@ async function start() {
           input.consumeInteract(),
         )
       life.tick(bike)
+      story.tick(step)
       if (sim.recovered) {
         input.held.clear()
         previous.copy(sim.feet)
@@ -156,12 +170,14 @@ async function start() {
     const turn = sim.facing - angle
     const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike)
+    direct(story)
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
     focusLight(pos)
     updateTerrain(pos)
     hud(pos, rig.yaw, sim.recoveryTime, bike, life.walkers)
     dialogue.update()
+    showStory(pos)
     renderer.render(scene, rig.camera)
   }
   frame(then)

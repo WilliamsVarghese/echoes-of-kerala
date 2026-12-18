@@ -28,6 +28,7 @@ export class Walker {
   destination = 0
   visits = 0
   met = false
+  waitForStory = false
   private stalled = 0
   constructor(
     readonly person: Resident,
@@ -51,6 +52,7 @@ export class Walker {
     this.reset()
   }
   reset() {
+    this.waitForStory = false
     this.agent.resetMoveTarget()
     this.agent.teleport(this.route[0])
     this.place()
@@ -89,6 +91,9 @@ export class Walker {
       if (talking) return
     } else if (distance > 0.001) this.yaw = turn(this.yaw, dx, dz)
     if (this.wait > 0) {
+      // Stay at the village fork until Arjun hears the clue. Travel there
+      // along the normal route so the elder never jumps between locations.
+      if (this.waitForStory && this.position.z < 44) return
       this.wait -= step
       if (this.wait <= 0) {
         this.destination = (this.destination + 1) % this.route.length
@@ -150,6 +155,9 @@ class Obstacle {
 
 export class VillageLife {
   readonly walkers: Walker[]
+  get elder() {
+    return this.walkers[0]
+  }
   speaker?: Walker
   topic?: 0 | 1
   private player: Obstacle
@@ -186,6 +194,9 @@ export class VillageLife {
       this.vision.dir = target.sub(eye)
       const hit = this.sim.world.castRay(this.vision, 1, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)
       if (hit && hit.collider.handle !== walker.body.handle) continue
+      // At the fork Leela can pass closer than Madhavan. Keep the quest
+      // speaker selectable while he's in range and in clear view.
+      if (walker.waitForStory) return walker
       nearest = walker
       range = d
     }

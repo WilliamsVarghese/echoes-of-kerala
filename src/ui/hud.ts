@@ -66,8 +66,9 @@ export function createHud(
       <p>Move with WASD, hold Shift to run and press Space to jump. Drag or use the arrow keys to look. Press C to centre the camera behind Arjun. Click to capture the mouse, scroll to zoom and press Esc to release and pause.</p>
       <p>Look for the bicycle outside Arjun’s house. Press E to mount or dismount. W pedals, A and D steer, Shift sprints and Space brakes. Hold S to brake and back up.</p>
       <p>Mint dots on the map mark villagers. Walk close and press F to talk. Use 1 or 2 to ask a question and F or Esc to leave.</p>
+      <p>Follow the gold diamond for the chapter objective. Press 3 to ask Madhavan about Grandfather when prompted. Use F to inspect the painting and open the box. Restarting clears chapter progress.</p>
       <button id="resume" autofocus>Resume</button>
-      <button id="reset">Return to starting point</button>
+      <button id="reset">Restart Chapter I</button>
     </dialog>
   `,
   )

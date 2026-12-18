@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 286" fill="none" stroke="#684223" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+ <pattern id="water" width="18" height="10" patternUnits="userSpaceOnUse"><path d="M2 7q4-4 8 0t8 0" stroke="#43655a" opacity=".5"/></pattern>
+ <g id="palm"><path d="M-2 12Q2 4 0 0M-9 3Q-6-4 0 0Q-3-9-6-6M0 0q5-8 8-5M0 0q7-4 10 4M0 0q3-1 5 7M0 0q-5 0-5 6"/></g>
+ <g id="house"><path d="M-10 0l4-6H6l4 6zM-7 0v7H7V0M-2 7V2h4v5M-4-5l-2 5M3-5l2 5"/></g>
+ <g id="mountain"><path d="M-22 6L-4-15 2-5 6-9 19 6M-5-11l-9 14M-4-7l-5 10M5-5L1 1"/></g>
+ </defs>
+ <path d="M8 12Q88 0 194 13l40 4-11 16 13 12-16 16 26 22-10 20 34 34-10 11 16 13-14 33 26 14-26 24 12 17-16 24Q132 265 10 279L14 181 4 115Z" fill="#e4c48a" stroke-width="2"/>
+ <path d="M18 20L211 23M20 20L19 133M18 146L24 267 254 259" stroke-width=".7"/>
+ <path d="M22 260L16 68Q40 74 44 53C66 47 74 65 57 90Q45 120 62 136Q71 157 47 188Q38 198 59 226L46 261Z" fill="url(#water)"/>
+ <path d="M55 148Q95 122 120 140T188 140L240 133M55 160Q92 136 122 151T182 152L251 144M93 135Q75 107 98 74M105 137Q86 106 108 78" stroke="#37665d" stroke-width="2"/>
+ <path d="M59 154Q98 132 120 145T186 146L246 139" stroke="#37665d" stroke-width="5" opacity=".35"/>
+ <use href="#mountain" x="134" y="55"/><use href="#mountain" x="169" y="48"/><use href="#mountain" x="195" y="62"/>
+ <use href="#palm" x="77" y="85"/><use href="#palm" x="120" y="93"/><use href="#palm" x="74" y="117"/><use href="#palm" x="205" y="175"/><use href="#palm" x="212" y="211"/><use href="#palm" x="224" y="196"/>
+ <use href="#house" x="70" y="207"/><use href="#house" x="88" y="193"/><use href="#house" x="109" y="208"/>
+ <path d="M142 102q10 1 16-12h18q5 11 17 12l-9 3v12h-34v-12zM148 104h38M162 116v-9h10v9M153 90l12-9 2-7 3 7 12 9zM152 116h32M146 120h42"/>
+ <path d="M85 226C145 194 93 174 143 168S148 127 167 123M196 105Q217 92 237 104" stroke="#9d3c24" stroke-width="2.7" stroke-dasharray="3 6"/>
+ <circle cx="86" cy="226" r="6" stroke="#9d3c24" stroke-width="2"/>
+ <path d="M115 217l56-28 21 28-53 25zM127 229l55-27M137 207l20 26M154 198l19 27" stroke-width=".8"/>
+ <g transform="translate(53 39)"><circle r="13"/><path d="M0-19l4 15 15 4-15 4-4 15-4-15-15-4 15-4Z" fill="#684223"/></g>
+ <g fill="#573416" stroke="none" font-family="Georgia,serif" font-size="12" font-style="italic"><text x="66" y="245">Home</text><text x="114" y="75">Lotus Temple</text><text x="31" y="180">Vellara</text></g>
+</svg>
