@@ -1,8 +1,12 @@
 # Echoes of Kerala – The Hidden Treasure
 
-## Reference map · Southwest and backwaters
+## Phase 4 · NPCs and village life
 
 Last checked 18 December 2026. The game starts outside Arjun’s house in the southwest. A single 224 m east–west by 288 m north–south terrain connects the coast, 15 furnished homes, market, paddy fields, four bridges, temple and forest. Coordinates are in metres. North is negative Z and west is negative X.
+
+**First conversation** — Approach Madhavan, the elder beside the garden gate. He waits for about 18 seconds before setting off along the lane. Walk within 2.8 m and press F or click the prompt. Choose a question with 1 or 2, then press F or Esc to leave. Mint dots on the trail map track nearby villagers. Use `?start=elder` in development for a repeatable close-up.
+
+[See the conversation with Madhavan](docs/screenshots/conversation.png)
 
 **First ride** — Walk through the gate towards the bicycle on the right of the veranda. Press E when the prompt appears. Pedal onto the road and follow it north. At the bend, take the western fork for the beach or continue north for the houseboats. Press E again to brake and step off. The bicycle stays where you park it until reset or reload.
 
@@ -12,7 +16,7 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 
 | Command | Purpose |
 | --- | --- |
-| `npm.cmd test` | Run the deterministic simulation, camera and rig tests with tsx |
+| `npm.cmd test` | Run the simulation, navigation, conversation, camera and asset tests with tsx |
 | `npm.cmd run model` | Regenerate the bundled Arjun GLB after changing the source rig or clips |
 | `npm.cmd run optimize -- source.glb new-output.glb` | Compress a self-contained GLB into a new file. Keep the original for editing |
 | `npm.cmd run build` | Check TypeScript, build into dist and compress the production copy of Arjun when smaller |
@@ -25,6 +29,9 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 | WASD | Walk relative to the camera |
 | Hold Shift | Run |
 | Space | Jump |
+| F on foot | Talk to the closest visible villager within reach |
+| 1 / 2 or click a topic | Ask either question during a conversation |
+| F / Esc or click Leave | Finish talking and return to play |
 | E | Mount when grounded within 2 m of the bicycle, or stop and dismount |
 | W while riding | Pedal up to about 31 km/h on level ground. Release to coast |
 | W + Shift while riding | Sprint up to about 43 km/h on level ground |
@@ -54,6 +61,34 @@ The compass follows the camera. The circular trail map keeps north at the top. I
 
 Arjun can wade in the pond, on the beach and along shallow banks. Deep water returns him to his last safe footing. Release and press movement keys again to continue. Swimming is outside this phase.
 
+### Villagers and their routes
+
+| Residents | Where to find them |
+| --- | --- |
+| Madhavan, village elder · Leela, flower grower | Arjun’s gate and the fork towards the rice fields |
+| Rajan, fisherman · Biju, boatman | Fishing cottages, beach lane, boat landing and Coir Bridge |
+| Mary, coir weaver · Devika, rice farmer | Canal Bridge and Paddy Bridge |
+| Suma, tea seller · Nikhil, spice merchant | Spice Market stalls |
+| Unni, temple drummer · Fathima, tailor | Vellara Bridge and the path past Lotus Pond, respectively |
+| Jose, farm hand · Anju, tea picker | Eastern paddies and the upland path to the falls, respectively |
+
+Each villager has a first greeting, a return greeting and two questions with individual answers. The other villagers keep walking while Arjun speaks. Pause stops the whole simulation. Returning to the starting point or reloading clears greetings and restarts the routes. The conversations include local directions and family stories. Story objectives and persistent progress belong to later phases.
+
+### Phase 4 implementation
+
+- **Navigation** — [Recast Navigation JS](https://github.com/isaac-mason/recast-navigation-js) 0.44.0 and its core, generator and WebAssembly packages are pinned together. The [license notices](public/THIRD-PARTY-NOTICES.txt) cover the MIT wrapper and identify the [underlying Recast and Detour license](https://github.com/recastnavigation/recastnavigation/blob/main/License.txt). Three.js and Rapier remain in place.
+- **Walkable geometry** — `src/navigation/lanes.ts` builds a single mesh at startup after static colliders enter Rapier. It filters the shared terrain to lanes and shoulders, removes water and the waterfall basin, checks capsule clearance and adds the four bridge interiors. Recast uses 0.2 m horizontal cells, 0.1 m vertical increments, 1.8 m clearance, 0.4 m erosion, 0.3 m climb and a 39° slope limit. Reset reuses this mesh. Future changes to static roads or structures need a fresh bake.
+- **Movement** — `src/life/residents.ts` stores stops, pace, costume and dialogue. Detour Crowd chooses routes between stops and handles local avoidance at 60 Hz. `VillageLife.ts` supplies Arjun and the bicycle as nearby obstacles, updates Rapier capsules and samples the higher of the bank and deck at bridge joins. Residents vary their pace from 0.94 to 1.46 m/s, slow down, wait and turn towards Arjun. Their outdoor loops repeat independently of the time of day.
+- **Appearance** — `VillagerView.ts` uses the shared joint builder in `src/player/joint.ts`. Stride follows distance travelled. Baskets, palm hats, folded towels and patterned borders distinguish roles. Speaking blends in a hand gesture. Models beyond 68 m are hidden while navigation continues.
+- **Interaction** — BVH and Rapier sight checks prevent conversation through walls. Arjun must be grounded and off the bicycle. The selected speaker suspends their errand and resumes it on exit. The camera checks both sides for space, frames both faces and supports manual orbit. Talking releases pointer lock. Click the scene again after leaving to recapture the mouse.
+
+### Phase 4 verification · 18 December 2026
+
+- Strict TypeScript and the Vite production build passed. All 59 tests passed, including the 39 earlier tests. `tests/life.test.ts` checks every route segment and both directions of every bridge. In 200 simulated seconds all 12 villagers completed their circuits. The test checks ground height, dry footing, movement continuity and sampled obstacle clearance.
+- Tested blocked and airborne conversations, riding restrictions, both replies, return greetings, camera framing, pedestrian separation, physical collision and resuming interrupted walks. Rode from the garden across three western bridges to the market with villagers active, dismounted and verified remount availability.
+- In headless Chrome with WebGL, walked from spawn in the production build, opened Madhavan’s conversation, chose both questions, left with Esc, spoke again, paused and reset. The temporary development and preview servers were stopped.
+- The navigation chunk adds about 229 kB compressed to startup. Vite flags the Three.js, navigation and physics chunks as large. Rapier’s existing initialization warning remains. No cross-device frame-rate benchmark was performed.
+
 ### Terrain, camera and performance · 18 December 2026
 
 The first architecture pass keeps Three.js 0.180.0 and Rapier 0.19.0. Walking, indoor collision, cycling, water recovery and bridge tests passed on the existing engine. Jolt is unnecessary for this pass.
@@ -72,7 +107,6 @@ The dependency review covered package metadata, licenses and compatibility befor
 | [FastNoiseLite](https://github.com/Auburn/FastNoiseLite/tree/master/JavaScript) 1.1.1 · MIT | ESM runtime package with a local TypeScript declaration for the subset used. No frame-time noise sampling. |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.10.1 · MIT | The Three.js peer range starts at 0.159.0. Indirect indexing keeps triangle owners stable. |
 | [glTF Transform](https://gltf-transform.dev/modules/extensions/classes/EXTMeshoptCompression) core and extensions 4.2.1 and [Meshoptimizer](https://github.com/zeux/meshoptimizer) 0.22.0 · MIT | Node-only encoder. The browser uses the decoder bundled with Three.js. The two glTF Transform packages share the same version. |
-| [Recast Navigation](https://github.com/isaac-mason/recast-navigation-js) | `src/navigation/recastInput.ts` prepares independent, transferable Y-up positions and counter-clockwise indices for dry terrain and bridge interiors on demand. Before enabling NPCs, add building and obstacle exclusions, account for the waterfall pool, choose agent parameters and verify paths across all four bridges. No navmesh bake or NPC runtime yet. |
 | [Material Maker](https://github.com/RodZill4/material-maker) | `surfaceMaterial` maps base colour, normals and separate or packed ORM channels to [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html). See the [asset guide](public/assets/README.md) for Tripo GLB import and texture conventions. |
 
 The asset checks used Arjun and test textures. Artist-supplied Tripo and Material Maker exports still need visual checks and usage-rights review. Effekseer remains deferred to visual polishing.
@@ -155,17 +189,16 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 ### Known issues and limits
 
 - Pointer lock depends on browser support and embedding permissions. The embedded browser did not confirm capture. Drag and arrow control remain available. Recheck click capture and Escape release in a standalone desktop browser.
-- Rapier compat emits a deprecation warning inside its initialization wrapper. The application uses the package's typed zero-argument initializer. Vite warns about large Three.js and Rapier chunks, including the embedded physics WASM. Both are loaded at startup.
+- Rapier compat emits a deprecation warning inside its initialization wrapper. The application uses the package's typed zero-argument initializer. The Three.js, Recast and Rapier chunks load at startup.
 - The surrounding ridges are scenery. The boundary limits travel to the test terrain. Grass, flowers, small stones and palm crowns are decorative. The camera can pass through leaves.
 - Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. Furniture and story props have no interactions yet.
 - The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Parked positions last for the current play session only.
 - No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage before adding animated crowds. The Performance preset lowers pixel resolution. This build assumes desktop keyboard and mouse controls.
-- The houses share a furniture kit and their upper roof rooms are exterior detail. The stalls have no trading or shopkeepers yet. The temple courtyard and colonnade are accessible. There are no quest locks, puzzles or pickups in the chamber.
+- The houses share a furniture kit and their upper roof rooms are exterior detail. The market vendors can talk. Trading is pending. The temple courtyard and colonnade are accessible. There are no quest locks, puzzles or pickups in the chamber.
 - Building collision uses simplified volumes. The camera can approach the character closely in doorways. Leaves can pass between the player and the camera. Water shading approximates flow and reflections.
 
 ### Pending work
 
-1. **Phase 4** — Add character navigation, villagers and conversations.
-2. **Phase 5** — Build the indoor opening, tutorial objectives, elder conversation and box discovery.
-3. **Phase 6** — Add inventory, journal, world map, treasure clues and puzzle progression.
-4. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.
+1. **Phase 5** — Build the indoor opening, tutorial objectives, Madhavan’s story conversation and box discovery.
+2. **Phase 6** — Add inventory, journal, world map, treasure clues and puzzle progression.
+3. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.

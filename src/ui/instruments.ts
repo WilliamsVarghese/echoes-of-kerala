@@ -16,6 +16,7 @@ import {
 } from '../world/plan.ts'
 import type { Vector3 } from 'three'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
+import type { Walker } from '../life/VillageLife.ts'
 
 function relief() {
   const map = document.createElement('canvas')
@@ -86,15 +87,19 @@ export function instruments(dial: HTMLCanvasElement, tape: HTMLCanvasElement) {
     lastYaw = Infinity
   const bearings = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
   let wasParked = false
-  return (pos: Vector3, yaw: number, bike: Bicycle) => {
+  let lastCrowd = 0
+  return (pos: Vector3, yaw: number, bike: Bicycle, walkers: Walker[]) => {
+    const now = performance.now()
     const parked = bike.mode === 'parked'
     if (
+      now - lastCrowd < 125 &&
       wasParked === parked &&
       lastYaw === yaw &&
       Math.abs(pos.x - lastX) + Math.abs(pos.z - lastZ) < 0.035
     )
       return
     wasParked = parked
+    lastCrowd = now
     lastX = pos.x
     lastZ = pos.z
     lastYaw = yaw
@@ -103,6 +108,18 @@ export function instruments(dial: HTMLCanvasElement, tape: HTMLCanvasElement) {
     ctx.drawImage(map, 3 * (pos.x + edge) - 81, 3 * (pos.z + northEdge) - 81, 162, 162, 0, 0, 300, 300)
     ctx.save()
     ctx.translate(150, 150)
+    for (const w of walkers) {
+      const x = ((w.position.x - pos.x) * 300) / 54,
+        z = ((w.position.z - pos.z) * 300) / 54
+      if (x * x + z * z > 136 ** 2) continue
+      ctx.fillStyle = '#92ffe1'
+      ctx.strokeStyle = '#0a352e'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(x, z, 7, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
     if (parked && bike.distance > 2) {
       const scale = Math.min(300 / 54, 125 / bike.distance)
       ctx.save()

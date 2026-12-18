@@ -4,6 +4,7 @@ import type { Bicycle } from '../vehicles/Bicycle.ts'
 import type { Input } from '../input.ts'
 import type { FollowCamera } from '../render/FollowCamera.ts'
 import { instruments } from './instruments.ts'
+import type { Walker } from '../life/VillageLife.ts'
 import { district } from '../world/plan.ts'
 import './style.css'
 
@@ -64,6 +65,7 @@ export function createHud(
       </label>
       <p>Move with WASD, hold Shift to run and press Space to jump. Drag or use the arrow keys to look. Press C to centre the camera behind Arjun. Click to capture the mouse, scroll to zoom and press Esc to release and pause.</p>
       <p>Look for the bicycle outside Arjun’s house. Press E to mount or dismount. W pedals, A and D steer, Shift sprints and Space brakes. Hold S to brake and back up.</p>
+      <p>Mint dots on the map mark villagers. Walk close and press F to talk. Use 1 or 2 to ask a question and F or Esc to leave.</p>
       <button id="resume" autofocus>Resume</button>
       <button id="reset">Return to starting point</button>
     </dialog>
@@ -146,10 +148,10 @@ export function createHud(
   }
 
   const label = get('.location h3')
-  return (pos: Vector3, yaw: number, recovery: number, bike: Bicycle) => {
+  return (pos: Vector3, yaw: number, recovery: number, bike: Bicycle, walkers: Walker[]) => {
     const place = district(pos.x, pos.z)
     if (label.textContent !== place) label.textContent = place
-    update(pos, yaw, bike)
+    update(pos, yaw, bike, walkers)
     if (lastMode !== bike.mode) {
       lastMode = bike.mode
       keys.hidden = bike.mode !== 'parked'

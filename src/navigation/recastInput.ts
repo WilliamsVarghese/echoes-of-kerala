@@ -1,10 +1,9 @@
 import { crossings, deck, openWater, pond, waterLevel } from '../world/plan.ts'
 import { vertices, triangles } from '../world/terrain.ts'
 
-// On-demand floor input for a future Recast bake. Keep separate copies so the
+// On-demand floor input for the Recast bake. Keep separate copies so the
 // buffers can be transferred to a worker without detaching the live terrain.
-// Recast will apply agent slope/radius and static obstacle exclusions at bake time.
-export function recastInput() {
+export function recastInput(allowed?: (x: number, y: number, z: number) => boolean) {
   const count = vertices.length / 3
   const positions = new Float32Array(vertices.length + crossings.length * 12)
   positions.set(vertices)
@@ -13,7 +12,10 @@ export function recastInput() {
     const x = vertices[3 * i],
       y = vertices[3 * i + 1],
       z = vertices[3 * i + 2]
-    dry[i] = Number(y > waterLevel + 0.05 || !(openWater(x, z) || pond(x, z) < 1.1))
+    dry[i] = Number(
+      (y > waterLevel + 0.05 || !(openWater(x, z) || pond(x, z) < 1.1)) &&
+        (!allowed || allowed(x, y, z)),
+    )
   }
   const indices = new Uint32Array(triangles.length + crossings.length * 6)
   let end = 0

@@ -1,6 +1,7 @@
 import { Vector3, MathUtils, PerspectiveCamera } from 'three'
 import type { Simulation } from '../physics/Simulation.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
+import type { Walker } from '../life/VillageLife.ts'
 
 export class FollowCamera {
   readonly camera = new PerspectiveCamera(54, 1, 0.045, 740)
@@ -16,6 +17,9 @@ export class FollowCamera {
   private lookTime = 0
   private cycling = 0
   private centering = false
+  private conversationYaw?: number
+  private focus = new Vector3()
+  private talkOffset = new Vector3()
 
   recenter() {
     this.centering = true
@@ -28,6 +32,8 @@ export class FollowCamera {
     this.distance = this.arm = this.zoom = 5.15
     this.lookTime = this.cycling = 0
     this.initialized = this.centering = false
+    this.conversationYaw = undefined
+    this.talkOffset.setScalar(0)
   }
 
   orbit(x: number, y: number) {
@@ -43,11 +49,36 @@ export class FollowCamera {
     this.zoom = MathUtils.clamp(this.zoom * Math.exp(delta * 0.001), 2.1, 9)
   }
 
-  update(sim: Simulation, feet: Vector3, dt: number, bike?: Bicycle) {
+  update(sim: Simulation, feet: Vector3, dt: number, bike?: Bicycle, speaker?: Walker) {
     this.lookTime = Math.max(0, this.lookTime - dt)
     this.cycling = MathUtils.damp(this.cycling, bike?.blend ?? 0, 9, dt)
+    // Frame both faces from the clearer side of the conversation. Orbit still
+    // cancels automatic framing, and the player's usual zoom stays intact.
+    this.focus.setScalar(0)
+    if (speaker) {
+      this.focus.subVectors(speaker.position, feet).multiplyScalar(0.5)
+      this.focus.y -= 0.24
+      if (this.conversationYaw === undefined) {
+        const bearing = Math.atan2(this.focus.x, -this.focus.z)
+        const center = feet.clone().add(this.focus)
+        center.y += 1.52
+        const score = (yaw: number) => {
+          this.offset.set(-Math.sin(yaw), 0.12, Math.cos(yaw)).normalize()
+          return (
+            sim.cameraLimit(center, this.offset, 3.4, speaker.body) + 0.18 * Math.cos(yaw - this.yaw)
+          )
+        }
+        this.conversationYaw =
+          score(bearing - 1.1) >= score(bearing + 1.1) ? bearing - 1.1 : bearing + 1.1
+        this.recenter()
+      }
+    } else if (this.conversationYaw !== undefined) {
+      this.conversationYaw = undefined
+      this.centering = false
+    }
+    this.talkOffset.lerp(this.focus, 1 - Math.exp(-dt * 9))
     if (this.centering) {
-      const target = bike && bike.mode !== 'parked' ? bike.yaw : -sim.facing
+      const target = this.conversationYaw ?? (bike && bike.mode !== 'parked' ? bike.yaw : -sim.facing)
       const delta = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw))
       this.yaw += delta * (1 - Math.exp(-dt * 10))
       this.pitch = MathUtils.damp(this.pitch, 0.155, 10, dt)
@@ -60,16 +91,23 @@ export class FollowCamera {
       const delta = bike.yaw - this.yaw
       this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 7))
     }
-    const aim = feet.y + 1.52 + this.cycling * 0.18
+    const aim = feet.y + 1.52 + this.cycling * 0.18 + this.talkOffset.y
     if (!this.initialized) {
       this.pivot.y = aim
       this.initialized = true
     }
-    this.pivot.set(feet.x, MathUtils.damp(this.pivot.y, aim, 17, dt), feet.z)
+    this.pivot.set(
+      feet.x + this.talkOffset.x,
+      MathUtils.damp(this.pivot.y, aim, 17, dt),
+      feet.z + this.talkOffset.z,
+    )
     const cos = Math.cos(this.pitch)
     this.offset.set(-Math.sin(this.yaw) * cos, Math.sin(this.pitch), Math.cos(this.yaw) * cos)
-    this.arm = MathUtils.damp(this.arm, this.zoom + this.cycling * 1.05, 15, dt)
-    const limit = sim.cameraLimit(this.pivot, this.offset, this.arm)
+    const targetArm = speaker
+      ? Math.max(2.65, Math.min(4.4, this.zoom * 0.62), (this.focus.length() * 2.7) / this.camera.aspect)
+      : this.zoom + this.cycling * 1.05
+    this.arm = MathUtils.damp(this.arm, targetArm, speaker ? 10 : 15, dt)
+    const limit = sim.cameraLimit(this.pivot, this.offset, this.arm, speaker?.body)
     this.distance = Math.min(limit, MathUtils.damp(this.distance, limit, 10, dt))
     this.camera.position.copy(this.pivot).addScaledVector(this.offset, this.distance)
     this.camera.lookAt(this.pivot)

@@ -1,0 +1,109 @@
+#talk,
+#conversation {
+  position: absolute;
+  pointer-events: auto;
+  bottom: var(--space);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #e4bd73cc;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #183f34f7, #0b231dfc);
+  box-shadow: 0 10px 38px #06120f66;
+}
+#talk {
+  bottom: 16%;
+  padding: 10px 17px;
+  white-space: nowrap;
+}
+#talk span,
+#speaker {
+  color: var(--gold);
+}
+#talk kbd,
+#leave kbd {
+  margin-right: 6px;
+}
+#hud:has(#talk:not([hidden])) #mount {
+  bottom: 25%;
+}
+.speaking :is(.keys, #mount, #cycleMarker, .location, #notice) {
+  display: none;
+}
+#conversation {
+  width: min(670px, 94vw);
+  padding: 17px 23px 20px;
+  max-height: 70dvh;
+  overflow: auto;
+}
+.byline,
+.topics,
+.topics button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.byline img {
+  width: 28px;
+}
+#speaker {
+  font-size: 22px;
+}
+#occupation {
+  font-size: 13px;
+  color: #d3ddc8;
+}
+#leave {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#conversation p {
+  font:
+    1.16rem/1.42 Georgia,
+    serif;
+  margin: 10px 0 18px;
+  min-height: 2.84em;
+}
+.topics {
+  align-items: stretch;
+}
+.topics button {
+  flex: 1;
+  font-size: 14px;
+  text-align: left;
+  padding: 10px;
+  border-radius: 7px;
+  background: #faffec09;
+  border: 1px solid #d5c78760;
+}
+#conversation .topics button:hover,
+.topics button[aria-pressed='true'] {
+  background: #375746;
+  border-color: var(--gold);
+}
+#leave:hover {
+  color: var(--gold);
+}
+@media (max-width: 570px) {
+  .topics {
+    flex-direction: column;
+    gap: 6px;
+  }
+  #occupation {
+    display: none;
+  }
+  #conversation {
+    padding: 12px 14px;
+  }
+  #conversation p {
+    font-size: 16px;
+  }
+  #talk {
+    bottom: 23%;
+  }
+  #hud:has(#talk:not([hidden])) #mount {
+    bottom: 34%;
+  }
+}

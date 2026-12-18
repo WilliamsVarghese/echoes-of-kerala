@@ -86,6 +86,14 @@ export class Simulation {
     this.world.step()
   }
 
+  hold() {
+    this.velocity.set(0, 0, 0)
+    this.jumpBuffer = 0
+    this.speed = 0
+    this.recovered = false
+    this.world.step()
+  }
+
   tick(right: number, forward: number, yaw: number, run: boolean, jump: boolean) {
     this.recovered = false
     const v = this.velocity
@@ -151,7 +159,7 @@ export class Simulation {
     this.recovered = false
   }
 
-  cameraLimit(origin: Vector3, direction: Vector3, distance: number) {
+  cameraLimit(origin: Vector3, direction: Vector3, distance: number, speaker?: RAPIER.Collider) {
     // Bound the sweep by the nearest facade or sloping roof. Keep the
     // spherical probe for grazing edges, terrain, trunks and the parked bike.
     const wall = this.structures.pick(origin, direction, distance)
@@ -167,6 +175,8 @@ export class Simulation {
       undefined,
       undefined,
       this.collider,
+      undefined,
+      speaker ? (c) => c.handle !== speaker.handle : undefined,
     )
     return hit ? Math.max(0.01, hit.time_of_impact - 0.04) : limit
   }

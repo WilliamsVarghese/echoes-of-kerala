@@ -7,6 +7,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('/node_modules/@dimforge/')) return 'physics'
+          if (id.includes('/node_modules/@recast-navigation/')) return 'navigation'
           if (id.includes('/node_modules/three/')) return 'three'
         },
       },

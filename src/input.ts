@@ -7,6 +7,8 @@ export class Input {
   private dragging = false
   private travel = 0
   paused = false
+  talking = false
+  dialogueKey = (_code: string) => false
   onPause = (_paused: boolean) => {}
   onActivity = () => {}
   onLock = (_locked: boolean) => {}
@@ -16,6 +18,10 @@ export class Input {
     camera: FollowCamera,
   ) {
     window.addEventListener('keydown', (e) => {
+      if (!this.paused && !e.ctrlKey && !e.metaKey && !e.altKey && (this.talking || e.code === 'KeyF')) {
+        if (e.repeat || this.dialogueKey(e.code)) e.preventDefault()
+        return
+      }
       if (e.key === 'Escape' && !e.repeat) {
         e.preventDefault()
         if (document.pointerLockElement) this.pause(true)
@@ -64,14 +70,21 @@ export class Input {
     })
     canvas.addEventListener('pointerup', () => (this.dragging = false))
     canvas.addEventListener('click', (e) => {
-      if (!this.paused && !document.pointerLockElement && this.travel < 5 && e.button === 0) this.lock()
+      if (
+        !this.talking &&
+        !this.paused &&
+        !document.pointerLockElement &&
+        this.travel < 5 &&
+        e.button === 0
+      )
+        this.lock()
     })
     canvas.addEventListener('lostpointercapture', () => (this.dragging = false))
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas
       this.onLock(locked)
-      if (!locked) this.pause(true)
-      else if (this.paused) document.exitPointerLock()
+      if (!locked && !this.talking) this.pause(true)
+      else if (locked && (this.paused || this.talking)) document.exitPointerLock()
     })
     document.addEventListener('pointerlockerror', () => this.onLock(false))
     canvas.addEventListener(
@@ -94,6 +107,12 @@ export class Input {
     } catch {
       this.onLock(false)
     }
+  }
+
+  dialogue(active: boolean) {
+    this.clear()
+    this.talking = active
+    if (active && document.pointerLockElement) document.exitPointerLock()
   }
 
   private clear() {

@@ -13,6 +13,11 @@ import { landmarks } from './world/landmarks.ts'
 import { plots, bikeStand, spawn, spawnYaw, cave, ruin } from './world/plan.ts'
 import { Bicycle } from './vehicles/Bicycle.ts'
 import { BikeView } from './vehicles/BikeView.ts'
+import { initializeNavigation, bakeLanes } from './navigation/lanes.ts'
+import { VillageLife } from './life/VillageLife.ts'
+import { villagerView } from './life/VillagerView.ts'
+import { residents } from './life/residents.ts'
+import { createDialogue } from './ui/dialogue.ts'
 
 async function start() {
   const canvas = document.querySelector<HTMLCanvasElement>('#world')!
@@ -23,7 +28,7 @@ async function start() {
   const rig = new FollowCamera()
   const clock = { value: 0 }
   const focusLight = landscape(scene, clock)
-  const [avatar] = await Promise.all([Avatar.load(), RAPIER.init()])
+  const [avatar] = await Promise.all([Avatar.load(), RAPIER.init(), initializeNavigation()])
   scene.add(avatar.root)
   const sim = new Simulation()
   village(scene, sim)
@@ -31,6 +36,10 @@ async function start() {
   landmarks(scene, sim, clock)
   const updateTerrain = dressTerrain(scene, sim, clock)
   sim.structures.build()
+  sim.world.step()
+  const life = new VillageLife(sim, bakeLanes(sim, residents.length + 2))
+  const villagers = life.walkers.map(villagerView)
+  for (const v of villagers) scene.add(v.root)
   const bike = new Bicycle(sim)
   const model = new BikeView()
   scene.add(model.root)
@@ -45,6 +54,7 @@ async function start() {
   if (import.meta.env.DEV) {
     const views: Record<string, [number, number, number]> = {
       home: [plots[0].x, plots[0].z, -plots[0].yaw],
+      elder: [-52, 60.8, 0.14],
       bike: [bikeStand[0] + 1.14, bikeStand[1] + 0.98, -0.75],
       coast: [-86, 19, -0.8],
       harbour: [-76, -26, 0.06],
@@ -91,6 +101,8 @@ async function start() {
     input,
     rig,
     () => {
+      dialogue.close()
+      life.reset()
       bike.reset()
       returnHome()
       previous.copy(sim.feet)
@@ -102,6 +114,7 @@ async function start() {
       resize()
     },
   )
+  const dialogue = createDialogue(input, life, bike)
   for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
   rig.update(sim, sim.feet, 1)
   let then = performance.now(),
@@ -119,14 +132,17 @@ async function start() {
     while (accumulated >= step) {
       previous.copy(sim.feet)
       angle = sim.facing
-      bike.tick(
-        input.axis('KeyD', 'KeyA'),
-        input.axis('KeyW', 'KeyS'),
-        rig.yaw,
-        input.held.has('ShiftLeft') || input.held.has('ShiftRight'),
-        input.consumeJump() || (bike.mode !== 'parked' && input.held.has('Space')),
-        input.consumeInteract(),
-      )
+      if (life.speaker) sim.hold()
+      else
+        bike.tick(
+          input.axis('KeyD', 'KeyA'),
+          input.axis('KeyW', 'KeyS'),
+          rig.yaw,
+          input.held.has('ShiftLeft') || input.held.has('ShiftRight'),
+          input.consumeJump() || (bike.mode !== 'parked' && input.held.has('Space')),
+          input.consumeInteract(),
+        )
+      life.tick(bike)
       if (sim.recovered) {
         input.held.clear()
         previous.copy(sim.feet)
@@ -136,14 +152,16 @@ async function start() {
     }
     const alpha = accumulated / step
     pos.lerpVectors(previous, sim.feet, alpha)
-    const opacity = rig.update(sim, pos, dt, bike)
+    const opacity = rig.update(sim, pos, dt, bike, life.speaker)
     const turn = sim.facing - angle
     const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike)
     model.update(bike, pos, facing)
+    villagers.forEach((v, i) => v.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
     focusLight(pos)
     updateTerrain(pos)
-    hud(pos, rig.yaw, sim.recoveryTime, bike)
+    hud(pos, rig.yaw, sim.recoveryTime, bike, life.walkers)
+    dialogue.update()
     renderer.render(scene, rig.camera)
   }
   frame(then)
