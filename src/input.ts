@@ -7,6 +7,8 @@ export class Input {
   private dragging = false
   private travel = 0
   paused = false
+  reading = false
+  bookKey = (_code: string) => false
   talking = false
   private cinematic = false
   storyKey = (_code: string) => false
@@ -20,6 +22,20 @@ export class Input {
     camera: FollowCamera,
   ) {
     window.addEventListener('keydown', (e) => {
+      if (
+        !this.paused &&
+        !this.talking &&
+        !this.cinematic &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.repeat &&
+        this.bookKey(e.code)
+      ) {
+        e.preventDefault()
+        return
+      }
+      if (this.reading) return
       if (!this.paused && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && this.storyKey(e.code)) {
         e.preventDefault()
         return
@@ -64,13 +80,20 @@ export class Input {
     })
     window.addEventListener('keyup', (e) => this.held.delete(e.code))
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.paused || this.cinematic || document.pointerLockElement || e.button !== 0) return
+      if (this.paused || this.reading || this.cinematic || document.pointerLockElement || e.button !== 0)
+        return
       this.dragging = true
       this.travel = 0
       canvas.setPointerCapture(e.pointerId)
     })
     window.addEventListener('mousemove', (e) => {
-      if (this.paused || this.cinematic || (!this.dragging && !document.pointerLockElement)) return
+      if (
+        this.paused ||
+        this.reading ||
+        this.cinematic ||
+        (!this.dragging && !document.pointerLockElement)
+      )
+        return
       this.travel += Math.abs(e.movementX) + Math.abs(e.movementY)
       camera.orbit(e.movementX, e.movementY)
     })
@@ -78,6 +101,7 @@ export class Input {
     canvas.addEventListener('click', (e) => {
       if (
         !this.talking &&
+        !this.reading &&
         !this.cinematic &&
         !this.paused &&
         !document.pointerLockElement &&
@@ -90,21 +114,23 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas
       this.onLock(locked)
-      if (!locked && !this.talking && !this.cinematic) this.pause(true)
-      else if (locked && (this.paused || this.talking || this.cinematic)) document.exitPointerLock()
+      if (!locked && !this.talking && !this.cinematic && !this.reading) this.pause(true)
+      else if (locked && (this.paused || this.talking || this.cinematic || this.reading))
+        document.exitPointerLock()
     })
     document.addEventListener('pointerlockerror', () => this.onLock(false))
     canvas.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault()
-        if (!this.paused && !this.cinematic) camera.scroll(e.deltaY * (e.deltaMode ? 20 : 1))
+        if (!this.paused && !this.cinematic && !this.reading)
+          camera.scroll(e.deltaY * (e.deltaMode ? 20 : 1))
       },
       { passive: false },
     )
     window.addEventListener('blur', () => this.clear())
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.pause(true)
+      if (document.hidden && !this.reading) this.pause(true)
     })
   }
 
@@ -119,6 +145,12 @@ export class Input {
   dialogue(active: boolean) {
     this.clear()
     this.talking = active
+    if (active && document.pointerLockElement) document.exitPointerLock()
+  }
+
+  book(active: boolean) {
+    this.clear()
+    this.reading = active
     if (active && document.pointerLockElement) document.exitPointerLock()
   }
 

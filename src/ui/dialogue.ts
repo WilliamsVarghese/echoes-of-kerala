@@ -1,10 +1,17 @@
+import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import type { VillageLife } from '../life/VillageLife.ts'
 import type { Input } from '../input.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
 import type { ChapterOne } from '../story/ChapterOne.ts'
 import './dialogue.css'
 
-export function createDialogue(input: Input, life: VillageLife, bike: Bicycle, story: ChapterOne) {
+export function createDialogue(
+  input: Input,
+  life: VillageLife,
+  bike: Bicycle,
+  story: ChapterOne,
+  hunt: TreasureHunt,
+) {
   const hud = document.querySelector<HTMLElement>('#hud')!
   hud.insertAdjacentHTML(
     'beforeend',
@@ -60,7 +67,7 @@ export function createDialogue(input: Input, life: VillageLife, bike: Bicycle, s
     hud.classList.add('speaking')
     panel.querySelector('#speaker')!.textContent = person.name
     panel.querySelector('#occupation')!.textContent = person.role
-    line.textContent = life.line
+    line.textContent = hunt.greeting(person.name) ?? life.line
     if (story.canAsk)
       line.textContent =
         'Arjun! Seeing you on that bicycle takes me back. Your grandfather made me promise to tell you something when you rode out here.'

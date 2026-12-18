@@ -1,5 +1,40 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Phase 6 · Chapter 2 — The Last Light
+
+Last checked 18 December 2026. Open [Grandfather’s box](#play-the-opening-chapter) in the bedroom to begin. The letter and western map fragment go into Arjun’s satchel. The light fades to dusk as the story starts. Follow the gold diamond across Vellara Bridge to Lotus Temple. You can ride between landmarks. Dismount to search on foot.
+
+[Temple courtyard](docs/screenshots/stone-lotus.png) · [Inventory](docs/screenshots/inventory.png) · [Journal](docs/screenshots/journal.png) · [World map](docs/screenshots/world-map.png)
+
+### Using Arjun’s field book
+
+- **I** opens the inventory. Select an item to inspect it. A button appears when two pieces fit together or when the selected tool can be used nearby.
+- **J** opens the journal. The current objective has an optional hint. Field notes keep the newest discovery at the top.
+- **M** shows a north-up map with landmarks, Arjun, his parked bicycle and the active destination. Use **+** and **−** to zoom, scroll to pan and click to mark a point. A mint marker takes priority over the gold diamond until you reach it or press **Clear marker**. Pins show direction and distance. They can be placed on water or inaccessible ground, so use roads and bridges to plan the journey.
+- **F** examines the nearest highlighted clue. **E** also works when the bicycle is outside mounting range. Click a choice or press **1–4**. Use **F** to confirm a single action. Leaving a puzzle lets you return later. A wrong answer costs no items.
+- The field book pauses movement and releases the mouse. **Esc**, the close button or pressing the current tab’s key again returns to play. Both chapters use session memory. Reloading or restarting Chapter I clears the satchel, journal, puzzles, map marker and world interactions.
+
+<details>
+<summary>Chapter 2 route and puzzle solutions</summary>
+
+1. Examine the lotus in the temple paving. Turn the petal **west** toward the setting sun. Read the palm-leaf manuscript.
+2. Collect the brass lamp on the south side of the temple lamp tower and the polished mirror on the cairn south of Upper Falls. Either order works. Follow the road around the temple to the north and take the eastern branch along the ridge.
+3. In the inventory, select either part and **Fit mirror to lamp**. Return to the road east of the temple and approach Stone Hollow from the south. Shine the reflecting lamp on the diamond on the far wall.
+4. The [four groups of cuts](docs/screenshots/stone-seals.png) read 3, 1, 4, 2. The manuscript translates them to **Palm, Lotus, Sun, Wave**. Press **2, 4, 1, 3** to release the lotus key.
+5. Leave the cave, turn east and enter the Old Courtyard. Turn the key in the north wall, close the prompt and walk through the opening. The chest holds a ferryman’s coin and the other half of the chart.
+6. Select either fragment and **Join the map fragments** to finish the chapter. The restored chart traces the family journey in gold. It connects landmarks schematically. Free exploration continues, and Biju has a new greeting if you visit him in the backwaters.
+
+</details>
+
+### Phase 6 implementation and verification
+
+- `src/story/TreasureHunt.ts` owns the item catalogue, combinations, story gates, hints, journal and puzzle answers. Interactions require a grounded player on foot, proximity and an unobstructed view. The box awards its contents once. Reading the letter again preserves progress.
+- `src/world/regions/treasure.ts` adds the moving petal, lamp, cairn, mirror, illuminated cave panel and a treasury with a hinged chest. The existing courtyard has a new opening. Its moving wall uses a Rapier collider that descends with the mesh. The static camera BVH excludes that wall so the open passage stays clear.
+- `src/ui/book.ts` handles tabs, item inspection and puzzle controls. `src/ui/atlas.ts` shares the terrain canvas with the minimap and converts clicks back to world coordinates at the current zoom. `src/render/landscape.ts` blends the sky, light and fog for the chapter and restores daylight on completion. A full day and night cycle remains in Phase 7. No new dependencies were added.
+- Vite development checkpoints include `?start=chapter2` at the temple, `?start=seals` with both lamp parts in the cave and `?start=vault` with the key at the courtyard. These are isolated fixtures with partial journal history. Production and restart begin in the bedroom.
+- TypeScript and the Vite production build passed. **65 of 65 automated tests passed**. The 62 existing tests cover earlier systems. `tests/treasure.test.ts` adds three tests covering invalid actions, both pickup orders, wrong answers, combination rules, map pins, the optional greeting and reset. The route test walks continuously from Vellara Bridge to the temple, falls, cave and treasury and back out. It checks camera clearance before and after the door moves.
+- Headless Chrome WebGL checks used development checkpoints to exercise the box handoff, inventory, hint toggle, pin placement, zoom, puzzle retries, passage, chest, restored chart and restart. These checks ran on desktop, with broader GPU and browser testing still pending. The production preview ignored `?start=chapter2` and passed the bedroom opening, walk to the bicycle objective, field book tabs and pause/resume checks.
+
 ## Phase 5 · Chapter 1 — An Ordinary Day
 
 Last checked 18 December 2026. The game starts in Arjun’s bedroom in the southwest. A single 224 m east–west by 288 m north–south terrain connects the coast, 15 furnished homes, market, paddy fields, four bridges, temple and forest. Coordinates are in metres. North is negative Z and west is negative X.
@@ -12,7 +47,7 @@ Last checked 18 December 2026. The game starts in Arjun’s bedroom in the south
 4. Return home by bicycle or on foot. Inside the bedroom, approach the sunset painting and press **F** to slide it aside. Press **F** again to open the box. Esc at the closed box backs out without losing the discovery.
 5. Read the letter and inspect the torn map. The message “A forgotten treasure awaits.” marks the Chapter 2 unlock. Continue exploring with **F** or **Esc**. Return to the open box to reread both items.
 
-Progress lasts for the current play session. Restarting Chapter I from the pause menu or reloading resets the story, bicycle and villagers. The Chapter 2 unlock is recorded in memory. The next playable chapter, inventory, temple puzzle and permanent saves are future work.
+Progress lasts for the current play session. Restarting Chapter I from the pause menu or reloading resets the story, bicycle and villagers. Chapter 2 begins when the box opens. Permanent saves are planned for Phase 7.
 
 [Opening scene](docs/screenshots/chapter-one.png) · [Hidden box](docs/screenshots/hidden-box.png) · [Letter and map](docs/screenshots/letter-and-map.png)
 
@@ -37,10 +72,13 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 | Hold Shift | Run |
 | Space | Jump |
 | F on foot | Talk to a nearby villager or use the highlighted story object |
+| I / J / M | Inspect inventory, consult the mission journal or open the world map |
+| 1–4 in a puzzle | Choose a direction or press a symbol |
+| Esc in the field book | Close the book and resume exploration |
 | 3 during Madhavan’s story conversation | Ask about Grandfather’s box |
 | 1 / 2 or click a topic | Ask either question during a conversation |
 | F / Esc or click Leave | Finish talking and return to play |
-| E | Mount when grounded within 2 m of the bicycle, or stop and dismount |
+| E | Mount when grounded within 2 m of the bicycle, or stop and dismount. Interact with a nearby treasure clue when the bicycle is out of reach |
 | W while riding | Pedal up to about 31 km/h on level ground. Release to coast |
 | W + Shift while riding | Sprint up to about 43 km/h on level ground |
 | A / D while riding | Steer left / right relative to the bicycle |
@@ -142,7 +180,7 @@ The asset checks used Arjun and test textures. Artist-supplied Tripo and Materia
 - `src/world/regions/west.ts` defines the southwest home, bicycle, coastal plots, shore profile, inlet, road junctions and three western bridges. `home.ts` adds the garden, boundary wall, entrance and lamps. `coast.ts`, `boats.ts` and `backwaters.ts` build the striped lighthouse, fishing nets, canoes, fish stalls and three thatched kettuvallams.
 - `src/world/plan.ts` joins the regional roads and plots to the earlier village. The older starting house remains as Copper House. The hill lookout, market, pond, original bridge and temple retain their locations. The cave and courtyard now sit in the northeast and east. `terrain.ts` keeps the original grid spacing and extends its northern edge by 64 m.
 - Bridge coordinates and orientations feed the rendered planks, deck height query, Rapier deck and rail colliders, vehicle checks and minimap. The ocean, river and canal use a shared animated surface with a shallow-water colour gradient. Deep water recovery and bicycle braking cover all three.
-- `src/world/regions/uplandsPlan.ts` and `highlands.ts` establish the northern ridge, curved rows of tea and the rocky waterfall. Later work includes more varied plantation and forest assets, waterfall pool interactions, temple expansion, cave and ruin puzzles. The lighthouse and boats are exterior landmarks. Boats are stationary and cannot be driven. Tea bushes, reeds and rice allow passage.
+- `src/world/regions/uplandsPlan.ts` and `highlands.ts` establish the northern ridge, curved rows of tea and the rocky waterfall. Later work includes more varied plantation and forest assets, waterfall pool interactions and temple expansion. The lighthouse and boats are exterior landmarks. Boats are stationary and cannot be driven. Tea bushes, reeds and rice allow passage.
 - The game keeps the existing desktop controls, camera collision, character rig, mounting and riding animations, settings and daylit atmosphere. The terrain, road network, water and foliage batches are built at startup. Moving between regions requires no scene reload.
 
 ### Original regional verification · 18 December 2026
@@ -213,10 +251,9 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 - Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. The sunset painting and hidden box are interactive. Other furniture is decorative.
 - The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Parked positions last for the current play session only.
 - No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage before adding animated crowds. The Performance preset lowers pixel resolution. This build assumes desktop keyboard and mouse controls.
-- The houses share a furniture kit and their upper roof rooms are exterior detail. The market vendors can talk. Trading is pending. The temple courtyard and colonnade are accessible. There are no quest locks, puzzles or pickups in the chamber.
+- The houses share a furniture kit and their upper roof rooms are exterior detail. The market vendors can talk. Trading is pending. The temple courtyard and colonnade are accessible. The cave puzzle and treasury unlock as Chapter 2 progresses.
 - Building collision uses simplified volumes. The camera can approach the character closely in doorways. Leaves can pass between the player and the camera. Water shading approximates flow and reflections.
 
 ### Pending work
 
-1. **Phase 6** — Add inventory, journal, world map, treasure clues and puzzle progression.
-2. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.
+1. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.

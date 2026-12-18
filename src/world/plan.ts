@@ -281,7 +281,12 @@ export function reserved(x: number, z: number, clearance = 0) {
     return true
   if (Math.abs(x) < 11 + clearance && z < -58 + clearance && z > -90 - clearance) return true
   if (Math.abs(x - cave[0]) < 7 + clearance && z < -76 + clearance && z > -100 - clearance) return true
-  if (Math.abs(x - ruin[0]) < 6 + clearance && Math.abs(z + 65) < 5 + clearance) return true
+  if (
+    Math.abs(x - ruin[0]) < 6 + clearance &&
+    z > ruin[1] - 9 - clearance &&
+    z < ruin[1] + 5 + clearance
+  )
+    return true
   if (Math.abs(x - well[0]) < 1.8 + clearance && Math.abs(z - well[1]) < 1.8 + clearance) return true
   if (Math.hypot(x - bikeStand[0], z - bikeStand[1]) < 2.15 + clearance) return true
   if (clearance > 0 && x > -8 - clearance && x < 8 + clearance && z < -5 && z > -17) return true
@@ -308,6 +313,7 @@ export function district(x: number, z: number) {
   if (Math.abs(z - channel(x)) < riverRadius(x) + 0.3) return x < -23 ? 'Backwaters' : 'Vellara River'
   if (z < -76 && Math.abs(x - cave[0]) < 7) return 'The Stone Hollow'
   if (z < -58 && Math.abs(x) < 11) return 'Lotus Temple'
+  if (Math.abs(x - ruin[0]) < 2 && z < ruin[1] - 3.7 && z > ruin[1] - 7.5) return 'Hidden Treasury'
   if (Math.abs(z + 65) < 6 && Math.abs(x - ruin[0]) < 7) return 'Old Courtyard'
   for (const p of plots) if (Math.hypot(x - p.x, z - p.z) < 5.9) return p.name
   if (x < -35 && z < -25) return 'Backwaters'

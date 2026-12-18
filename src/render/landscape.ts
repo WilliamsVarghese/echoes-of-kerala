@@ -29,7 +29,7 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { grain: { value: noise }, time },
+      uniforms: { grain: { value: noise }, time, dusk: { value: 0 } },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -39,14 +39,16 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
       fragmentShader: `
       varying vec3 ray;
       uniform float time;
+      uniform float dusk;
       ${functions}
       void main(){
         vec3 d = normalize(ray);
         float h = max(d.y,0.);
-        vec3 sun = normalize(vec3(-.59,.48,-.83));
+        vec3 sun = normalize(mix(vec3(-.59,.48,-.83),vec3(-1.,.14,0.),dusk));
         float light = max(0., dot(sun,d));
         vec3 color = mix(vec3(.99,.91,.69),vec3(.19,.61,.86),smoothstep(-.035,.23,h));
         color = mix(color,vec3(.027,.22,.56),smoothstep(.16,.73,h));
+        color=mix(color,mix(vec3(1.0,.42,.17),vec3(.13,.105,.28),smoothstep(.0,.48,h)),dusk);
         color += vec3(1.,.81,.44)*(.30*pow(light,7.) + .63*pow(light,55.));
         if(h>.005){
           vec2 uv = d.xz/(h+.055)*1.42 + vec2(time*.012,3.63);
@@ -55,7 +57,7 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
           float mask = smoothstep(.51,.62,cloud)*smoothstep(.025,.14,h);
           float shade = smoothstep(.46,.69,fbm(uv*.999+vec2(.12,.28)));
           vec3 white = mix(vec3(1.16,1.09,.89),vec3(.67,.81,.92),shade*.83);
-          color = mix(color, white + vec3(.55,.4,.2)*pow(light,8.),mask);
+          color = mix(color, white*mix(vec3(1.),vec3(.82,.45,.38),dusk) + vec3(.55,.4,.2)*pow(light,8.),mask);
         }
         color += vec3(1.,.84,.5)*smoothstep(.99915,.9995,light);
         gl_FragColor = vec4(color,1.);
@@ -66,6 +68,7 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
   sky.frustumCulled = false
   sky.renderOrder = -2
   scene.add(sky)
+  return sky.material.uniforms.dusk
 }
 
 // A distant ring of shaded ridgelines keeps every camera heading continuous.
@@ -127,7 +130,7 @@ function backdrop(scene: T.Scene) {
 
 export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   scene.fog = new T.FogExp2(0xc0dcce, 0.0079)
-  addSky(scene, time)
+  const dusk = addSky(scene, time)
   backdrop(scene)
   const soil = new T.MeshLambertMaterial()
   soil.onBeforeCompile = (shader) => {
@@ -177,7 +180,8 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   ground.receiveShadow = true
   scene.add(ground)
 
-  scene.add(new T.HemisphereLight(0xfffafa, 0xb8c0da, 1.58))
+  const ambient = new T.HemisphereLight(0xfffafa, 0xb8c0da, 1.58)
+  scene.add(ambient)
   const sun = new T.DirectionalLight(0xffebbb, 2.06)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -186,10 +190,20 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   sun.shadow.bias = -0.00022
   scene.add(sun, sun.target)
   const vector = new T.Vector3(-36, 45, -31)
-  return (center: T.Vector3) => {
+  const evening = new T.Vector3(-53, 10, 0)
+  const day = new T.Color(0xffebbb),
+    lastLight = new T.Color(0xffae64)
+  const mist = scene.fog.color.clone(),
+    haze = new T.Color(0xe39b7d)
+  return (center: T.Vector3, twilight = false, dt = 0) => {
+    // A story cue, independent of wall time. No waiting for a real sunset.
+    const t = (dusk.value = T.MathUtils.damp(dusk.value, Number(twilight), 0.9, dt))
+    sun.color.lerpColors(day, lastLight, t)
+    ambient.intensity = 1.58 - t * 0.39
+    scene.fog?.color.lerpColors(mist, haze, t)
     // Quantize the light's motion to shadow texels as the camera follows the player.
     const unit = 46 / sun.shadow.mapSize.width
     const focus = sun.target.position.copy(center).divideScalar(unit).round().multiplyScalar(unit)
-    sun.position.copy(focus).add(vector)
+    sun.position.lerpVectors(vector, evening, t).add(focus)
   }
 }

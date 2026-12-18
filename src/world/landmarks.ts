@@ -1,5 +1,6 @@
 import { PointLight, type Scene, type IUniform } from 'three'
 import { highlands } from './regions/highlands.ts'
+import { treasureSites } from './regions/treasure.ts'
 import type { Simulation } from '../physics/Simulation.ts'
 import { Build, roof, column, wood, teak, stone, gold, lamp } from './build.ts'
 import { cave, temple, ruin } from './plan.ts'
@@ -105,7 +106,8 @@ function courtyard(b: Build) {
       b.box(0x85523f, x, 2.1 + 0.09 * j, 3.46, 0.53, 0.13 + 0.18 * j, 0.42)
     }
   }
-  b.box(0x8f4733, 0, 1.48, -3.44, 8.52, 2.96, 0.44, true)
+  // Leave a central opening for the movable seal and its passage.
+  for (const s of [-1, 1]) b.box(0x8f4733, s * 2.73, 1.48, -3.44, 3.06, 2.96, 0.44, true)
   b.box(teak, 0, 2.98, 3.46, 4.6, 0.27, 0.47, true)
   for (let j = 0; j < 5; j++) b.box(0x586832, -3 + j * 1.3, 2.98, -3.44, 0.79, 0.14, 0.45)
   b.finish()
@@ -169,4 +171,5 @@ export function landmarks(scene: Scene, sim: Simulation, clock: IUniform<number>
   shrine(new Build(scene, sim, 'Lotus Temple', ...temple))
   courtyard(new Build(scene, sim, 'Old Courtyard', ...ruin))
   hollow(scene, sim)
+  return treasureSites(scene, sim)
 }

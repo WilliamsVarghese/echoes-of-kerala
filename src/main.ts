@@ -12,6 +12,8 @@ import { waterside } from './world/water.ts'
 import { landmarks } from './world/landmarks.ts'
 import { plots, bikeStand, spawn, spawnYaw, cave, ruin } from './world/plan.ts'
 import { ChapterOne, bedside, openingYaw, indoors } from './story/ChapterOne.ts'
+import { TreasureHunt } from './story/TreasureHunt.ts'
+import { fieldBook } from './ui/book.ts'
 import { storyView } from './story/StoryView.ts'
 import { storyHud } from './ui/story.ts'
 import { Bicycle } from './vehicles/Bicycle.ts'
@@ -36,7 +38,7 @@ async function start() {
   const sim = new Simulation()
   const animateBox = village(scene, sim)
   waterside(scene, sim, clock)
-  landmarks(scene, sim, clock)
+  const updateSites = landmarks(scene, sim, clock)
   const updateTerrain = dressTerrain(scene, sim, clock)
   sim.structures.build()
   sim.world.step()
@@ -45,11 +47,14 @@ async function start() {
   for (const v of villagers) scene.add(v.root)
   const bike = new Bicycle(sim)
   const story = new ChapterOne(sim, bike, life)
+  const hunt = new TreasureHunt(sim, bike)
   const direct = storyView(rig.camera, avatar, animateBox)
   const model = new BikeView()
   scene.add(model.root)
   function returnHome() {
     story.reset()
+    hunt.reset()
+    updateSites(hunt)
     sim.reset(bedside.x, bedside.z)
     rig.reset(openingYaw)
     sim.facing = -openingYaw
@@ -78,6 +83,9 @@ async function start() {
       market: [0, -19, 0.98],
       bridge: [0, -33, 1.13],
       temple: [0, -64, 0],
+      chapter2: [0, -70.55, 0],
+      seals: [cave[0], cave[1] - 13.4, 0],
+      vault: [ruin[0], ruin[1] - 1.6, 0],
       forest: [51, -65, 0.18],
       chamber: [cave[0], cave[1] - 10, 0],
       fields: [29, 2, 0.98],
@@ -87,6 +95,22 @@ async function start() {
     const key = new URLSearchParams(location.search).get('start')
     if (key && Object.hasOwn(views, key)) {
       story.stage = key === 'meeting' ? 'elder' : key === 'painting' ? 'return' : 'free'
+      if (['chapter2', 'seals', 'vault'].includes(key)) {
+        story.chapter = 2
+        story.stage = 'complete'
+        hunt.start()
+        if (key !== 'chapter2') {
+          hunt.bag.add('leaf')
+          hunt.bag.add('lamp')
+          hunt.bag.add('mirror')
+        }
+        if (key === 'vault') {
+          hunt.combine('lamp')
+          hunt.illuminated = true
+          hunt.bag.add('key')
+        }
+        rig.pitch = key === 'chapter2' ? 0.36 : 0.1
+      }
       const [x, z, yaw] = views[key]
       sim.reset(x, z)
       rig.yaw = yaw
@@ -102,7 +126,7 @@ async function start() {
     renderer.setSize(innerWidth, innerHeight)
     rig.camera.aspect = innerWidth / innerHeight
     rig.camera.updateProjectionMatrix()
-    if (input.paused) renderer.render(scene, rig.camera)
+    if (input.paused || input.reading) renderer.render(scene, rig.camera)
   }
   window.addEventListener('resize', resize)
   resize()
@@ -126,8 +150,9 @@ async function start() {
       resize()
     },
   )
-  const dialogue = createDialogue(input, life, bike, story)
-  const showStory = storyHud(story, input, rig.camera)
+  const dialogue = createDialogue(input, life, bike, story, hunt)
+  const showStory = storyHud(story, input, rig.camera, hunt)
+  const updateBook = fieldBook(input, story, hunt, sim.feet, bike)
   for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
   rig.update(sim, sim.feet, 1)
   let then = performance.now(),
@@ -135,7 +160,7 @@ async function start() {
   function frame(now: number) {
     const dt = Math.max(0, Math.min(0.1, (now - then) / 1000))
     then = now
-    if (input.paused) return
+    if (input.paused || input.reading) return
     clock.value += dt
     accumulated += dt
     rig.orbit(
@@ -157,6 +182,9 @@ async function start() {
         )
       life.tick(bike)
       story.tick(step)
+      if (story.chapter === 2 && !hunt.started) hunt.start()
+      hunt.tick(step)
+      updateSites(hunt)
       if (sim.recovered) {
         input.held.clear()
         previous.copy(sim.feet)
@@ -173,11 +201,12 @@ async function start() {
     direct(story)
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
-    focusLight(pos)
+    focusLight(pos, hunt.started && !hunt.finished, dt)
     updateTerrain(pos)
     hud(pos, rig.yaw, sim.recoveryTime, bike, life.walkers)
     dialogue.update()
     showStory(pos)
+    updateBook()
     renderer.render(scene, rig.camera)
   }
   frame(then)

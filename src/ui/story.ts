@@ -1,9 +1,15 @@
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { ChapterOne } from '../story/ChapterOne.ts'
 import type { Input } from '../input.ts'
+import { chapterTitle, letterText, type TreasureHunt } from '../story/TreasureHunt.ts'
 import './story.css'
 
-export function storyHud(story: ChapterOne, input: Input, camera: PerspectiveCamera) {
+export function storyHud(
+  story: ChapterOne,
+  input: Input,
+  camera: PerspectiveCamera,
+  hunt: TreasureHunt,
+) {
   const hud = document.querySelector<HTMLElement>('#hud')!
   hud.insertAdjacentHTML(
     'beforeend',
@@ -21,12 +27,11 @@ export function storyHud(story: ChapterOne, input: Input, camera: PerspectiveCam
     <div class="paper">
       <div><div class="chapterLabel">Grandfather’s letter</div>
       <h2>My dear Arjun,</h2>
-      <p>You used to ask why I painted the same sunset every year. I was watching where the light fell on the temple steps.</p>
-      <p>Our family has kept half this map for three generations. Take it to the Lotus Temple at dusk. Find the stone lotus that casts no shadow.</p>
+      ${letterText.map((text) => `<p>${text}</p>`).join('')}
       <p class="signature">With love, Appuppan</p></div>
       <figure><img src="/fragment.svg" alt="A torn map tracing a path from home across the river to Lotus Temple. The trail breaks off to the east."><figcaption>Map fragment · Vellara</figcaption></figure>
     </div>
-    <div class="chapterLabel">Chapter II unlocked</div>
+    <div class="chapterLabel">Chapter II unlocked · I Inventory · J Journal · M Map</div>
     <h2>A forgotten treasure awaits.</h2>
     <button id="continue"><kbd>F</kbd> Continue exploring</button>
   </section>`,
@@ -76,11 +81,12 @@ export function storyHud(story: ChapterOne, input: Input, camera: PerspectiveCam
     hud.classList.toggle('storyScene', story.locked)
     opening.hidden = story.stage !== 'wake'
     letter.hidden = story.stage !== 'letter'
-    const text = story.objective
+    const quest = hunt.objective
+    const text = quest ? [quest.title, quest.help] : hunt.started ? undefined : story.objective
     objective.hidden = !text
     if (text && name.textContent !== text[0]) name.textContent = text[0]
     if (text && help.textContent !== text[1]) help.textContent = text[1]
-    const tag = story.chapter === 2 ? 'An Ordinary Day · Complete' : 'I  ·  An Ordinary Day'
+    const tag = hunt.started ? 'II  ·  ' + chapterTitle : 'I  ·  An Ordinary Day'
     if (chapter.textContent !== tag) chapter.textContent = tag
     const inReach = story.canInspect
     inspect.hidden = !inReach && story.stage !== 'box'
@@ -95,18 +101,22 @@ export function storyHud(story: ChapterOne, input: Input, camera: PerspectiveCam
               : 'Slide the painting'
       if (label.textContent !== prompt) label.textContent = prompt
     }
-    const target = story.target
+    const target = hunt.pin ?? quest?.target ?? story.target
+    marker.classList.toggle('custom', !!hunt.pin)
     marker.hidden =
-      !target ||
-      inReach ||
-      (story.trackingBike && (!get('cycleMarker').hidden || !get('mount').hidden)) ||
-      story.stage === 'move' ||
-      story.stage === 'leave'
+      !hunt.pin &&
+      (!target ||
+        inReach ||
+        (story.trackingBike && (!get('cycleMarker').hidden || !get('mount').hidden)) ||
+        story.stage === 'move' ||
+        story.stage === 'leave')
     if (marker.hidden || !target) return
     // Project onto a safe screen rectangle, including targets behind the player.
     camera.updateMatrixWorld()
     point.copy(target)
-    if (!(story.stage === 'return' && story.home)) point.y += story.stage === 'elder' ? 2.13 : 1.26
+    if (hunt.pin) point.y += 1.26
+    else if (!quest?.target && !(story.stage === 'return' && story.home))
+      point.y += story.stage === 'elder' ? 2.13 : 1.26
     point.applyMatrix4(camera.matrixWorldInverse)
     const behind = point.z >= 0
     point.z = -Math.max(0.01, Math.abs(point.z))

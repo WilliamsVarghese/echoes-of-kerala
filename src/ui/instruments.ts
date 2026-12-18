@@ -78,8 +78,12 @@ function relief() {
   return map
 }
 
+let baseMap: HTMLCanvasElement | undefined
+export function worldMap() {
+  return (baseMap ??= relief())
+}
 export function instruments(dial: HTMLCanvasElement, tape: HTMLCanvasElement) {
-  const map = relief()
+  const map = worldMap()
   const ctx = dial.getContext('2d')!,
     compass = tape.getContext('2d')!
   let lastX = Infinity,
