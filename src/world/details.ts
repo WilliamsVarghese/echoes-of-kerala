@@ -355,18 +355,26 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       tiles.push(tile)
     }
   const last = new T.Vector3(Infinity, Infinity, Infinity)
-  return (center: T.Vector3) => {
-    if (last.distanceToSquared(center) < 0.25 ** 2) return
+  let previousQuality = 0
+  return (center: T.Vector3, quality = 1.4) => {
+    if (last.distanceToSquared(center) < 0.25 ** 2 && quality === previousQuality) return
+    previousQuality = quality
+    const rangeScale = quality < 1 ? 0.7 : quality >= 2 ? 1.17 : 1
+    const radius = 54 * rangeScale
     last.copy(center)
     for (const { mesh, range } of patches) {
-      mesh.visible = mesh.boundingSphere!.distanceToPoint(center) < range
+      mesh.visible = mesh.boundingSphere!.distanceToPoint(center) < range * rangeScale
     }
     for (const tile of tiles) {
       const squared = (center.x - tile.userData.x) ** 2 + (center.z - tile.userData.z) ** 2
-      tile.visible = squared < 54 * 54
+      tile.visible = squared < radius * radius
       if (!tile.visible) continue
       const d = Math.sqrt(squared)
-      tile.count = Math.floor(tile.instanceMatrix.count * (1 - T.MathUtils.smoothstep(d, 23, 54)))
+      tile.count = Math.floor(
+        tile.instanceMatrix.count *
+          (quality < 1 ? 0.52 : 1) *
+          (1 - T.MathUtils.smoothstep(d, 23 * rangeScale, radius)),
+      )
     }
   }
 }

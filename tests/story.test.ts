@@ -1,3 +1,6 @@
+import { Saves, decode } from '../src/story/Saves.ts'
+import { TreasureHunt, sites } from '../src/story/TreasureHunt.ts'
+import { Climate } from '../src/world/Climate.ts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -22,7 +25,7 @@ const sim = new Simulation(),
   clock = { value: 0 }
 const box = village(scene, sim)
 waterside(scene, sim, clock)
-landmarks(scene, sim, clock)
+const updateSites = landmarks(scene, sim, clock)
 dressTerrain(scene, sim, clock)
 sim.structures.build()
 sim.world.step()
@@ -213,4 +216,151 @@ test('the box cannot be opened before the clue, from outside, in mid-air or on a
   move(-1.2)
   bike.mode = 'riding'
   assert.equal(story.interact(), false)
+})
+
+function saveFixture() {
+  start()
+  const sky = new Climate(),
+    hunt = new TreasureHunt(sim, bike)
+  updateSites(hunt)
+  const slots = new Map<string, string>()
+  const storage = {
+    getItem: (k: string) => slots.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      slots.set(k, v)
+    },
+  }
+  const saves = new Saves(sim, bike, story, hunt, life, rig, sky, storage)
+  return { sky, hunt, saves, slots }
+}
+test('manual checkpoint survives autosaves, reload at the fork restores the rider and elder', () => {
+  const { saves, sky } = saveFixture()
+  assert.equal(saves.write('manual'), false)
+  story.interact()
+  tick(125)
+  rig.orbit(30, 10)
+  rig.zoom = 7
+  sky.restore(20, 260, 'Rain')
+  assert.ok(saves.write('manual'))
+  const manual = saves.read('manual')!
+  assert.equal(manual.story.stage, 'move')
+  tick(103, 0, 1, openingYaw)
+  walk(indoors(0.3, 0, 5.62))
+  walk(indoors(1.91, 0, 6.68))
+  tick(10)
+  tick(15, 0, 0, 0, true)
+  assert.equal(saves.ready, false)
+  tick(40)
+  tick(40, 0, 1)
+  saves.autosave()
+  const record = saves.read('auto')!
+  assert.ok(record.bike.riding)
+  start()
+  saves.restore(record, updateSites)
+  assert.equal(story.stage, 'ride')
+  assert.ok(life.elder.waitForStory)
+  assert.equal(bike.mode, 'riding')
+  assert.equal(bike.speed, 0)
+  assert.equal(bike.blend, 1)
+  assert.deepEqual(sim.feet.toArray(), record.bike.position)
+  tick(105, 0, 0, 0, true)
+  assert.equal(bike.mode, 'parked')
+  assert.deepEqual(saves.read('manual'), manual)
+  saves.restore(manual, updateSites)
+  tick(10)
+  assert.ok(sim.feet.distanceTo(bedside) < 0.1)
+  assert.equal(rig.zoom, 7)
+  assert.equal(sky.current, 'Rain')
+  assert.equal(sky.hour, 20)
+  assert.ok(!life.elder.waitForStory)
+})
+test('chapter checkpoint preserves box, journal, map pin, villagers and open treasury collision', () => {
+  const { hunt, saves } = saveFixture()
+  const at = (x: number, z: number) => {
+    sim.reset(x, z)
+    tick(9)
+  }
+  const room = indoors(0, 0, -1.25)
+  story.restore('return', false)
+  at(room.x, room.z)
+  assert.ok(story.interact())
+  tick(61)
+  assert.ok(story.interact())
+  tick(20)
+  assert.ok(saves.write('manual'))
+  const box = saves.read('manual')!
+  assert.equal(box.story.stage, 'box')
+  story.reset()
+  saves.restore(box, updateSites)
+  assert.ok(story.slide === 1 && story.interact())
+  tick(90)
+  hunt.start()
+  story.dismiss()
+  at(0, -71)
+  hunt.solve('compass', [3])
+  at(-4.8, -68)
+  hunt.inspect()
+  at(71, -107.5)
+  hunt.inspect()
+  hunt.combine('lamp')
+  at(52, -94)
+  hunt.solve('reflect')
+  hunt.solve('cipher', [1, 3, 0, 2])
+  at(64, -67)
+  hunt.solve('unlock')
+  assert.ok(hunt.unlocked)
+  life.elder.met = true
+  hunt.pin = sites.chest.clone()
+  saves.autosave()
+  const unlock = saves.read('auto')!
+  hunt.reset()
+  start()
+  saves.restore(unlock, updateSites)
+  tick(5)
+  assert.equal(hunt.gateLift, 1)
+  assert.equal(hunt.entries[0].title, 'A hidden passage')
+  assert.equal(hunt.pin?.distanceTo(sites.chest), 0)
+  assert.equal(story.lid, 1)
+  assert.ok(life.elder.met)
+  walk(new Vector3(64, 0, -70.1))
+  tick(10)
+  assert.equal(hunt.inspect().item, 'east')
+  hunt.combine('east')
+  saves.autosave()
+  const chart = saves.read('auto')!
+  hunt.reset()
+  saves.restore(chart, updateSites)
+  assert.ok(hunt.finished && hunt.bag.has('coin') && hunt.chestLift === 1)
+  assert.equal(saves.read('manual')?.story.stage, 'box')
+})
+test('damaged saves, unknown versions and unavailable storage leave the current game intact', () => {
+  const { saves, hunt, sky, slots } = saveFixture()
+  story.interact()
+  tick(125)
+  saves.autosave()
+  const data = saves.read('auto')!
+  assert.ok(data)
+  for (const bad of [
+    '{',
+    null,
+    '{}',
+    JSON.stringify({ ...data, version: 2 }),
+    JSON.stringify({ ...data, feet: [8, 0, -900] }),
+    JSON.stringify({ ...data, hunt: { ...data.hunt, bag: ['key'] } }),
+    JSON.stringify({ ...data, hunt: { ...data.hunt, entries: [{ title: '<img>', note: 'bad' }] } }),
+  ])
+    assert.equal(decode(bad), undefined)
+  const blocked = new Saves(sim, bike, story, hunt, life, rig, sky, {
+    getItem() {
+      throw Error()
+    },
+    setItem() {
+      throw Error()
+    },
+  })
+  assert.equal(blocked.read('manual'), undefined)
+  assert.equal(blocked.write('auto'), false)
+  assert.match(blocked.error, /storage/i)
+  assert.equal(slots.size, 1)
+  assert.equal(story.stage, 'move')
 })

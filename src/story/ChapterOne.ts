@@ -56,6 +56,16 @@ export class ChapterOne {
     this.chapter = 1
     this.enter('wake')
   }
+  checkpoint() {
+    const stage = this.stage === 'slide' ? 'return' : this.stage === 'opening' ? 'box' : this.stage
+    return { stage, revealed: this.revealed || this.stage === 'slide' }
+  }
+  restore(stage: Stage, revealed: boolean) {
+    this.enter(stage)
+    this.revealed = revealed
+    this.chapter = stage === 'complete' || stage === 'letter' ? 2 : 1
+    this.life.elder.waitForStory = stage === 'ride' || stage === 'elder'
+  }
   private enter(stage: Stage) {
     this.elapsed = 0
     this.stage = stage

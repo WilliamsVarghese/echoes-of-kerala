@@ -1,3 +1,8 @@
+import { Climate } from './world/Climate.ts'
+import { weather } from './render/Weather.ts'
+import { Saves } from './story/Saves.ts'
+import { Soundscape } from './audio/Soundscape.ts'
+import { sessionMenu } from './ui/session.ts'
 import * as T from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Simulation, step } from './physics/Simulation.ts'
@@ -32,7 +37,10 @@ async function start() {
   const scene = new T.Scene()
   const rig = new FollowCamera()
   const clock = { value: 0 }
+  const sky = new Climate()
+  const audio = new Soundscape()
   const focusLight = landscape(scene, clock)
+  const precipitation = weather(scene, clock)
   const [avatar] = await Promise.all([Avatar.load(), RAPIER.init(), initializeNavigation()])
   scene.add(avatar.root)
   const sim = new Simulation()
@@ -51,8 +59,10 @@ async function start() {
   const direct = storyView(rig.camera, avatar, animateBox)
   const model = new BikeView()
   scene.add(model.root)
+  let preview = false
   function returnHome() {
     story.reset()
+    sky.restore(8, 0, sky.mode)
     hunt.reset()
     updateSites(hunt)
     sim.reset(bedside.x, bedside.z)
@@ -94,6 +104,7 @@ async function start() {
     }
     const key = new URLSearchParams(location.search).get('start')
     if (key && Object.hasOwn(views, key)) {
+      preview = true
       story.stage = key === 'meeting' ? 'elder' : key === 'painting' ? 'return' : 'free'
       if (['chapter2', 'seals', 'vault'].includes(key)) {
         story.chapter = 2
@@ -120,8 +131,20 @@ async function start() {
     }
   }
   const input = new Input(canvas, rig)
+  let storage: Storage | undefined
+  try {
+    storage = window.localStorage
+  } catch {
+    /* Session only. */
+  }
+  const saves = new Saves(sim, bike, story, hunt, life, rig, sky, storage, preview)
+  const unlock = () => audio.enable()
+  window.addEventListener('pointerdown', unlock, { capture: true })
+  window.addEventListener('keydown', unlock, { capture: true })
   let quality = 1.4
+  let titleDrawn = false
   function resize() {
+    titleDrawn = false
     renderer.setPixelRatio(Math.min(quality, devicePixelRatio * (quality === 2 ? 1.35 : 1)))
     renderer.setSize(innerWidth, innerHeight)
     rig.camera.aspect = innerWidth / innerHeight
@@ -141,6 +164,7 @@ async function start() {
       life.reset()
       bike.reset()
       returnHome()
+      saves.reset()
       previous.copy(sim.feet)
       angle = sim.facing
       rig.update(sim, previous, 1)
@@ -153,6 +177,14 @@ async function start() {
   const dialogue = createDialogue(input, life, bike, story, hunt)
   const showStory = storyHud(story, input, rig.camera, hunt)
   const updateBook = fieldBook(input, story, hunt, sim.feet, bike)
+  const updateSession = sessionMenu(input, story, hunt, saves, sky, audio, (record) => {
+    dialogue.close()
+    saves.restore(record, updateSites)
+    previous.copy(sim.feet)
+    angle = sim.facing
+    rig.update(sim, previous, 1, bike)
+    input.storyScene(story.locked)
+  })
   for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
   rig.update(sim, sim.feet, 1)
   let then = performance.now(),
@@ -160,9 +192,19 @@ async function start() {
   function frame(now: number) {
     const dt = Math.max(0, Math.min(0.1, (now - then) / 1000))
     then = now
-    if (input.paused || input.reading) return
-    clock.value += dt
-    accumulated += dt
+    if (input.paused) return
+    if (input.reading) {
+      saves.autosave()
+      return
+    }
+    // The title is a still bedroom view. Waiting here costs no world ticks
+    // and cannot move villagers or run the morning clock ahead.
+    if (story.stage === 'wake' && titleDrawn) return
+    titleDrawn = story.stage === 'wake'
+    if (!titleDrawn) {
+      clock.value += dt
+      accumulated += dt
+    } else accumulated = 0
     rig.orbit(
       input.axis('ArrowRight', 'ArrowLeft') * 650 * dt,
       input.axis('ArrowDown', 'ArrowUp') * 420 * dt,
@@ -183,6 +225,7 @@ async function start() {
       life.tick(bike)
       story.tick(step)
       if (story.chapter === 2 && !hunt.started) hunt.start()
+      sky.tick(step, hunt.started && !hunt.solvedLotus)
       hunt.tick(step)
       updateSites(hunt)
       if (sim.recovered) {
@@ -201,8 +244,12 @@ async function start() {
     direct(story)
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
-    focusLight(pos, hunt.started && !hunt.finished, dt)
-    updateTerrain(pos)
+    focusLight(pos, sky, quality < 1)
+    precipitation(pos, sky, quality)
+    updateTerrain(pos, quality)
+    if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt)
+    updateSession()
+    saves.autosave()
     hud(pos, rig.yaw, sim.recoveryTime, bike, life.walkers)
     dialogue.update()
     showStory(pos)

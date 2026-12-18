@@ -15,10 +15,14 @@ export function storyHud(
     'beforeend',
     `
   <section id="opening" hidden>
-    <div class="chapterLabel">Chapter I</div>
-    <h2>An Ordinary Day</h2>
+    <div class="chapterLabel">The Hidden Treasure</div>
+    <h2>Echoes of<br>Kerala</h2>
     <p>Morning in Vellara. Somewhere down the lane, a bicycle bell rings twice.</p>
-    <button id="wake"><kbd>Enter</kbd> Wake up</button>
+    <div class="startActions">
+    <button id="loadAuto" hidden></button>
+    <button id="wake"><kbd>Enter</kbd> New game · Wake up</button>
+    <button id="options">Settings</button>
+    </div><small id="progressInfo" role="status"></small>
   </section>
   <aside id="objective" aria-live="polite" hidden><div class="chapterLabel"></div><strong></strong><small></small></aside>
   <div id="waypoint" hidden><i></i><span></span></div>
@@ -55,6 +59,7 @@ export function storyHud(
   get('wake').onclick = inspect.onclick = get('continue').onclick = action
   input.storyKey = (code) => {
     if (story.locked) {
+      if (code === 'Tab') return false
       if (code === 'Escape' && story.intro) {
         input.pause(true)
         return true
@@ -65,7 +70,10 @@ export function storyHud(
         return true
       }
       if (code === 'Enter' || code === 'KeyF' || code === 'Space') {
-        action()
+        if (story.stage === 'wake') {
+          if (document.activeElement instanceof HTMLButtonElement) document.activeElement.click()
+          else get(get('loadAuto').hidden ? 'wake' : 'loadAuto').click()
+        } else action()
         return true
       }
       return code !== 'Escape'

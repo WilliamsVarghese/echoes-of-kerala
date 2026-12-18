@@ -34,7 +34,7 @@ export function createHud(
       <div id="heading"><canvas id="tape" width="800" height="120" aria-label="Compass"></canvas></div>
       <div class="location">
         <div class="dial"><canvas id="dial" width="300" height="300" aria-label="Trail map"></canvas></div>
-        <div><div class="eyebrow">Western Ghats</div><h3>Vellara Hills</h3></div>
+        <div><div class="eyebrow" id="skyLabel">Western Ghats</div><h3>Vellara Hills</h3></div>
       </div>
       <div id="cycleMarker" hidden aria-label="Bicycle">
         <svg viewBox="0 0 28 24"><circle cx="6" cy="16" r="4.6"/><circle cx="22" cy="16" r="4.6"/><path d="M6 16l5-9 4 9H6m9 0 5-9 2 9M10 8h10l-1-5h-4M8 6h5"/></svg>
@@ -56,20 +56,30 @@ export function createHud(
       </div>
       <div id="notice" role="status" hidden></div>
     </div>
-    <dialog aria-labelledby="title">
-      <img alt="" src="/crest.svg">
-      <h2 id="title">Paused</h2>
+    <dialog id="settings" aria-labelledby="title">
+      <div class="menuTitle"><img alt="" src="/crest.svg"><h2 id="title">Paused</h2></div>
+      <section class="preferences"><div><h4>Controls &amp; graphics</h4>
       <label class="row">Look sensitivity <input type="range" min="0.25" max="2.5" step="0.05" value="1"></label>
       <label class="row">Render quality
         <select><option value="0.75">Performance</option><option value="1.4" selected>Balanced</option><option value="2">High</option></select>
       </label>
+      <h4>Audio</h4>
+      <label class="row">Music <input id="music" type="range" min="0" max="100" value="28"></label>
+      <label class="row">Sound effects <input id="effects" type="range" min="0" max="100" value="62"></label>
+      </div><div><h4>World</h4>
+      <label class="row">Weather <select id="weather"><option>Auto</option><option>Clear</option><option>Mist</option><option>Rain</option></select></label>
+      <label class="row">Time of day <select id="hour"><option value="">Current</option><option value="6.3">Sunrise</option><option value="12">Noon</option><option value="17.7">Sunset</option><option value="22">Night</option></select></label>
+      <h4>Progress</h4><div class="saveActions"><button id="saveGame">Save game</button><button id="loadGame">Load save</button></div>
+      <small id="saveInfo" role="status"></small>
+      </div></section>
+      <details><summary>How to play</summary>
       <p>Move with WASD, hold Shift to run and press Space to jump. Drag or use the arrow keys to look. Press C to centre the camera behind Arjun. Click to capture the mouse, scroll to zoom and press Esc to release and pause.</p>
       <p>Look for the bicycle outside Arjun’s house. Press E to mount or dismount. W pedals, A and D steer, Shift sprints and Space brakes. Hold S to brake and back up.</p>
       <p>Mint dots on the map mark villagers. Walk close and press F to talk. Use 1 or 2 to ask a question and F or Esc to leave.</p>
-      <p>Follow the gold diamond for the chapter objective. Press 3 to ask Madhavan about Grandfather when prompted. Use F to inspect the painting and open the box. Restarting clears chapter progress.</p>
+      <p>Follow the gold diamond for the chapter objective. Press 3 to ask Madhavan about Grandfather when prompted. Use F to inspect the painting and open the box. Return to the title screen to continue or start a new game.</p>
       <p>I opens the inventory, J the journal and M the world map. Press F at a clue. Use Esc to put away your notes.</p>
-      <button id="resume" autofocus>Resume</button>
-      <button id="reset">Restart Chapter I</button>
+      </details><button id="resume" autofocus>Resume</button>
+      <button id="reset">Return to title</button>
     </dialog>
   `,
   )

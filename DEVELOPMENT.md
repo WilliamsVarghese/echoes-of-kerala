@@ -1,5 +1,35 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Phase 7 · Final polish
+
+Checked 19 December 2026 on Windows with Node 22 and Chrome WebGL 2. Both chapters run in the same world. The new title screen uses the bedroom camera. The game waits for input there, so leaving it open does not advance the clock, villagers or tutorial.
+
+[Title screen](docs/screenshots/continue.png) · [Settings](docs/screenshots/settings.png) · [Sunset](docs/screenshots/sunset.png) · [Night](docs/screenshots/night.png) · [Rain](docs/screenshots/monsoon.png)
+
+### Start, save and continue
+
+- **Enter** starts a new game on first launch. When a valid save exists, **Enter** chooses **Continue game**. **New game** asks before replacing the autosave. The manual slot stays intact.
+- **Esc** opens the pause menu during exploration. **Save game** writes a separate manual checkpoint. **Load save** restores it. From the title screen use **Settings → Load save** to choose that slot. **Return to title** leaves the autosave available.
+- The game autosaves on chapter and puzzle changes, mounting or parking, waypoint and weather changes, at 15-second intervals during play, on pause and when leaving the page. It waits for stable ground or a seated rider. During a jump or mounting transition, the last stable checkpoint remains available. Riding resumes at rest. A partially moved door or chest settles into its unlocked state.
+- Both slots retain Arjun’s position, facing, camera, bicycle, story, items, journal, puzzle state, map pin, time, weather and which villagers he has met. Villagers restart their routes. Dialogue and unfinished seal combinations reopen from the last completed step.
+- Saves use this browser’s local storage for the exact site, including port. Use the same address and browser profile to continue. Clearing site data removes the saves. Private browsing or storage restrictions may prevent saving. There is no cloud sync. Development landmark previews disable saving to keep test progress separate.
+
+### Weather, graphics and sound
+
+- The world clock runs through a full day in 24 minutes of simulated play. It pauses with the field book or pause menu. The box discovery holds sunset until the lotus is solved. At other times **Esc → Time of day** jumps to sunrise, noon, sunset or night. The clock then continues.
+- **Weather** defaults to **Auto**. Conditions change every 105 seconds and blend gradually. Choose **Clear**, **Mist** or **Rain** to override the cycle. The chosen mode is part of each save.
+- The sky, sunlight, fog, distant ridges, stars, moon and nearby warm light respond to time. Rain darkens soil and creates patches of standing water. A footprint mask shelters houses, shops, temple, cave and treasury. The mask approximates roof edges. Fireflies appear at twilight and night.
+- Music and sound effects have separate sliders. The first keyboard or pointer gesture enables Web Audio. An original pentatonic flute-style melody plays over a drone and drum pulse. Synthesized effects include wind, birds, insects, waves, rain, footsteps, bicycle gears and bells, wooden mechanisms and discoveries. Nearby water, village distance and overhead cover affect the mix. Pausing or hiding the tab fades the audio.
+- **Performance** lowers pixel resolution, disables directional shadows, shortens vegetation draw distance and reduces grass and rain density. **Balanced** and **High** keep dynamic shadows. High extends the visible vegetation range. These settings leave physics, navigation and quest checks unchanged.
+
+### Phase 7 implementation and verification
+
+- `src/story/Saves.ts` validates versioned records before restoring the world. Invalid autosaves fall back to a valid manual slot. The gate collider moves before the player settles. `src/ui/session.ts` connects both menus, browser storage and the game lifecycle.
+- `src/world/Climate.ts` drives `src/render/landscape.ts` and `src/render/Weather.ts`. Rain uses one line batch and fireflies use one point batch. The shaders reuse the game clock. `src/audio/Soundscape.ts` builds its own sound sources and gain controls. No new packages or third-party recordings were added.
+- TypeScript, the Vite production build and **72 of 72 tests** passed. The previous 65 tests remain green. New cases in `tests/polish.test.ts` and `tests/story.test.ts` cover daylight, weather transitions, rain coverage and density, audio geography, mounted and indoor checkpoints, the open treasury, malformed records and blocked storage.
+- In an isolated Chrome profile, checked the Web Audio context and gain values, manual and automatic saves, volume persistence, reload, map pin persistence, recovery from an intentionally damaged autosave in the production preview, night, rain, mist and sunset. Repeated the temple, cave, courtyard and restored chart checks using development starts.
+- In one WebGL sample at the rice fields, Balanced submitted 160 draw calls and 658,048 triangles at 1162 × 644. Performance submitted 98 calls and 480,100 triangles at 871 × 483. These are individual frame samples, including shadow work. Frame rates and audio quality still need checks across different devices.
+
 ## Phase 6 · Chapter 2 — The Last Light
 
 Last checked 18 December 2026. Open [Grandfather’s box](#play-the-opening-chapter) in the bedroom to begin. The letter and western map fragment go into Arjun’s satchel. The light fades to dusk as the story starts. Follow the gold diamond across Vellara Bridge to Lotus Temple. You can ride between landmarks. Dismount to search on foot.
@@ -12,7 +42,7 @@ Last checked 18 December 2026. Open [Grandfather’s box](#play-the-opening-chap
 - **J** opens the journal. The current objective has an optional hint. Field notes keep the newest discovery at the top.
 - **M** shows a north-up map with landmarks, Arjun, his parked bicycle and the active destination. Use **+** and **−** to zoom, scroll to pan and click to mark a point. A mint marker takes priority over the gold diamond until you reach it or press **Clear marker**. Pins show direction and distance. They can be placed on water or inaccessible ground, so use roads and bridges to plan the journey.
 - **F** examines the nearest highlighted clue. **E** also works when the bicycle is outside mounting range. Click a choice or press **1–4**. Use **F** to confirm a single action. Leaving a puzzle lets you return later. A wrong answer costs no items.
-- The field book pauses movement and releases the mouse. **Esc**, the close button or pressing the current tab’s key again returns to play. Both chapters use session memory. Reloading or restarting Chapter I clears the satchel, journal, puzzles, map marker and world interactions.
+- The field book pauses movement and releases the mouse. **Esc**, the close button or pressing the current tab’s key again returns to play. Use **Continue game** after a reload to recover the latest checkpoint.
 
 <details>
 <summary>Chapter 2 route and puzzle solutions</summary>
@@ -30,7 +60,7 @@ Last checked 18 December 2026. Open [Grandfather’s box](#play-the-opening-chap
 
 - `src/story/TreasureHunt.ts` owns the item catalogue, combinations, story gates, hints, journal and puzzle answers. Interactions require a grounded player on foot, proximity and an unobstructed view. The box awards its contents once. Reading the letter again preserves progress.
 - `src/world/regions/treasure.ts` adds the moving petal, lamp, cairn, mirror, illuminated cave panel and a treasury with a hinged chest. The existing courtyard has a new opening. Its moving wall uses a Rapier collider that descends with the mesh. The static camera BVH excludes that wall so the open passage stays clear.
-- `src/ui/book.ts` handles tabs, item inspection and puzzle controls. `src/ui/atlas.ts` shares the terrain canvas with the minimap and converts clicks back to world coordinates at the current zoom. `src/render/landscape.ts` blends the sky, light and fog for the chapter and restores daylight on completion. A full day and night cycle remains in Phase 7. No new dependencies were added.
+- `src/ui/book.ts` handles tabs, item inspection and puzzle controls. `src/ui/atlas.ts` shares the terrain canvas with the minimap and converts clicks back to world coordinates at the current zoom. `src/render/landscape.ts` blends the sky, light and fog for the chapter. The Phase 7 clock resumes once the lotus opens. No new dependencies were added.
 - Vite development checkpoints include `?start=chapter2` at the temple, `?start=seals` with both lamp parts in the cave and `?start=vault` with the key at the courtyard. These are isolated fixtures with partial journal history. Production and restart begin in the bedroom.
 - TypeScript and the Vite production build passed. **65 of 65 automated tests passed**. The 62 existing tests cover earlier systems. `tests/treasure.test.ts` adds three tests covering invalid actions, both pickup orders, wrong answers, combination rules, map pins, the optional greeting and reset. The route test walks continuously from Vellara Bridge to the temple, falls, cave and treasury and back out. It checks camera clearance before and after the door moves.
 - Headless Chrome WebGL checks used development checkpoints to exercise the box handoff, inventory, hint toggle, pin placement, zoom, puzzle retries, passage, chest, restored chart and restart. These checks ran on desktop, with broader GPU and browser testing still pending. The production preview ignored `?start=chapter2` and passed the bedroom opening, walk to the bicycle objective, field book tabs and pause/resume checks.
@@ -41,13 +71,13 @@ Last checked 18 December 2026. The game starts in Arjun’s bedroom in the south
 
 ### Play the opening chapter
 
-1. Press **Enter** or click **Wake up**. Arjun sits up and the camera settles behind him. Use WASD to cross the room. Holding W from the initial view takes him through the open doors.
+1. Click **New game** or press **Enter** on first launch. Arjun sits up and the camera settles behind him. Use WASD to cross the room. Holding W from the initial view takes him through the open doors.
 2. Find the bicycle just off the veranda and press **E** beside it. Follow the gold marker north into the village. Use W to pedal, A and D to steer and Space to brake. If you step off early, the objective points back to the bicycle.
 3. Follow the marker to Madhavan. Press **E** to stop and dismount, walk close and press **F**. Choose **3** to ask about Grandfather. His other two questions still work. Leaving early lets you come back for the clue.
 4. Return home by bicycle or on foot. Inside the bedroom, approach the sunset painting and press **F** to slide it aside. Press **F** again to open the box. Esc at the closed box backs out without losing the discovery.
 5. Read the letter and inspect the torn map. The message “A forgotten treasure awaits.” marks the Chapter 2 unlock. Continue exploring with **F** or **Esc**. Return to the open box to reread both items.
 
-Progress lasts for the current play session. Restarting Chapter I from the pause menu or reloading resets the story, bicycle and villagers. Chapter 2 begins when the box opens. Permanent saves are planned for Phase 7.
+Chapter 2 begins when the box opens. Continue from the title screen or load a manual save from Settings.
 
 [Opening scene](docs/screenshots/chapter-one.png) · [Hidden box](docs/screenshots/hidden-box.png) · [Letter and map](docs/screenshots/letter-and-map.png)
 
@@ -67,7 +97,7 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 
 | Input | Action |
 | --- | --- |
-| Enter or click Wake up | Start Chapter I |
+| Enter at the title | Continue the latest autosave or start Chapter I on first launch |
 | WASD | Walk relative to the camera |
 | Hold Shift | Run |
 | Space | Jump |
@@ -88,7 +118,7 @@ Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in 
 | C | Smoothly centre the view behind Arjun or the bicycle. Manual look cancels the turn |
 | Click the scene | Request pointer capture where supported |
 | Wheel | Zoom |
-| Escape or pause icon | Pause, release the pointer, adjust sensitivity or render quality, resume or restart Chapter I |
+| Escape or pause icon | Pause, release the pointer, manage saves, adjust settings, resume or return to the title screen |
 
 The compass follows the camera. The circular trail map keeps north at the top. Its arrow shows the viewing direction. The walking guide fades after movement and reappears after resuming. The riding guide and speed display stay visible while cycling. Smaller windows hide secondary labels to keep the view clear.
 
@@ -97,7 +127,7 @@ The compass follows the camera. The circular trail map keeps north at the top. I
 - `src/story/ChapterOne.ts` tracks the chapter at the same fixed step as movement. Progress depends on moving across the floor, passing the veranda threshold, mounting, riding into the village, choosing the elder’s story question and inspecting the cabinet in person. Animation timers only control the rise, sliding panel and hinged lid.
 - `src/story/StoryView.ts` coordinates the bedroom and inspection cameras with Arjun’s articulated wake-up pose and folding coverlet. `src/world/regions/heirloom.ts` builds the shutters, teak cabinet, painting, brass-bound box and sealed letter in the existing house. The cabinet blocks the player and the camera. Inspection checks the room boundary, grounded state, bicycle, distance and BVH sight line.
 - `src/ui/story.ts` provides prompts, directions and a rereadable letter with an original [map fragment](public/fragment.svg). The gold diamond follows Madhavan’s position. He walks his normal route and waits at the fork while the clue is pending. He takes priority within clear talking range so a passing villager cannot intercept the story prompt. Asking the story question releases him to resume his errands.
-- Development URLs support `?start=meeting` for the special conversation, `?start=painting` for the cabinet and `?start=garden` for the previous outdoor start. Other landmark starts remain available. Normal play and restarting always begin in the bedroom.
+- Development URLs support `?start=meeting` for the special conversation, `?start=painting` for the cabinet and `?start=garden` for the previous outdoor start. Other landmark starts remain available. New games always begin in the bedroom.
 - The TypeScript check, Vite production build and **62 automated tests** passed. `tests/story.test.ts` plays from bed to discovery without teleporting, checks interrupted interactions, rejects premature or out-of-reach attempts, verifies review and restarts the chapter. The home camera test separately checks the cabinet and exposed rear wall. All earlier systems remain covered. The existing large-chunk and Rapier initialization warnings remain.
 - Headless Chrome WebGL checks covered both the opening and the later story interactions using development checkpoints. The full continuous route runs in the simulation tests. No new package dependencies were needed.
 
@@ -166,7 +196,7 @@ The dependency review covered package metadata, licenses and compatibility befor
 | [glTF Transform](https://gltf-transform.dev/modules/extensions/classes/EXTMeshoptCompression) core and extensions 4.2.1 and [Meshoptimizer](https://github.com/zeux/meshoptimizer) 0.22.0 · MIT | Node-only encoder. The browser uses the decoder bundled with Three.js. The two glTF Transform packages share the same version. |
 | [Material Maker](https://github.com/RodZill4/material-maker) | `surfaceMaterial` maps base colour, normals and separate or packed ORM channels to [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html). See the [asset guide](public/assets/README.md) for Tripo GLB import and texture conventions. |
 
-The asset checks used Arjun and test textures. Artist-supplied Tripo and Material Maker exports still need visual checks and usage-rights review. Effekseer remains deferred to visual polishing.
+The asset checks used Arjun and test textures. Artist-supplied Tripo and Material Maker exports still need visual checks and usage-rights review. Rain and fireflies use native Three.js shaders. Effekseer is optional for future authored effects.
 
 #### Verification
 
@@ -205,12 +235,12 @@ The asset checks used Arjun and test textures. Artist-supplied Tripo and Materia
 - `src/world/build.ts` batches static geometry by structure and transforms local collision boxes into the same world space. `village.ts` builds the accessible homes with tiled hip roofs, timber verandas, shutters and furniture. Six awning-covered stalls and a well line the market area.
 - `terrain.ts` sculpts the riverbed, banks, village plain, temple rise, pond and chamber descent. `groundHeight` samples the terrain mesh. `height` includes the bridge deck. The basic simulation installs the bridge deck and rails so the crossing also works in physics-only tests.
 - `water.ts` draws the planked bridge, cross rails, piers and lamps. Shader time drives surface displacement and ripples on the river and pond. The water level is fixed.
-- `landmarks.ts` builds the layered temple, gateway, brass lamps and courtyard, ruined house and descending rock chamber. The shrine doors stay closed. The stone panel is decorative.
+- `landmarks.ts` builds the layered temple, gateway, brass lamps and courtyard, ruined house and descending rock chamber. The shrine doors stay closed. The stone panel responds to the reflecting lamp in Chapter 2.
 - `foliage.ts` and `details.ts` add banana plants, broadleaf forest, coconut groves and rows of rice. The placement pass excludes active routes, water and structure footprints. Major tree trunks have collision. Leaves and crops remain permeable.
 
 #### Development inspection points
 
-In Vite development, append `?start=backwaters` to the local address to inspect Coir Bridge. The other views are `home`, `bike`, `coast`, `harbour`, `canal`, `lighthouse`, `lookout`, `market`, `fields`, `pond`, `bridge`, `temple`, `forest`, `ruins`, `chamber`, `tea` and `falls`. Production and the reset button start at Arjun’s garden.
+In Vite development, append `?start=backwaters` to the local address to inspect Coir Bridge. The other views are `home`, `bike`, `coast`, `harbour`, `canal`, `lighthouse`, `lookout`, `market`, `fields`, `pond`, `bridge`, `temple`, `forest`, `ruins`, `chamber`, `tea` and `falls`. The production title screen offers a bedroom start or a saved checkpoint.
 
 ### Phase 1 systems retained
 
@@ -220,7 +250,7 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 - **Camera and input** — `src/render/FollowCamera.ts` and `src/input.ts` support an unrestricted horizontal orbit, bounded pitch, damped vertical tracking and wheel zoom. A Rapier sphere sweep shortens the camera arm before a collision. Arjun fades when the camera is very close.
 - **Player view** — `src/player/Avatar.ts` keeps the pose and visual model separate from the physics controller. Stride time uses actual travel speed.
 - **Environment** — `src/render/landscape.ts` provides a continuous shader sky, moving clouds, distant ridges, haze, hemisphere fill and directional shadows. `src/world/details.ts` and `foliage.ts` supply seeded scale references, rock hulls, segmented trunk colliders, wind, instanced batches and distance-based grass density.
-- **Interface** — `src/ui` contains the movement guide, compass, local trail view, pause dialog and settings. Only sensitivity and render quality persist in localStorage. Fonts ship locally. The original crest is in `public/crest.svg`.
+- **Interface** — `src/ui` contains the movement guide, compass, local trail view, pause dialog and settings. Camera settings, render quality, sound volumes and save slots use localStorage. Fonts ship locally. The original crest is in `public/crest.svg`.
 
 ### Phase 1 verification
 
@@ -249,11 +279,13 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 - Rapier compat emits a deprecation warning inside its initialization wrapper. The application uses the package's typed zero-argument initializer. The Three.js, Recast and Rapier chunks load at startup.
 - The surrounding ridges are scenery. The boundary limits travel to the test terrain. Grass, flowers, small stones and palm crowns are decorative. The camera can pass through leaves.
 - Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. The sunset painting and hidden box are interactive. Other furniture is decorative.
-- The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Parked positions last for the current play session only.
-- No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage before adding animated crowds. The Performance preset lowers pixel resolution. This build assumes desktop keyboard and mouse controls.
+- The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Checkpoints record the parked position.
+- No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage on lower-end hardware with the village crowd active. This build assumes desktop keyboard and mouse controls.
 - The houses share a furniture kit and their upper roof rooms are exterior detail. The market vendors can talk. Trading is pending. The temple courtyard and colonnade are accessible. The cave puzzle and treasury unlock as Chapter 2 progresses.
 - Building collision uses simplified volumes. The camera can approach the character closely in doorways. Leaves can pass between the player and the camera. Water shading approximates flow and reflections.
 
 ### Pending work
 
-1. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.
+1. Profile frame times, memory use and startup on a wider range of GPUs and browsers. Review the large Three.js, Rapier and Recast bundles.
+2. Listen to the synthesized mix on speakers and headphones and refine regional ambience. Check rain coverage at complex eaves and review night visibility on dim displays.
+3. If players need portable saves, add an export and import flow with migrations for future formats.

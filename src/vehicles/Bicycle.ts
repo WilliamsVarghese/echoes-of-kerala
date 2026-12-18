@@ -68,6 +68,18 @@ export class Bicycle {
     this.message = ''
     this.park()
   }
+  restore(position: number[], yaw: number, pitch: number, riding: boolean) {
+    this.reset()
+    this.position.fromArray(position)
+    this.yaw = yaw
+    this.pitch = pitch
+    if (riding) {
+      this.parked.setEnabled(false)
+      this.mode = 'riding'
+      this.progress = 1
+      this.sim.followVehicle(this.position, -yaw)
+    } else this.park()
+  }
   private park() {
     this.mode = 'parked'
     this.parked.setTranslation(this.origin.copy(this.position).addScaledVector(up, 0.6))

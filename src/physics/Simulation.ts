@@ -73,9 +73,9 @@ export class Simulation {
     this.reset()
   }
 
-  reset(x = 0, z = 0) {
+  reset(x = 0, z = 0, y = height(x, z) + 0.04) {
     this.recovered = false
-    this.feet.set(x, height(x, z) + 0.04, z)
+    this.feet.set(x, y, z)
     if (this.feet.y > waterLevel + 0.3) this.safe.copy(this.feet)
     this.recoveryTime = 0
     this.body.setTranslation({ x, y: this.feet.y + footOffset, z }, true)

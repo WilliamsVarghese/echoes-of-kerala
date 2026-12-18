@@ -1,3 +1,4 @@
+import type { Climate } from '../world/Climate.ts'
 import * as T from 'three'
 import { coastalDistance } from '../world/regions/west.ts'
 import { groundGeometry, randomSource } from '../world/terrain.ts'
@@ -29,7 +30,14 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { grain: { value: noise }, time, dusk: { value: 0 } },
+      uniforms: {
+        grain: { value: noise },
+        time,
+        dusk: { value: 0 },
+        day: { value: 1 },
+        clouds: { value: 0 },
+        solar: { value: new T.Vector3() },
+      },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -39,27 +47,36 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
       fragmentShader: `
       varying vec3 ray;
       uniform float time;
-      uniform float dusk;
+      uniform float dusk, day, clouds;
+      uniform vec3 solar;
       ${functions}
       void main(){
         vec3 d = normalize(ray);
         float h = max(d.y,0.);
-        vec3 sun = normalize(mix(vec3(-.59,.48,-.83),vec3(-1.,.14,0.),dusk));
+        vec3 sun = normalize(solar);
         float light = max(0., dot(sun,d));
         vec3 color = mix(vec3(.99,.91,.69),vec3(.19,.61,.86),smoothstep(-.035,.23,h));
         color = mix(color,vec3(.027,.22,.56),smoothstep(.16,.73,h));
         color=mix(color,mix(vec3(1.0,.42,.17),vec3(.13,.105,.28),smoothstep(.0,.48,h)),dusk);
         color += vec3(1.,.81,.44)*(.30*pow(light,7.) + .63*pow(light,55.));
+        vec3 midnight=mix(vec3(.036,.069,.119),vec3(.003,.007,.031),smoothstep(.0,.54,h));
+        vec2 cell=d.xz/(h+.18)*112.;
+        float star=step(.987,n(floor(cell)+.5))*(1.-smoothstep(.0,.14,length(fract(cell)-.5)));
+        float moon=max(dot(d,-sun),0.);
+        midnight+=vec3(.69,.84,1.)*(star*smoothstep(.0,.32,h)+.23*pow(moon,90.)+smoothstep(.9989,.9995,moon));
+        color=mix(midnight,color,day);
         if(h>.005){
           vec2 uv = d.xz/(h+.055)*1.42 + vec2(time*.012,3.63);
           float base = fbm(uv);
           float cloud = .79*base + .16*fbm(uv*3.8)+.05*n(uv*43.);
-          float mask = smoothstep(.51,.62,cloud)*smoothstep(.025,.14,h);
+          float mask = smoothstep(.51-clouds*.27,.62-clouds*.18,cloud)*smoothstep(.025,.14,h);
           float shade = smoothstep(.46,.69,fbm(uv*.999+vec2(.12,.28)));
           vec3 white = mix(vec3(1.16,1.09,.89),vec3(.67,.81,.92),shade*.83);
-          color = mix(color, white*mix(vec3(1.),vec3(.82,.45,.38),dusk) + vec3(.55,.4,.2)*pow(light,8.),mask);
+          white*=mix(vec3(.025,.046,.088),vec3(1.),day)*(1.-.6*clouds);
+          color = mix(color, white*mix(vec3(1.),vec3(.82,.45,.38),dusk) + vec3(.55,.4,.2)*pow(light,8.)*day*(1.-clouds),mask);
         }
-        color += vec3(1.,.84,.5)*smoothstep(.99915,.9995,light);
+        color += vec3(1.,.84,.5)*smoothstep(.99915,.9995,light)*day;
+        color=mix(color,vec3(.38,.48,.56)*(.14+.86*day),clouds*.71);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
       }`,
@@ -68,11 +85,12 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
   sky.frustumCulled = false
   sky.renderOrder = -2
   scene.add(sky)
-  return sky.material.uniforms.dusk
+  return sky.material.uniforms
 }
 
 // A distant ring of shaded ridgelines keeps every camera heading continuous.
 function backdrop(scene: T.Scene) {
+  const tintMaterial = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })
   const rng = randomSource(21)
   const bands = [
     [405, 80, 0xb4cdd0, 0x87b0c7],
@@ -122,19 +140,20 @@ function backdrop(scene: T.Scene) {
     geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geo.setIndex(indices)
-    scene.add(
-      new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })),
-    )
+    scene.add(new T.Mesh(geo, tintMaterial))
   }
+  return tintMaterial
 }
 
 export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   scene.fog = new T.FogExp2(0xc0dcce, 0.0079)
-  const dusk = addSky(scene, time)
-  backdrop(scene)
+  const sky = addSky(scene, time)
+  const ridges = backdrop(scene)
+  const wet = { value: 0 }
   const soil = new T.MeshLambertMaterial()
   soil.onBeforeCompile = (shader) => {
     shader.uniforms.grain = { value: noise }
+    shader.uniforms.wet = wet
     shader.vertexShader =
       'attribute float road; attribute float beach; varying float sand; varying float margin; varying vec2 field;\n' +
       shader.vertexShader.replace(
@@ -143,7 +162,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
       )
     shader.fragmentShader =
       functions +
-      '\nvarying float sand; varying float margin; varying vec2 field;\n' +
+      'uniform float wet;\nvarying float sand; varying float margin; varying vec2 field;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -164,6 +183,9 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         float hollow=1.-smoothstep(3.4,4.4,abs(p.x-52.));
         hollow*=smoothstep(77.,81.,-p.y)*(1.-smoothstep(96.,99.,-p.y));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.125,.082)*(.5+patchiness+.27*detail),hollow);
+        diffuseColor.rgb*=1.-wet*(.19+.24*patchiness);
+        float puddle=smoothstep(.57,.7,patchiness+.04*detail)*(1.-border);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.27,.30),wet*puddle*.66);
       `,
       )
   }
@@ -189,21 +211,52 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   sun.shadow.normalBias = 0.027
   sun.shadow.bias = -0.00022
   scene.add(sun, sun.target)
-  const vector = new T.Vector3(-36, 45, -31)
-  const evening = new T.Vector3(-53, 10, 0)
-  const day = new T.Color(0xffebbb),
-    lastLight = new T.Color(0xffae64)
-  const mist = scene.fog.color.clone(),
-    haze = new T.Color(0xe39b7d)
-  return (center: T.Vector3, twilight = false, dt = 0) => {
-    // A story cue, independent of wall time. No waiting for a real sunset.
-    const t = (dusk.value = T.MathUtils.damp(dusk.value, Number(twilight), 0.9, dt))
-    sun.color.lerpColors(day, lastLight, t)
-    ambient.intensity = 1.58 - t * 0.39
-    scene.fog?.color.lerpColors(mist, haze, t)
-    // Quantize the light's motion to shadow texels as the camera follows the player.
+  const moon = new T.Color(0x9abefa),
+    day = new T.Color(0xffebbb),
+    gold = new T.Color(0xffa462)
+  const night = new T.Color(0x233858),
+    mist = scene.fog.color.clone(),
+    haze = new T.Color(0xe39b7d),
+    storm = new T.Color(0x98afbd)
+  const lantern = new T.PointLight(0xffb662, 0, 7, 1.85)
+  scene.add(lantern)
+  return (center: T.Vector3, climate: Climate, low: boolean) => {
+    const { angle, daylight, twilight, mist: fog, rain } = climate
+    const overcast = Math.max(rain, fog * 0.52)
+    const warm = twilight * (1 - overcast)
+    sky.dusk.value = warm
+    sky.day.value = daylight
+    sky.clouds.value = overcast
+    const vector = sky.solar.value
+      .set(Math.cos(angle), Math.sin(angle), -0.32 * Math.sin(angle))
+      .normalize()
+    ridges.color
+      .setRGB(0.08 + 0.92 * daylight, 0.13 + 0.87 * daylight, 0.23 + 0.77 * daylight)
+      .lerp(haze, warm * 0.45)
+    wet.value = rain
+    sun.color
+      .copy(day)
+      .lerp(gold, warm)
+      .lerp(moon, 1 - daylight)
+    sun.intensity = (0.48 + 1.58 * daylight) * (1 - 0.72 * overcast)
+    ambient.intensity = (0.72 + 0.86 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
+    ambient.color.setRGB(0.49 + 0.51 * daylight, 0.65 + 0.35 * daylight, 1 - 0.12 * warm)
+    lantern.position.copy(center)
+    lantern.position.y += 2.35
+    lantern.position.z += 0.45
+    lantern.intensity = (1 - daylight) * 5.3
+    const air = scene.fog as T.FogExp2
+    air.color
+      .copy(mist)
+      .lerp(haze, warm)
+      .lerp(storm, overcast)
+      .lerp(night, 1 - daylight)
+    air.density = 0.0079 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
     const unit = 46 / sun.shadow.mapSize.width
     const focus = sun.target.position.copy(center).divideScalar(unit).round().multiplyScalar(unit)
-    sun.position.lerpVectors(vector, evening, t).add(focus)
+    sun.position.copy(vector).multiplyScalar(vector.y < 0 ? -1 : 1)
+    sun.position.y = Math.max(0.17, sun.position.y)
+    sun.position.multiplyScalar(57).add(focus)
+    sun.castShadow = !low
   }
 }

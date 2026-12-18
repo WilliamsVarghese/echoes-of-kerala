@@ -1,0 +1,134 @@
+#opening .startActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 440px;
+  margin: 24px 0 12px;
+}
+#opening .startActions button {
+  margin: 0;
+  font-size: 15px;
+}
+#opening .startActions #loadAuto {
+  width: 100%;
+  text-align: left;
+}
+#opening #options,
+#opening #loadAuto:not([hidden]) + #wake {
+  background: #102d26de;
+  border-color: #d4ae67aa;
+  color: #ffe6b6;
+}
+#opening #progressInfo,
+#saveInfo {
+  font-size: 13px;
+  color: #f4d99f;
+  display: block;
+}
+#opening h2 {
+  letter-spacing: 0.015em;
+  margin-bottom: 20px;
+}
+#settings {
+  width: min(760px, 95vw);
+  padding: 24px 32px;
+  scrollbar-width: thin;
+}
+#settings .menuTitle {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+#settings .menuTitle img {
+  width: 42px;
+}
+#settings h2 {
+  margin: 0;
+  font-size: 28px;
+}
+.preferences {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  text-align: left;
+}
+.preferences h4 {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid #f6c3704a;
+  margin: 0 0 10px;
+  padding: 0 0 8px;
+}
+.preferences .row {
+  height: 35px;
+  margin: 8px 0;
+}
+.preferences .row + h4 {
+  margin-top: 20px;
+}
+.preferences .row input {
+  width: 46%;
+}
+.preferences select {
+  padding: 7px;
+  min-width: 125px;
+}
+.saveActions {
+  display: flex;
+  gap: 8px;
+  margin: 13px 0;
+}
+#settings .saveActions button {
+  font-size: 14px;
+  padding: 9px;
+}
+#settings :disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+#settings summary {
+  cursor: pointer;
+  color: var(--gold);
+  margin: 18px 0;
+}
+#settings details p {
+  margin: 10px 0;
+  border: 0;
+  padding: 0;
+}
+#settings #reset {
+  background: transparent;
+  border-color: transparent;
+  color: #f8e9c9;
+}
+#settings #reset:hover {
+  color: #ffce74;
+}
+@media (max-width: 660px) {
+  #settings {
+    padding: 20px;
+  }
+  .preferences {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  #opening .startActions {
+    max-width: 90vw;
+  }
+}
+@media (max-height: 540px) {
+  #opening h2 {
+    font-size: 34px;
+    margin: 10px 0;
+  }
+  #opening p {
+    display: none;
+  }
+  #opening .startActions {
+    margin-top: 8px;
+  }
+}
