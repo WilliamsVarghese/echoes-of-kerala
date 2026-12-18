@@ -1,0 +1,158 @@
+import * as T from 'three'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { Simulation, step } from './physics/Simulation.ts'
+import { FollowCamera } from './render/FollowCamera.ts'
+import { landscape } from './render/landscape.ts'
+import { Avatar } from './player/Avatar.ts'
+import { Input } from './input.ts'
+import { createHud } from './ui/hud.ts'
+import { dressTerrain } from './world/details.ts'
+import { village } from './world/village.ts'
+import { waterside } from './world/water.ts'
+import { landmarks } from './world/landmarks.ts'
+import { plots, bikeStand, spawn, spawnYaw, cave, ruin } from './world/plan.ts'
+import { Bicycle } from './vehicles/Bicycle.ts'
+import { BikeView } from './vehicles/BikeView.ts'
+
+async function start() {
+  const canvas = document.querySelector<HTMLCanvasElement>('#world')!
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const scene = new T.Scene()
+  const rig = new FollowCamera()
+  const clock = { value: 0 }
+  const focusLight = landscape(scene, clock)
+  const [avatar] = await Promise.all([Avatar.load(), RAPIER.init()])
+  scene.add(avatar.root)
+  const sim = new Simulation()
+  village(scene, sim)
+  waterside(scene, sim, clock)
+  landmarks(scene, sim, clock)
+  const updateTerrain = dressTerrain(scene, sim, clock)
+  sim.structures.build()
+  const bike = new Bicycle(sim)
+  const model = new BikeView()
+  scene.add(model.root)
+  function returnHome() {
+    sim.reset(...spawn)
+    rig.reset(spawnYaw)
+    sim.facing = -spawnYaw
+  }
+  returnHome()
+  // Development-only inspection points make landmark playtests repeatable.
+  // Reset always takes the player back to the garden.
+  if (import.meta.env.DEV) {
+    const views: Record<string, [number, number, number]> = {
+      home: [plots[0].x, plots[0].z, -plots[0].yaw],
+      bike: [bikeStand[0] + 1.14, bikeStand[1] + 0.98, -0.75],
+      coast: [-86, 19, -0.8],
+      harbour: [-76, -26, 0.06],
+      backwaters: [-63, -32, 1.17],
+      canal: [-57, -68, 1.56],
+      lighthouse: [-66, -53, -1.12],
+      falls: [71, -103, 0],
+      tea: [5, -104, 0],
+      lookout: [0, 0, 0],
+      market: [0, -19, 0.98],
+      bridge: [0, -33, 1.13],
+      temple: [0, -64, 0],
+      forest: [51, -65, 0.18],
+      chamber: [cave[0], cave[1] - 10, 0],
+      fields: [29, 2, 0.98],
+      pond: [-43, 1, 0],
+      ruins: [ruin[0], ruin[1] + 8, 0],
+    }
+    const key = new URLSearchParams(location.search).get('start')
+    if (key && Object.hasOwn(views, key)) {
+      const [x, z, yaw] = views[key]
+      sim.reset(x, z)
+      rig.yaw = yaw
+      if (key === 'temple' || key === 'falls' || key === 'tea') rig.pitch = -0.14
+      if (key === 'lighthouse') rig.pitch = -0.26
+      sim.facing = -yaw
+    }
+  }
+  const input = new Input(canvas, rig)
+  let quality = 1.4
+  function resize() {
+    renderer.setPixelRatio(Math.min(quality, devicePixelRatio * (quality === 2 ? 1.35 : 1)))
+    renderer.setSize(innerWidth, innerHeight)
+    rig.camera.aspect = innerWidth / innerHeight
+    rig.camera.updateProjectionMatrix()
+    if (input.paused) renderer.render(scene, rig.camera)
+  }
+  window.addEventListener('resize', resize)
+  resize()
+  const previous = sim.feet.clone(),
+    pos = previous.clone()
+  let angle = sim.facing
+  const hud = createHud(
+    input,
+    rig,
+    () => {
+      bike.reset()
+      returnHome()
+      previous.copy(sim.feet)
+      angle = sim.facing
+      rig.update(sim, previous, 1)
+    },
+    (value) => {
+      quality = value
+      resize()
+    },
+  )
+  for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
+  rig.update(sim, sim.feet, 1)
+  let then = performance.now(),
+    accumulated = 0
+  function frame(now: number) {
+    const dt = Math.max(0, Math.min(0.1, (now - then) / 1000))
+    then = now
+    if (input.paused) return
+    clock.value += dt
+    accumulated += dt
+    rig.orbit(
+      input.axis('ArrowRight', 'ArrowLeft') * 650 * dt,
+      input.axis('ArrowDown', 'ArrowUp') * 420 * dt,
+    )
+    while (accumulated >= step) {
+      previous.copy(sim.feet)
+      angle = sim.facing
+      bike.tick(
+        input.axis('KeyD', 'KeyA'),
+        input.axis('KeyW', 'KeyS'),
+        rig.yaw,
+        input.held.has('ShiftLeft') || input.held.has('ShiftRight'),
+        input.consumeJump() || (bike.mode !== 'parked' && input.held.has('Space')),
+        input.consumeInteract(),
+      )
+      if (sim.recovered) {
+        input.held.clear()
+        previous.copy(sim.feet)
+        rig.update(sim, previous, 1)
+      }
+      accumulated -= step
+    }
+    const alpha = accumulated / step
+    pos.lerpVectors(previous, sim.feet, alpha)
+    const opacity = rig.update(sim, pos, dt, bike)
+    const turn = sim.facing - angle
+    const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
+    avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike)
+    model.update(bike, pos, facing)
+    focusLight(pos)
+    updateTerrain(pos)
+    hud(pos, rig.yaw, sim.recoveryTime, bike)
+    renderer.render(scene, rig.camera)
+  }
+  frame(then)
+  document.querySelector('#loading')!.setAttribute('hidden', '')
+  renderer.setAnimationLoop(frame)
+}
+
+start().catch((error) => {
+  console.error(error)
+  document.querySelector('#loading p')!.textContent =
+    'Could not load the game. Check WebGL 2 support and reload. ' + String(error)
+})

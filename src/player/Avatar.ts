@@ -1,0 +1,220 @@
+import * as T from 'three'
+import { modelLoader } from '../assets/models.ts'
+import { createArjun } from './arjunRig.ts'
+import {
+  axle,
+  barY,
+  barZ,
+  Bicycle,
+  crankLength,
+  crankY,
+  crankZ,
+  gripWidth,
+  saddleY,
+  saddleZ,
+  sweep,
+} from '../vehicles/Bicycle.ts'
+
+const down = new T.Vector3(0, -1, 0)
+const target = new T.Vector3(),
+  pole = new T.Vector3(),
+  direction = new T.Vector3()
+const upper = new T.Quaternion(),
+  lower = new T.Quaternion(),
+  inverse = new T.Quaternion()
+const clamp = T.MathUtils.clamp
+
+// Analytic two-link IK in the joint parent's coordinates. The knee bends forward,
+// the elbow back. Blend out into the sampled GLB pose as Arjun steps off.
+function reach(
+  first: T.Object3D,
+  second: T.Object3D,
+  length: number,
+  end: number,
+  weight: number,
+  foot?: T.Object3D,
+) {
+  direction.subVectors(target, first.position)
+  const d = clamp(direction.length(), Math.abs(length - end) + 0.001, length + end - 0.0001)
+  direction.normalize()
+  const u = (length * length + d * d - end * end) / (2 * d)
+  const h = Math.sqrt(Math.max(0, length * length - u * u))
+  pole
+    .addScaledVector(direction, -pole.dot(direction))
+    .normalize()
+    .multiplyScalar(h)
+    .addScaledVector(direction, u)
+  direction.multiplyScalar(d).sub(pole)
+  upper.setFromUnitVectors(down, pole.normalize())
+  lower.setFromUnitVectors(down, direction.normalize())
+  first.quaternion.slerp(upper, weight)
+  second.quaternion.slerp(inverse.copy(upper).invert().multiply(lower), weight)
+  if (foot) foot.quaternion.slerp(lower.invert(), weight)
+}
+
+export class Avatar {
+  readonly root = new T.Group()
+  private readonly mixer = new T.AnimationMixer(this.root)
+  private hips: T.Object3D
+  private body: T.Object3D
+  private head: T.Object3D
+  private limbs: {
+    s: number
+    hip: T.Object3D
+    knee: T.Object3D
+    foot: T.Object3D
+    arm: T.Object3D
+    elbow: T.Object3D
+  }[] = []
+  private materials = new Set<T.Material>()
+  private actions: Record<string, T.AnimationAction> = {}
+  private stride = 0
+  private moving = 0
+  private air = 0
+  private elapsed = 0
+  private landing = 0
+  private wasGrounded = true
+  private originals = new Map<T.Object3D, T.Quaternion>()
+
+  static async load() {
+    try {
+      return new Avatar(await modelLoader().loadAsync('/assets/characters/arjun.glb'))
+    } catch (error) {
+      console.warn('Unable to load Arjun GLB. Using the source rig.', error)
+      return new Avatar()
+    }
+  }
+  constructor(asset: { scene: T.Group; animations: T.AnimationClip[] } = createArjun()) {
+    this.root.add(asset.scene)
+    const node = (name: string) => {
+      const n = asset.scene.getObjectByName(name)
+      if (!n) throw Error('Missing joint ' + name)
+      return n
+    }
+    this.hips = node('pelvis')
+    this.body = node('spine')
+    this.head = node('head')
+    for (const s of [-1, 1]) {
+      const id = s === 1 ? 'L' : 'R'
+      const joints = {
+        hip: node('hip' + id),
+        knee: node('knee' + id),
+        foot: node('foot' + id),
+        arm: node('arm' + id),
+        elbow: node('elbow' + id),
+      }
+      this.limbs.push({ s, ...joints })
+      for (const part of Object.values(joints)) this.originals.set(part, part.quaternion.clone())
+    }
+    asset.scene.traverse((obj) => {
+      if (obj instanceof T.Mesh) {
+        obj.castShadow = obj.receiveShadow = true
+        this.materials.add(obj.material)
+      }
+    })
+    for (const name of ['Idle', 'Walk', 'Run', 'Jump']) {
+      const clip = T.AnimationClip.findByName(asset.animations, name)
+      if (!clip) throw Error('Missing clip ' + name)
+      this.actions[name] = this.mixer.clipAction(clip).play()
+    }
+  }
+
+  update(
+    pos: T.Vector3,
+    angle: number,
+    speed: number,
+    grounded: boolean,
+    dt: number,
+    visibility: number,
+    bike?: Bicycle,
+  ) {
+    this.elapsed += dt
+    const seat = bike?.blend ?? 0
+    const swing = Math.sin(seat * Math.PI)
+    if (grounded && !this.wasGrounded) this.landing = 1
+    this.wasGrounded = grounded
+    this.landing = Math.max(0, this.landing - dt * 4.3)
+    this.air = T.MathUtils.damp(this.air, grounded ? 0 : 1, 20, dt)
+    this.moving = T.MathUtils.damp(this.moving, Math.min(1, speed / 2.85), 21, dt)
+    const running = T.MathUtils.smoothstep(speed, 3.2, 5.9)
+    this.stride = (this.stride + (dt * speed) / (2.05 + running * 1.07)) % 1
+    const gait = this.moving * (1 - this.air)
+    const { Idle, Walk, Run, Jump } = this.actions
+    Walk.time = Run.time = this.stride
+    Walk.weight = gait * (1 - running)
+    Run.weight = gait * running
+    Idle.time = (this.elapsed * 0.33) % 1
+    Idle.weight = (1 - this.moving) * (1 - this.air)
+    Jump.weight = this.air
+    // Restore the mixer output before applying overrides. It may reuse an
+    // unchanged action sample at rest or when the crank is freewheeling.
+    for (const [part, q] of this.originals) part.quaternion.copy(q)
+    this.mixer.update(0)
+    for (const [part, q] of this.originals) q.copy(part.quaternion)
+    this.root.position.copy(pos)
+    this.root.rotation.set((bike?.pitch ?? 0) * seat, angle, (bike?.lean ?? 0) * seat, 'YXZ')
+    const phase = this.stride * Math.PI * 2
+    const bob =
+      gait * ((0.031 + 0.018 * running) * Math.sin(phase * 2) - 0.022) -
+      0.073 * Math.sin(this.landing * Math.PI)
+    this.hips.position.set(
+      0,
+      T.MathUtils.lerp(bob, saddleY + 0.078 - 0.89, seat) + swing * 0.079,
+      saddleZ * seat,
+    )
+    // Reach forward with the shoulders as the far grip swings away in tight turns.
+    const lean =
+      0.53 +
+      0.058 * clamp(Math.abs(bike?.speed ?? 0) / 11, 0, 1) +
+      0.095 * T.MathUtils.smoothstep(Math.abs(bike?.steer ?? 0), 0.24, 0.59)
+    this.body.rotation.set(
+      T.MathUtils.lerp(-0.026 * speed + 0.013 * Math.sin(this.elapsed * 2.3), -lean, seat) -
+        0.14 * swing,
+      0.134 * gait * Math.cos(phase),
+      -0.025 * gait * Math.sin(phase),
+      'YXZ',
+    )
+    this.head.rotation.set(
+      0.014 * Math.cos(this.elapsed * 2.3) + lean * 0.86 * seat,
+      0.093 * Math.sin(this.elapsed * 1.17) * Idle.weight * (1 - seat) -
+        0.53 * (bike?.steer ?? 0) * seat,
+      0,
+    )
+    if (bike && seat > 0) this.ride(bike, seat, swing)
+    this.root.visible = visibility > 0.03
+    for (const m of this.materials) {
+      m.transparent = visibility < 1
+      m.opacity = visibility
+    }
+  }
+  private ride(bike: Bicycle, seat: number, swing: number) {
+    for (const { s, hip, knee, foot, arm, elbow } of this.limbs) {
+      // Keep the sole over the pedal through the full crank revolution.
+      target
+        .set(
+          s * 0.157,
+          crankY + s * crankLength * Math.cos(bike.crank) + 0.09,
+          crankZ - s * crankLength * Math.sin(bike.crank) + 0.052,
+        )
+        .sub(this.hips.position)
+      const over = s !== bike.side
+      if (over) {
+        target.x += s * swing * 0.36
+        target.y += swing * 0.46
+        target.z += swing * 0.58
+      }
+      pole.set(s * 0.15, 0, -1)
+      reach(hip, knee, 0.413, 0.397, Math.min(1, seat + (over ? 0.41 : 0.14) * swing), foot)
+      const c = Math.cos(bike.steer),
+        a = Math.sin(bike.steer),
+        reachZ = barZ + axle + sweep
+      target.set(s * gripWidth * c - reachZ * a, barY, -axle + reachZ * c + s * gripWidth * a)
+      target
+        .sub(this.hips.position)
+        .sub(this.body.position)
+        .applyQuaternion(inverse.copy(this.body.quaternion).invert())
+      pole.set(s * 0.66, -0.54, 1)
+      reach(arm, elbow, 0.309, 0.296, Math.min(1, seat + 0.5 * swing))
+    }
+  }
+}

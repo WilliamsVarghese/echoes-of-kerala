@@ -1,0 +1,171 @@
+# Echoes of Kerala – The Hidden Treasure
+
+## Reference map · Southwest and backwaters
+
+Last checked 18 December 2026. The game starts outside Arjun’s house in the southwest. A single 224 m east–west by 288 m north–south terrain connects the coast, 15 furnished homes, market, paddy fields, four bridges, temple and forest. Coordinates are in metres. North is negative Z and west is negative X.
+
+**First ride** — Walk through the gate towards the bicycle on the right of the veranda. Press E when the prompt appears. Pedal onto the road and follow it north. At the bend, take the western fork for the beach or continue north for the houseboats. Press E again to brake and step off. The bicycle stays where you park it until reset or reload.
+
+### Run locally
+
+Use a WebGL 2 browser and Node.js 22.20 or compatible. From the project root in PowerShell, run `npm.cmd ci` on a fresh checkout and `npm.cmd run dev` to start Vite. Open [the game](http://127.0.0.1:5180/) or use the address printed by Vite if that port was busy.
+
+| Command | Purpose |
+| --- | --- |
+| `npm.cmd test` | Run the deterministic simulation, camera and rig tests with tsx |
+| `npm.cmd run model` | Regenerate the bundled Arjun GLB after changing the source rig or clips |
+| `npm.cmd run optimize -- source.glb new-output.glb` | Compress a self-contained GLB into a new file. Keep the original for editing |
+| `npm.cmd run build` | Check TypeScript, build into dist and compress the production copy of Arjun when smaller |
+| `npm.cmd run preview` | Serve the built site using the local URL printed by Vite |
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| WASD | Walk relative to the camera |
+| Hold Shift | Run |
+| Space | Jump |
+| E | Mount when grounded within 2 m of the bicycle, or stop and dismount |
+| W while riding | Pedal up to about 31 km/h on level ground. Release to coast |
+| W + Shift while riding | Sprint up to about 43 km/h on level ground |
+| A / D while riding | Steer left / right relative to the bicycle |
+| Space while riding | Brake to a stop |
+| Hold S while riding | Slow down, then back up after a short delay |
+| Left drag or arrow keys | Orbit and tilt |
+| C | Smoothly centre the view behind Arjun or the bicycle. Manual look cancels the turn |
+| Click the scene | Request pointer capture where supported |
+| Wheel | Zoom |
+| Escape or pause icon | Pause, release the pointer, adjust sensitivity or render quality, resume or return to spawn |
+
+The compass follows the camera. The circular trail map keeps north at the top. Its arrow shows the viewing direction. The walking guide fades after movement and reappears after resuming. The riding guide and speed display stay visible while cycling. Smaller windows hide secondary labels to keep the view clear.
+
+### Exploring Vellara
+
+| From | Route |
+| --- | --- |
+| Arjun’s garden | Enter through the open front doors or take the lane past the bicycle. The first eastward turn leads to the paddy fields and market roads. |
+| Fishing village | Follow the western loop between the two coastal cottages and the sea. Turn towards the sand to see the fishing canoes and lift nets. |
+| Boat landing | The two covered sheds overlook the estuary. Cross Coir Bridge, then turn west for the lighthouse or continue north and turn east over Canal Bridge. |
+| Canal Bridge | Follow the road southeast to Paddy Bridge for the market or stay on the north bank to reach Temple Road. |
+| Spice Market | Walk west past the well to the lotus pond or east to the six rice plots. Follow the side paths back to the village. |
+| Main street | Continue north between the shops. Cross the timber bridge and climb through the gate into the Lotus Temple courtyard. |
+| Northern bridgehead | Turn east and follow the forest path. The ruined courtyard is east of the fork. A trail leads north to the Stone Hollow. |
+| Temple Road | Follow the road behind the shrine. Take the uphill path north through the tea rows or turn east at the fork for the waterfall viewpoint. |
+
+Arjun can wade in the pond, on the beach and along shallow banks. Deep water returns him to his last safe footing. Release and press movement keys again to continue. Swimming is outside this phase.
+
+### Terrain, camera and performance · 18 December 2026
+
+The first architecture pass keeps Three.js 0.180.0 and Rapier 0.19.0. Walking, indoor collision, cycling, water recovery and bridge tests passed on the existing engine. Jolt is unnecessary for this pass.
+
+- **Terrain** — `src/world/relief.ts` uses seed 761031 and three FastNoiseLite OpenSimplex2S layers for rolling ground, ridges and fine detail. The strongest relief is in the northern hills and eastern forest. Road shoulders, water, paddy fields and building foundations fade the displacement to zero. `terrain.ts` samples once when building the shared 1 m grid used by rendering, Rapier and height queries. Keep new foundations in the protected areas when expanding a region.
+- **Routes** — `src/world/regions/uplandsPlan.ts` extends the route from behind the temple at (0, −93). The north branch winds through tea to Z = −163. The east branch approaches the falls at (71, −103). The terrain, minimap and vegetation clearance share the road segments. The new trails were tested on foot in both directions. Steep sections can stop the bicycle.
+- **Queries** — `src/spatial/StaticQueries.ts` builds one world-space BVH after assembly. Register fixed boxes with `Build.collider` and sloped roof faces with `Build.panel`. Adding geometry invalidates the tree. `pick` returns the nearest structure, distance and point. `occluded` checks a finite segment for bicycle visibility and access. The camera uses the closest static hit to limit a Rapier sphere sweep that also catches terrain, trunks, corners and the parked bike. Keep moving objects in Rapier.
+- **Performance** — `src/spatial/PlanGrid.ts` limits exact road and vegetation distance checks to nearby candidates. Foliage skips empty tiles and repeats distance culling after 25 cm of movement. A local three-run benchmark of 580,608 minimap road samples on the original network dropped from a median 185 ms to 41 ms with an identical checksum. The expanded network measured 42 ms. This measures one startup calculation. Frame rate still needs GPU profiling.
+
+#### Libraries and next steps
+
+The dependency review covered package metadata, licenses and compatibility before installation. Exact integration versions are locked in `package-lock.json`. The added runtime notices ship in [THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).
+
+| Integration | Scope and compatibility |
+| --- | --- |
+| [FastNoiseLite](https://github.com/Auburn/FastNoiseLite/tree/master/JavaScript) 1.1.1 · MIT | ESM runtime package with a local TypeScript declaration for the subset used. No frame-time noise sampling. |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.10.1 · MIT | The Three.js peer range starts at 0.159.0. Indirect indexing keeps triangle owners stable. |
+| [glTF Transform](https://gltf-transform.dev/modules/extensions/classes/EXTMeshoptCompression) core and extensions 4.2.1 and [Meshoptimizer](https://github.com/zeux/meshoptimizer) 0.22.0 · MIT | Node-only encoder. The browser uses the decoder bundled with Three.js. The two glTF Transform packages share the same version. |
+| [Recast Navigation](https://github.com/isaac-mason/recast-navigation-js) | `src/navigation/recastInput.ts` prepares independent, transferable Y-up positions and counter-clockwise indices for dry terrain and bridge interiors on demand. Before enabling NPCs, add building and obstacle exclusions, account for the waterfall pool, choose agent parameters and verify paths across all four bridges. No navmesh bake or NPC runtime yet. |
+| [Material Maker](https://github.com/RodZill4/material-maker) | `surfaceMaterial` maps base colour, normals and separate or packed ORM channels to [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html). See the [asset guide](public/assets/README.md) for Tripo GLB import and texture conventions. |
+
+The asset checks used Arjun and test textures. Artist-supplied Tripo and Material Maker exports still need visual checks and usage-rights review. Effekseer remains deferred to visual polishing.
+
+#### Verification
+
+- Started with 30 passing tests. The terrain stage passed 32 and the BVH and camera stage passed 35. The final strict TypeScript and Vite production build succeeded and all 39 tests passed. The existing Vite chunk-size and Rapier initialization warnings remain.
+- Compared all 65,025 terrain vertices to the prior map. The final relief changed 37,574 elevations, with zero changes on road or mapped water samples. Inspected the [tea trail](docs/screenshots/tea-hills.png) and [production starting view](docs/screenshots/production-garden.png) in headless Chrome with WebGL. Both temporary servers were stopped.
+- The production Arjun GLB shrank from 493,524 to 250,216 bytes. The loader retained all four animation clips. Both versions passed hand and foot contact checks over two crank revolutions. The source file remains in `public/assets/characters`.
+
+### Regional implementation
+
+- The supplied map guides the arrangement of the regions. The environment is real-time 3D with original procedural meshes, surface shaders, lighting and collision. The reference image is not loaded at runtime.
+- `src/world/regions/west.ts` defines the southwest home, bicycle, coastal plots, shore profile, inlet, road junctions and three western bridges. `home.ts` adds the garden, boundary wall, entrance and lamps. `coast.ts`, `boats.ts` and `backwaters.ts` build the striped lighthouse, fishing nets, canoes, fish stalls and three thatched kettuvallams.
+- `src/world/plan.ts` joins the regional roads and plots to the earlier village. The older starting house remains as Copper House. The hill lookout, market, pond, original bridge and temple retain their locations. The cave and courtyard now sit in the northeast and east. `terrain.ts` keeps the original grid spacing and extends its northern edge by 64 m.
+- Bridge coordinates and orientations feed the rendered planks, deck height query, Rapier deck and rail colliders, vehicle checks and minimap. The ocean, river and canal use a shared animated surface with a shallow-water colour gradient. Deep water recovery and bicycle braking cover all three.
+- `src/world/regions/uplandsPlan.ts` and `highlands.ts` establish the northern ridge, curved rows of tea and the rocky waterfall. Later work includes more varied plantation and forest assets, waterfall pool interactions, temple expansion, cave and ruin puzzles. The lighthouse and boats are exterior landmarks. Boats are stationary and cannot be driven. Tea bushes, reeds and rice allow passage.
+- The game keeps the existing desktop controls, camera collision, character rig, mounting and riding animations, settings and daylit atmosphere. The terrain, road network, water and foliage batches are built at startup. Moving between regions requires no scene reload.
+
+### Original regional verification · 18 December 2026
+
+- Strict TypeScript checking, the Vite production build and all 30 automated tests passed. The Vite bundle-size and Rapier initialization warnings remain. The local development server was stopped after testing.
+- Walked the road segments in both directions with the Rapier controller and tested all 15 interiors, the four crossing decks and rails, sea and canal recovery, and the eastern cave and courtyard. Tested a full camera orbit at three pitches at the gate, indoors, on the beach and over the canal.
+- Tested the opening walk with the initial camera heading, then mounting and riding. Separate bicycle runs reached the lighthouse by the beach road, the market via all three western bridges and the temple via the original crossing. These checks use the real simulation with scripted input.
+- Inspected WebGL renders in headless Chrome. Screenshots from the game show [Arjun’s garden](docs/screenshots/garden.png), [the beach](docs/screenshots/coast.png) and [Coir Bridge](docs/screenshots/backwaters.png). These capture the current stylized art. Higher-fidelity vegetation, surface materials and lighting remain longer-term work.
+
+### Phase 3 implementation
+
+- **Village spacing** — House centres remain at least 25 m apart. The well stands west of the market. Road markings, the trail map and vegetation clearance use the revised plot plan. The six market stalls remain close together.
+- **Arjun** — `src/player/arjunRig.ts` builds the original stylized jointed model with a collared shirt, watch, boots, backpack and bedroll. `scripts/export-arjun.ts` exports the model with Idle, Walk, Run and Jump tracks. `Avatar.load()` loads the local GLB with GLTFLoader and falls back to the same source rig on error. AnimationMixer blends the clips using measured travel speed, stride phase and airborne state. A short compression softens landings.
+- **Rider** — The 0.78 s mount and dismount transitions blend the standing and seated poses and lift the far leg over the frame. Two-link inverse kinematics place hands on the turning bars and shoes on the moving pedals. Lean, head direction and shoulder reach respond to motion and steering. The wheels spin while coasting and the pedals stay still.
+- **Vehicle** — `src/vehicles/Bicycle.ts` runs at 60 Hz. It tracks speed, heading, steering, grade, lean and wheel travel independently of walking. Terrain samples at both wheels follow the bridge and hills. Rapier sweeps an oriented volume against solid obstacles. The parked frame has its own collider. Water and steep terrain stop the bicycle. Back up or turn to clear an obstacle.
+- **Parking** — A dismount request brakes first. The controller checks both sides and offset positions for a clear step onto dry ground. If all exits are blocked, Arjun stays seated and the game displays a hint. Reset returns both Arjun and the bicycle to their original positions.
+- **View and controls** — `src/vehicles/BikeView.ts` builds the frame, fork, wheels, crank, pedals and kickstand. The camera moves back and up for cycling, allows manual orbit and resumes following the moving bicycle after 1.35 s. The local map marks the parked bicycle. A distance marker appears when it is in view within 32 m.
+
+### Phase 2 implementation
+
+- `src/world/plan.ts` defines road segments, plots, building entrances, the river channel and clearance for vegetation. Road distances feed the terrain shader, ground cover and local map. The map also shows roof footprints, the bridge, water and paddies. The location caption follows the player.
+- `src/world/build.ts` batches static geometry by structure and transforms local collision boxes into the same world space. `village.ts` builds the accessible homes with tiled hip roofs, timber verandas, shutters and furniture. Six awning-covered stalls and a well line the market area.
+- `terrain.ts` sculpts the riverbed, banks, village plain, temple rise, pond and chamber descent. `groundHeight` samples the terrain mesh. `height` includes the bridge deck. The basic simulation installs the bridge deck and rails so the crossing also works in physics-only tests.
+- `water.ts` draws the planked bridge, cross rails, piers and lamps. Shader time drives surface displacement and ripples on the river and pond. The water level is fixed.
+- `landmarks.ts` builds the layered temple, gateway, brass lamps and courtyard, ruined house and descending rock chamber. The shrine doors stay closed. The stone panel is decorative.
+- `foliage.ts` and `details.ts` add banana plants, broadleaf forest, coconut groves and rows of rice. The placement pass excludes active routes, water and structure footprints. Major tree trunks have collision. Leaves and crops remain permeable.
+
+#### Development inspection points
+
+In Vite development, append `?start=backwaters` to the local address to inspect Coir Bridge. The other views are `home`, `bike`, `coast`, `harbour`, `canal`, `lighthouse`, `lookout`, `market`, `fields`, `pond`, `bridge`, `temple`, `forest`, `ruins`, `chamber`, `tea` and `falls`. Production and the reset button start at Arjun’s garden.
+
+### Phase 1 systems retained
+
+- **Scene and game loop** — `src/main.ts` initializes Three.js and Rapier. Simulation advances at 60 fixed steps per second with interpolated rendering. Long frames are capped to prevent excessive catch-up work.
+- **Terrain** — `src/world/terrain.ts` defines a 224 × 288 m grid with a protected perimeter. Both rendering and Rapier use the same triangles. The ground-height query interpolates their vertices. Positive Y is up, negative Z is north, and one unit represents one metre.
+- **Physics** — `src/physics/Simulation.ts` controls a kinematic capsule, gravity, acceleration, slope limits, contact sliding, ground snapping, jump buffering, a short grace period after walking off a ledge, boundary walls and recovery. The trail remains passable in the test scene.
+- **Camera and input** — `src/render/FollowCamera.ts` and `src/input.ts` support an unrestricted horizontal orbit, bounded pitch, damped vertical tracking and wheel zoom. A Rapier sphere sweep shortens the camera arm before a collision. Arjun fades when the camera is very close.
+- **Player view** — `src/player/Avatar.ts` keeps the pose and visual model separate from the physics controller. Stride time uses actual travel speed.
+- **Environment** — `src/render/landscape.ts` provides a continuous shader sky, moving clouds, distant ridges, haze, hemisphere fill and directional shadows. `src/world/details.ts` and `foliage.ts` supply seeded scale references, rock hulls, segmented trunk colliders, wind, instanced batches and distance-based grass density.
+- **Interface** — `src/ui` contains the movement guide, compass, local trail view, pause dialog and settings. Only sensitivity and render quality persist in localStorage. Fonts ship locally. The original crest is in `public/crest.svg`.
+
+### Phase 1 verification
+
+- Passed strict TypeScript checking and the production build.
+- All seven automated tests passed. `tests/motion.test.ts` covers camera-relative movement, speed, diagonal input, airborne jump rejection, landing, slopes, wall contact, camera obstruction and bounds. `tests/scene.test.ts` checks landmark collision, a run down the trail, camera clearance at 72 headings for each of four pitches, and animation changes.
+- Fixed a first-update camera clearance failure by initializing the pivot at the player's actual shoulder height.
+- Checked the local Vite game in the embedded browser. The scene rendered, movement and jumping responded, drag orbit and scroll zoom changed the view, and pause, resume and reset worked. No runtime errors appeared in the final browser check.
+
+### Phase 2 verification
+
+- Final run on 16 December 2026 passed strict TypeScript checking, the production build and all 15 tests (7 foundation tests and 8 village integration tests). The Vite size warning and Rapier initialization warning remain.
+- Ran the original seven tests before the expansion and retained them. Added `tests/village.test.ts` to assemble the village with Rapier and exercise the same fixed-step character controller used during play.
+- Checked doorways in both directions for all ten homes, wall collision, bridge rails, market access, both riverbanks, safe recovery, the pond, farm, ruins and cave. Bidirectional route testing exposed a road crossing a rear temple wall. The loop now goes around the wall.
+- Inspected the starting scene and all nine development locations in the browser. Fixed daylight gaps in the chamber, cleared foliage from the pond viewpoint and retested pause and reset from the temple.
+
+### Phase 3 verification
+
+- On 16 December 2026, strict TypeScript checking, the Vite production build and all 25 automated tests passed. The 15 earlier tests still pass. The additional tests cover minimum home spacing and nine bicycle, rig and camera scenarios.
+- `tests/bicycle.test.ts` uses the village colliders and the fixed-step controller. It checks the diagonal walk from spawn, mounting, steering, leaning, coasting, braking, reversing, blocked exits, parking, remounting and reset. Route checks cover the bridge, temple wall and riverbank. The camera test covers the change in follow distance and manual orbit.
+- The shipped GLB test measures both hand and shoe targets over two crank revolutions with steering, pitch and lean. A full-lock test exposed a 2.8 cm reach gap. Shoulder movement now keeps the hand targets within 1.2 cm of the grips and the shoe targets within 4 mm of the pedals in the sampled poses.
+- In the embedded browser, walked to the bicycle from the hill, mounted, inspected the seated pose from the side, pedalled, braked and stepped off. Confirmed the remount prompt, the direct bicycle start, pause help and return to spawn while riding. No browser errors appeared. The startup and bundle warnings below remain.
+
+### Known issues and limits
+
+- Pointer lock depends on browser support and embedding permissions. The embedded browser did not confirm capture. Drag and arrow control remain available. Recheck click capture and Escape release in a standalone desktop browser.
+- Rapier compat emits a deprecation warning inside its initialization wrapper. The application uses the package's typed zero-argument initializer. Vite warns about large Three.js and Rapier chunks, including the embedded physics WASM. Both are loaded at startup.
+- The surrounding ridges are scenery. The boundary limits travel to the test terrain. Grass, flowers, small stones and palm crowns are decorative. The camera can pass through leaves.
+- Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. Furniture and story props have no interactions yet.
+- The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Parked positions last for the current play session only.
+- No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage before adding animated crowds. The Performance preset lowers pixel resolution. This build assumes desktop keyboard and mouse controls.
+- The houses share a furniture kit and their upper roof rooms are exterior detail. The stalls have no trading or shopkeepers yet. The temple courtyard and colonnade are accessible. There are no quest locks, puzzles or pickups in the chamber.
+- Building collision uses simplified volumes. The camera can approach the character closely in doorways. Leaves can pass between the player and the camera. Water shading approximates flow and reflections.
+
+### Pending work
+
+1. **Phase 4** — Add character navigation, villagers and conversations.
+2. **Phase 5** — Build the indoor opening, tutorial objectives, elder conversation and box discovery.
+3. **Phase 6** — Add inventory, journal, world map, treasure clues and puzzle progression.
+4. **Phase 7** — Add Web Audio, weather, day and night, menus, progress saves, asset optimization and broader hardware testing.

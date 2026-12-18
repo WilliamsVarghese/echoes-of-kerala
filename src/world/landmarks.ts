@@ -1,0 +1,172 @@
+import { PointLight, type Scene, type IUniform } from 'three'
+import { highlands } from './regions/highlands.ts'
+import type { Simulation } from '../physics/Simulation.ts'
+import { Build, roof, column, wood, teak, stone, gold, lamp } from './build.ts'
+import { cave, temple, ruin } from './plan.ts'
+import { height, randomSource } from './terrain.ts'
+
+function shrine(b: Build) {
+  const ivory = 0xffdfac,
+    red = 0xa6321e
+  // The rear shrine is enclosed. The colonnade, courtyard and gate are walkable.
+  b.box(0xb47f54, 0, -0.066, 0, 14, 0.16, 12)
+  b.box(ivory, 0, 2.09, 0, 9.6, 4.18, 8.1, true)
+  b.box(stone, 0, 0.46, 0, 9.82, 0.92, 8.33)
+  b.box(red, 0, 1.04, 0, 9.73, 0.24, 8.23)
+  for (const s of [-1, 1]) {
+    b.box(wood, s * 0.85, 1.7, 4.15, 1.68, 3.43, 0.23)
+    for (let k = 0; k < 5; k++) {
+      b.box(teak, s * 0.85, 0.36 + k * 0.63, 4.287, 1.5, 0.49, 0.07)
+      b.dome(gold, s * 0.85, 0.36 + k * 0.63, 4.35, 0.18, 0.18)
+    }
+    b.box(gold, s * 1.83, 1.76, 4.3, 0.14, 3.52, 0.23)
+    b.box(red, s * 3.51, 2.46, 4.06, 2.06, 1.84, 0.12)
+    for (let k = 0; k < 7; k++) b.box(wood, s * (2.72 + k * 0.26), 2.46, 4.16, 0.129, 1.85, 0.1)
+    for (let k = -2; k <= 2; k++) column(b, s * 6, k * 2.33, 0, 4.15, 0.36)
+    for (const x of [2.7, 5.87]) column(b, s * x, 5.58, 0, 4.15, 0.36)
+    for (const x of [3.8, 5.2, 6.6]) {
+      lamp(b, s * x, 0, 7.2, 1.73)
+      b.collider(s * x, 0.8, 7.2, 0.32, 1.6, 0.32)
+    }
+  }
+  b.box(gold, 0, 3.52, 4.27, 3.86, 0.17, 0.25)
+  // A ring of flower petals on the courtyard paving.
+  b.post(0xb3351f, 0, 0.012, 10, 3.9, 0.022)
+  b.post(0xf7c441, 0, 0.025, 10, 3.68, 0.018)
+  b.post(0x91401d, 0, 0.036, 10, 3.44, 0.018)
+  for (let j = 0; j < 16; j++) {
+    const a = (j * Math.PI) / 8
+    b.box(
+      j % 2 ? 0xffac13 : 0xffde95,
+      Math.sin(a) * 1.09,
+      0.052,
+      10 + Math.cos(a) * 1.09,
+      0.34,
+      0.02,
+      0.9,
+      false,
+      a,
+    )
+    b.post(0xffcc33, Math.sin(a) * 1.5, 0.054, 10 + Math.cos(a) * 1.5, 0.35, 0.02)
+  }
+  b.post(gold, 0, 0.052, 10, 1.19, 0.022)
+  b.post(red, 0, 0.064, 10, 0.89, 0.016)
+  b.post(0xffde87, 0, 0.077, 10, 0.54, 0.014)
+  b.box(teak, 0, 4, 5.58, 13.12, 0.33, 0.45)
+  roof(b, 0, 4.25, 0, 15.7, 13.27, 3.15, 0xa5351d)
+  b.box(ivory, 0, 6.92, 0, 8.17, 2.98, 7.13)
+  for (const s of [-1, 1])
+    for (let i = -8; i <= 8; i++) {
+      b.box(wood, i * 0.463, 7.44, s * 3.61, 0.31, 1.91, 0.17)
+      b.box(wood, s * 4.12, 7.44, i * 0.405, 0.17, 1.91, 0.26)
+    }
+  b.box(gold, 0, 8.03, 0, 8.58, 0.155, 7.46)
+  roof(b, 0, 8.53, 0, 11.38, 10.33, 3.05, 0xb44520)
+  b.box(red, 0, 11.14, 0, 4.85, 2.63, 4.42)
+  b.box(gold, 0, 12.18, 0, 5.06, 0.16, 4.65)
+  roof(b, 0, 12.53, 0, 7.38, 6.58, 2.56, 0x9f3016)
+  for (let j = -1; j <= 1; j++) {
+    b.dome(gold, j * 0.72, 15.32, 0, 0.4, 0.62)
+    b.cone(gold, j * 0.72, 15.9, 0, 0.23, 0.82)
+  }
+  for (const s of [-1, 1]) {
+    for (const z of [18.69, 21.33]) column(b, s * 2.72, z, 0, 3.78, 0.36)
+    b.box(red, s * 6.74, 0.88, 20, 7.5, 1.76, 0.51, true)
+    b.box(ivory, s * 6.74, 1.7, 20, 7.5, 0.26, 0.61)
+    b.box(teak, s * 6.74, 1.92, 20, 7.5, 0.19, 0.83)
+    b.box(0xa74f35, s * 10.25, 0.61, 7, 0.45, 1.22, 26, true)
+    b.box(stone, s * 10.25, 1.27, 7, 0.58, 0.17, 26)
+    for (let j = 0; j < 8; j++) {
+      const z = 10 + j * 1.06
+      b.post(0x8b472a, s * 8, 0.28, z, 0.74, 0.56)
+      b.dome(j % 2 ? 0xff8f16 : 0xffc136, s * 8, 0.71, z, 0.86, 0.57)
+    }
+  }
+  roof(b, 0, 3.89, 20, 8.32, 5.64, 2.16)
+  for (let j = -1; j <= 1; j++) b.dome(gold, j * 1.1, 6.26, 20, 0.34, 0.57)
+  // A brass lamp tower and a pennant, offset to leave the processional axis clear.
+  b.post(stone, -4.8, 0.4, 12, 1.73, 0.8, true)
+  b.post(gold, -4.8, 4.52, 12, 0.23, 8.2, true)
+  for (let j = 0; j < 7; j++) b.dome(gold, -4.8, 1.22 + j * 0.56, 12, 1.53 - 0.119 * j, 0.19)
+  b.face(0xe96812, [-4.8, 8.57, 12], [-2.39, 8.09, 12], [-4.8, 7.52, 12])
+  b.dome(gold, -4.8, 8.64, 12, 0.38, 0.45)
+  b.finish()
+}
+
+function courtyard(b: Build) {
+  for (const s of [-1, 1]) {
+    b.box(0x96533a, s * 4.12, 1.2, 0, 0.4, 2.4, 7.12, true)
+    b.box(0x607136, s * 4.12, 2.39, 0, 0.47, 0.14, 7.12)
+    b.box(0x884831, s * 3, 1.05, 3.46, 2.36, 2.1, 0.42, true)
+    b.box(stone, s * 1.93, 1.54, 3.46, 0.5, 3.08, 0.5, true)
+    b.beam(teak, [s * 4.12, 2.55, -3.42], [s * 3, 2.41, 3.46], 0.25)
+    for (let j = 0; j < 4; j++) {
+      const x = s * (2.14 + 0.54 * j)
+      b.box(0x85523f, x, 2.1 + 0.09 * j, 3.46, 0.53, 0.13 + 0.18 * j, 0.42)
+    }
+  }
+  b.box(0x8f4733, 0, 1.48, -3.44, 8.52, 2.96, 0.44, true)
+  b.box(teak, 0, 2.98, 3.46, 4.6, 0.27, 0.47, true)
+  for (let j = 0; j < 5; j++) b.box(0x586832, -3 + j * 1.3, 2.98, -3.44, 0.79, 0.14, 0.45)
+  b.finish()
+}
+
+function hollow(scene: Scene, sim: Simulation) {
+  const [x, z] = cave
+  const base = height(x, z + 1)
+  const b = new Build(scene, sim, 'Stone Hollow', x, z, 0, base)
+  const rand = randomSource(9292)
+  // A descending, open-ended tunnel cut into the hillside, widening into a sunken room.
+  for (let j = 0; j < 10; j++) {
+    const dz = 1 - 2 * j
+    const y = height(x, z + dz) - base
+    const span = j < 5 ? 2.34 : 3.68
+    for (const s of [-1, 1]) {
+      const r = 3.4 + rand() * 0.9
+      b.dome(j % 2 ? 0x615b4b : 0x504e40, s * (span + r * 0.42), y + 1.21, dz, r, 6.06, 4.33)
+      // Back the irregular stone faces with overlapping rock so the sky never leaks in.
+      b.box(0x39332d, s * (span + 1.46), y + 1.59, dz, 3.24, 5.96, 2.32, true)
+      b.dome(0x546728, s * (span + 1.54), y + 3.63, dz, 3.84, 1.58, 3.72)
+    }
+    const roofY = Math.max(3.81 + y, 1.03)
+    b.dome(0x554e40, 0, roofY + 1.37, dz, span * 2 + 5, 3.12, 4.6)
+    b.dome(0x49632c, 0, roofY + 2.35, dz, span * 2 + 3, 1.68, 4.31)
+    b.box(0x423931, 0, roofY + 0.48, dz, span * 2 + 2.4, 1.49, 2.34, true)
+  }
+  b.dome(0x443932, 0, -0.21, -17.3, 10.4, 7, 3.5)
+  b.box(0x45392d, 0, -0.21, -17.3, 9, 7, 3.1, true)
+  // A recessed carved panel marks the end of this exploration route.
+  b.box(0x352c29, 0, -1.5, -15.67, 3.6, 3.85, 0.2, true)
+  for (let j = 0; j < 4; j++) {
+    const r = 1.62 - j * 0.14,
+      front = -15.53 + j * 0.055
+    b.face(
+      [0x8c663c, 0x382c23, 0xb6803d, 0x4b392b][j],
+      [0, -1.55 + r, front],
+      [-r, -1.55, front],
+      [0, -1.55 - r, front],
+      [r, -1.55, front],
+    )
+  }
+  for (let k = 0; k < 12; k++) {
+    const a = (k * Math.PI) / 6
+    b.dome(gold, 0.58 * Math.sin(a), -1.55 + 0.58 * Math.cos(a), -15.28, 0.18, 0.18, 0.16)
+  }
+  b.dome(0xd58b2e, 0, -1.55, -15.29, 0.72, 0.72, 0.19)
+  const glow = new PointLight(0xffa340, 14, 8, 1.6)
+  glow.position.set(x, base - 0.84, z - 12.6)
+  scene.add(glow)
+  for (const s of [-1, 1]) {
+    lamp(b, s * 1.8, height(x, z - 2) - base, -2, 1.36)
+    b.box(stone, s * 2, -2.81, -13.4, 1.19, 1.21, 1.3, true)
+    lamp(b, s * 2, -2.21, -13.4, 1.34)
+  }
+  b.finish()
+}
+
+export function landmarks(scene: Scene, sim: Simulation, clock: IUniform<number> = { value: 0 }) {
+  highlands(scene, sim, clock)
+  shrine(new Build(scene, sim, 'Lotus Temple', ...temple))
+  courtyard(new Build(scene, sim, 'Old Courtyard', ...ruin))
+  hollow(scene, sim)
+}

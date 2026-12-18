@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102d26" />
+    <link rel="icon" href="/crest.svg" />
+    <title>Echoes of Kerala – The Hidden Treasure</title>
+    <style>
+      body {
+        margin: 0;
+        background: #112c24;
+        color: #fff6dd;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        background: #112c24;
+        text-align: center;
+        z-index: 10;
+      }
+      #loading[hidden] {
+        display: none;
+      }
+    </style>
+    <style>
+      body {
+        overflow: hidden;
+      }
+      #world {
+        display: block;
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="world"
+      aria-label="Echoes of Kerala. WASD to move, Shift to run, Space to jump. E to mount or dismount. On the bicycle W pedals, A and D steer, Shift sprints, Space brakes and S backs up. Click or drag to look, scroll to zoom. C to centre the camera. Escape to pause."
+    ></canvas>
+    <div id="loading">
+      <img src="/crest.svg" width="74" alt="" style="margin: auto" />
+      <p>Loading the hills…</p>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
