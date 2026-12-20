@@ -4,6 +4,7 @@ import { home } from '../world/regions/west.ts'
 
 // World-space ambient occlusion for fixed objects. One byte per 25 cm
 // sample. Soft falloff beyond the footprint also works with shadows off.
+export const groundOcclusion = { value: true }
 const data = new Uint8Array(1024 * 1280).fill(255)
 export const contactMap = new T.DataTexture(data, 1024, 1280, T.RedFormat)
 contactMap.magFilter = contactMap.minFilter = T.LinearFilter

@@ -2,6 +2,7 @@ import type { Soundscape } from '../audio/Soundscape.ts'
 import type { Input } from '../input.ts'
 import type { ChapterOne } from '../story/ChapterOne.ts'
 import type { Save, Saves } from '../story/Saves.ts'
+import { exportSave, importSave } from '../story/portable.ts'
 import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import { weatherModes, type Climate, type Weather } from '../world/Climate.ts'
 import './session.css'
@@ -99,10 +100,26 @@ export function sessionMenu(
   }
   get('options').onclick = () => input.pause(true)
   const pause = input.onPause
+  const download = get('exportSave'),
+    upload = get('importSave'),
+    backup = get('backupSave')
+  const file = get<HTMLInputElement>('saveFile')
+  let generation = 0
+  const current = () =>
+    saves.ready
+      ? saves.snapshot()
+      : story.stage === 'wake'
+        ? (saves.read('auto') ?? saves.read('manual'))
+        : undefined
   function showManual() {
     const record = saves.read('manual')
     manual.disabled = !record
     save.disabled = !saves.ready
+    download.disabled = !current()
+    download.textContent = story.stage === 'wake' ? 'Export continue save' : 'Export save'
+    upload.disabled = saves.preview || (!saves.ready && story.stage !== 'wake')
+    backup.hidden = !saves.read('backup')
+    backup.disabled = upload.disabled
     info.textContent = saves.preview
       ? 'Preview · Saving disabled'
       : saves.error || (record ? 'Manual · ' + stamp(record) : 'No manual save yet')
@@ -111,6 +128,7 @@ export function sessionMenu(
     if (audio.unavailable) info.textContent += ' · Audio unavailable'
   }
   input.onPause = (paused) => {
+    generation++
     const home = story.stage === 'wake'
     if (paused) {
       saves.autosave(true)
@@ -147,6 +165,57 @@ export function sessionMenu(
       return
     load(record)
     input.pause(false)
+  }
+  download.onclick = () => {
+    const record = current()
+    if (!record) return
+    try {
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([exportSave(record)], { type: 'application/json' }))
+      link.download =
+        'Echoes-of-Kerala-' + new Date(record.date).toISOString().replace(/[:.]/g, '-') + '.json'
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+      link.click()
+      info.textContent = 'Download requested · ' + stamp(record)
+    } catch {
+      info.textContent = 'Could not export this checkpoint.'
+    }
+  }
+  function replace(record: Save, action: string) {
+    if (!input.paused || upload.disabled) return
+    if (
+      !confirm(
+        action +
+          ' · ' +
+          stamp(record) +
+          '?\nThis replaces your autosave. Your previous journey becomes the recovery backup, replacing any older backup. Your manual save stays unchanged.',
+      )
+    )
+      return
+    if (!saves.replaceAuto(record)) {
+      info.textContent = 'Could not store this save. Check browser storage and try again.'
+      return
+    }
+    load(record)
+    input.pause(false)
+  }
+  backup.onclick = () => {
+    const record = saves.read('backup')
+    if (record) replace(record, 'Restore backup')
+  }
+  upload.onclick = () => file.click()
+  file.onchange = async () => {
+    const selected = file.files?.[0]
+    file.value = ''
+    if (!selected) return
+    const token = ++generation
+    try {
+      const record = await importSave(selected)
+      if (token === generation) replace(record, 'Import save')
+    } catch (error) {
+      if (token === generation)
+        info.textContent = error instanceof Error ? error.message : 'Import failed.'
+    }
   }
   const persist = () => saves.autosave(true)
   window.addEventListener('pagehide', persist)

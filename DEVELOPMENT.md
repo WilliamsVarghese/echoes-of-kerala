@@ -1,5 +1,26 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Phase 8 · Vellara landscape and character pass · 20 December 2026
+
+[Compare six camera positions](docs/visual-comparison.html) · [Frame times, draw calls, GPU memory and limitations](docs/LANDSCAPE.md) · [Asset sources and adaptations](public/assets/MANIFEST.md)
+
+Started at Arjun’s Garden and Vellara Hills. Captured matching views before changing the rendering, checked walking and bicycle use, then expanded the work to the rice terraces, forest, and uplands. The development previews now include `?start=lane`, `?start=hills` and `?start=paddy`. The game still uses Three.js, Rapier and Recast. No package changes were needed.
+
+- Added two locally served Meshopt GLBs using glTF Transform, instanced wind-blown vegetation, per-distance foliage budgets, and camera culling for small garden props. Grass placement uses the same painted bend data as the asphalt.
+- Added irrigated soil and rice rows, finer palm leaves and banana blades, weathered rocks, northern erosion, broken-up dirt paths and height-dependent haze. Adjusted the HDR, hemisphere and sun balance. The pause menu can toggle ground ambient occlusion independently of actor contact shadows.
+- Re-exported the original Arjun with revised head and hair proportions, garment folds, a shaped pack and a rolled sleeping mat. The 13 bones, clip names, controls, story and save formats are preserved. The production model is 530,936 bytes.
+- The production build and 85 automated tests passed. Isolated Chrome checks covered walking, cycling, the elder and box, inventory, puzzle checkpoints through Chapter II, weather, all four presets, manual save, autosave fallback, export, import and recovery. The production build loaded all 19 GLBs. The comparison viewer passed keyboard, mobile layout and image dimension checks.
+
+Medium measured 46.1–59.7 FPS across six short Iris Xe samples. Submitting fewer draws in each view improved the garden result, but the home lane and paddy path remain slower than before. Use Low for smoother play on this hardware. See the measurement notes for remaining visual and performance issues.
+
+## Portable saves
+
+During play, press **Esc → Export save** to download the current checkpoint as JSON. At the title, **Settings → Export continue save** downloads the autosave or falls back to the manual save. Copy the file to another device and choose **Import save** in either menu. Check the chapter and date before confirming. File transfer is local and requires no account. Graphics, audio and control preferences stay on each device.
+
+Import replaces the autosave and immediately resumes play. **Restore backup** swaps the current journey with the previous one when available. There is one recovery slot, separate from the manual save. Export any older backup you want to keep by restoring it and exporting before another import. Imports require writable browser storage. During play, wait for solid ground and finish mounting or dismounting. Development landmark previews disable these controls.
+
+The local checkpoint schema and storage keys remain v1. The [portable codec](src/story/portable.ts) accepts bare v1 checkpoints and wraps them as v2 files with a game identifier, file version and checkpoint. New migrations should advance one version at a time and include fixtures for every supported source format. Files over 128 KiB, unknown versions and invalid checkpoints are rejected before confirmation. The existing checkpoint validator checks world bounds, puzzle dependencies and journal text. Chrome production checks covered download, invalid input, cancellation, import from play and title, recovery and manual save preservation.
+
 ## Production performance review · 19 December 2026
 
 [Browser results, bundle sizes and reproduction steps](docs/PERFORMANCE.md) · [Raw frame intervals](docs/performance/iris-xe.json)
@@ -400,4 +421,3 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 
 1. Repeat the [production benchmark](docs/PERFORMANCE.md) on a second integrated GPU and a discrete GPU. Trace first-frame shader and upload costs on event hardware.
 2. Listen to the synthesized mix on speakers and headphones and refine regional ambience. Check rain coverage at complex eaves and review night visibility on dim displays.
-3. If players need portable saves, add an export and import flow with migrations for future formats.

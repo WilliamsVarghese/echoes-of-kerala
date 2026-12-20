@@ -1,3 +1,4 @@
+import { exportSave, importSave } from '../src/story/portable.ts'
 import { Saves, decode } from '../src/story/Saves.ts'
 import { TreasureHunt, sites } from '../src/story/TreasureHunt.ts'
 import { Climate } from '../src/world/Climate.ts'
@@ -363,4 +364,45 @@ test('damaged saves, unknown versions and unavailable storage leave the current 
   assert.match(blocked.error, /storage/i)
   assert.equal(slots.size, 1)
   assert.equal(story.stage, 'move')
+})
+
+test('portable files round-trip and migrate bare v1 checkpoints without changing manual saves', async () => {
+  const { saves, sky, hunt } = saveFixture()
+  story.interact()
+  tick(125)
+  assert.ok(saves.write('manual'))
+  const before = saves.read('manual')!
+  const legacy = await importSave(new Blob([JSON.stringify(before)]))
+  assert.deepEqual(legacy, before)
+  story.restore('complete', true)
+  hunt.start()
+  hunt.pin = sites.lotus.clone()
+  sky.restore(18, 92, 'Mist')
+  const file = new Blob([exportSave(saves.snapshot())])
+  const imported = await importSave(file)
+  assert.equal(imported.weather, 'Mist')
+  assert.deepEqual(imported.pin, sites.lotus.toArray())
+  assert.deepEqual(imported.hunt.bag, ['letter', 'fragment'])
+  saves.restore(before, updateSites)
+  assert.ok(saves.replaceAuto(imported))
+  assert.deepEqual(saves.read('auto'), imported)
+  assert.equal(saves.read('backup')?.story.stage, 'move')
+  assert.deepEqual(saves.read('manual'), before)
+})
+
+test('portable saves reject wrong games, future formats, excessive size and unsafe journal text', async () => {
+  const { saves, slots } = saveFixture()
+  story.interact()
+  tick(125)
+  saves.autosave()
+  const before = new Map(slots)
+  const data = JSON.parse(exportSave(saves.snapshot()))
+  for (const bad of [{ ...data, version: 3 }, { ...data, format: 'other' }, { version: 1 }, null]) {
+    await assert.rejects(importSave(new Blob([JSON.stringify(bad)])))
+  }
+  data.checkpoint.hunt.entries.push({ title: '<img>', note: 'unsafe' })
+  await assert.rejects(importSave(new Blob([JSON.stringify(data)])))
+  await assert.rejects(importSave(new Blob([' '.repeat(131073)])), /128 KiB/)
+  await assert.rejects(importSave(new Blob(['{'])))
+  assert.deepEqual(slots, before)
 })

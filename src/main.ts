@@ -1,3 +1,4 @@
+import { groveModels } from './assets/grove.ts'
 import { presentation } from './render/finish.ts'
 import { prepareBranches } from './world/branches.ts'
 import { contactShadows } from './render/occlusion.ts'
@@ -55,10 +56,11 @@ async function start() {
   const focusLight = landscape(scene, clock)
   const precipitation = weather(scene, clock)
   mark('resources')
-  const [avatar, updateLamps, updatePlanting] = await Promise.all([
+  const [avatar, updateLamps, updatePlanting, grove] = await Promise.all([
     Avatar.load(),
     prepareLamps(scene),
     planting(scene, clock),
+    groveModels(),
     environment(scene),
     prepareBranches().catch((e) => console.warn('Leaf fallback', e)),
     RAPIER.init().then(() => mark('rapier')),
@@ -70,7 +72,7 @@ async function start() {
   const animateBox = village(scene, sim)
   waterside(scene, sim, clock)
   const updateSites = landmarks(scene, sim, clock)
-  const updateTerrain = dressTerrain(scene, sim, clock)
+  const updateTerrain = dressTerrain(scene, sim, clock, grove)
   sim.structures.build()
   sim.world.step()
   mark('navigation')
@@ -105,6 +107,9 @@ async function start() {
     const cabinet = indoors(0, 0, -1.2)
     const views: Record<string, [number, number, number]> = {
       garden: [...spawn, spawnYaw],
+      hills: [0, 29, 0.04],
+      lane: [-42.5, 41, -2.25],
+      paddy: [-17.765, 48.5, 0],
       home: [plots[0].x, plots[0].z, -plots[0].yaw],
       elder: [-52, 60.8, 0.14],
       meeting: [-52, 60.8, 0.14],
@@ -155,7 +160,7 @@ async function start() {
       rig.yaw = yaw
       if (key === 'temple' || key === 'falls' || key === 'tea') rig.pitch = -0.14
       if (key === 'lighthouse') rig.pitch = -0.26
-      sim.facing = -yaw
+      sim.facing = -yaw + (key === 'lane' ? Math.PI : 0)
     }
   }
   const input = new Input(canvas, rig)
@@ -279,7 +284,7 @@ async function start() {
     updateTerrain(pos, quality)
     updateLamps(pos)
     contact(actors, sim.grounded)
-    updatePlanting(pos)
+    updatePlanting(pos, rig.camera)
     if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt)
     updateSession()
     saves.autosave()

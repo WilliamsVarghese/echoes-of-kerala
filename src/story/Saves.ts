@@ -8,7 +8,7 @@ import type { FollowCamera } from '../render/FollowCamera.ts'
 import { weatherModes, type Climate } from '../world/Climate.ts'
 import { edge, northEdge, height } from '../world/terrain.ts'
 
-type Slot = 'auto' | 'manual'
+type Slot = 'auto' | 'manual' | 'backup'
 const key = (slot: Slot) => 'kerala.progress.v1.' + slot
 const stages = ['move', 'leave', 'find', 'mount', 'ride', 'elder', 'return', 'box', 'letter', 'complete']
 const finite = (v: number) => Number.isFinite(v) && Math.abs(v) < 1e6
@@ -170,7 +170,29 @@ export class Saves {
       '/',
     )
   }
-  write(slot: Slot) {
+  // Keep a single recovery checkpoint. Selecting it swaps the two journeys.
+  replaceAuto(record: Save) {
+    if (this.preview || (this.story.stage !== 'wake' && !this.ready)) return false
+    try {
+      if (!this.storage) return false
+      const next = JSON.stringify(record)
+      if (!decode(next)) return false
+      const previous = this.ready ? this.snapshot() : decode(this.storage.getItem(key('auto')))
+      const oldBackup = this.storage.getItem(key('backup'))
+      if (previous) this.storage.setItem(key('backup'), JSON.stringify(previous))
+      try {
+        this.storage.setItem(key('auto'), next)
+      } catch {
+        if (previous && oldBackup !== null) this.storage.setItem(key('backup'), oldBackup)
+        return false
+      }
+      this.error = ''
+      return true
+    } catch {
+      return false
+    }
+  }
+  write(slot: Exclude<Slot, 'backup'>) {
     if (!this.ready) return false
     try {
       if (!this.storage) throw Error()

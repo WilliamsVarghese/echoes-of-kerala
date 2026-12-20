@@ -1,6 +1,10 @@
+import { paved } from './surfaces.ts'
+import { palette, surfaceShader } from '../render/palette.ts'
+import { paddyBed } from './paddy.ts'
+import type { Grove } from '../assets/grove.ts'
+import { plantMaterial, tuft } from './botany.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { branchCards } from './branches.ts'
-import { palette, surfaceShader } from '../render/palette.ts'
 import { contact } from '../render/occlusion.ts'
 import { home } from './regions/west.ts'
 import { teaLine, teaRow } from './regions/uplandsPlan.ts'
@@ -10,8 +14,7 @@ import { PlanGrid } from '../spatial/PlanGrid.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { Simulation } from '../physics/Simulation.ts'
 import { edge, northEdge, height, trail, width, randomSource } from './terrain.ts'
-import { bamboo, banana, flower, palm, rosette, tuft } from './foliage.ts'
-import { Build } from './build.ts'
+import { bamboo, banana, flower, palm } from './foliage.ts'
 import { fields, roadMargin, reserved, channel, riverRadius, waterLevel } from './plan.ts'
 import { inletX } from './regions/west.ts'
 
@@ -22,7 +25,7 @@ const pivot = new T.Object3D()
 function batch(
   scene: T.Scene,
   g: T.BufferGeometry,
-  material: T.Material,
+  material: T.Material | T.Material[],
   list: Instance[],
   shadow = false,
 ) {
@@ -42,9 +45,9 @@ function batch(
   return mesh
 }
 
-function leaves(time: T.IUniform<number>, grass: boolean) {
+function leaves(time: T.IUniform<number>) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
-  mat.customProgramCacheKey = () => (grass ? 'grass' : 'leaves')
+  mat.customProgramCacheKey = () => 'leaves'
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = time
     shader.vertexShader =
@@ -54,20 +57,15 @@ function leaves(time: T.IUniform<number>, grass: boolean) {
         `
       #include <begin_vertex>
       float wave=sin(breeze*1.82+instanceMatrix[3].x*.73+instanceMatrix[3].z*.44);
-      transformed.x+=wave*max(0.,position.y)*${grass ? '.155' : '.018'};
+      transformed.x+=wave*max(0.,position.y)*.024;
       transformed.z+=wave*wave*max(0.,position.y)*.011;
     `,
-      )
-    if (grass)
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n normal*=faceDirection;',
       )
   }
   return mat
 }
 
-export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<number>) {
+export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<number>, models?: Grove) {
   const rng = randomSource(761)
   const sample = () => (rng() - 0.5) * (edge * 2 - 6)
   const spin = () => rng() * Math.PI * 2
@@ -81,8 +79,38 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     roadMargin(x, z) < pad &&
     roadMargin(x, z) < original(x, z)
   const margin = (x: number, z: number) => (reserved(x, z) ? -10 : original(x, z))
-  const foliage = leaves(time, false)
-  const stone = new T.MeshStandardMaterial({ roughness: 1, flatShading: true })
+  const foliage = leaves(time)
+  const stone = new T.MeshStandardMaterial({ roughness: 0.91 })
+  stone.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, palette)
+    shader.vertexShader =
+      'varying vec3 boulder;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n boulder=position;',
+      )
+    shader.fragmentShader =
+      surfaceShader +
+      'varying vec3 boulder;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      vec2 st=boulder.xz+vec2(.44,-.57)*boulder.y;
+      if(mapped){
+        vec3 albedo=sampleColor(st,10.);
+        diffuseColor.rgb*=.48+albedo*3.6;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.108,.024),.64*smoothstep(.48,.94,boulder.y+albedo.g));
+      }
+      diffuseColor.rgb*=.44+.56*smoothstep(-.14,.48,boulder.y);
+    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          'if(mapped&&fidelity>=1.)normal=surfaceNormal(normal,-vViewPosition,st,sampleDetail(st,10.).rg,.76);',
+        )
+  }
   const trunks: Instance[] = [],
     boulders: Instance[] = [],
     pebbles: Instance[] = []
@@ -153,7 +181,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
           px,
           pz,
           0.53 + rng() * 0.89,
-          pick([0x77a733, 0x40823f, 0x51892e, 0x9eb937]),
+          pick([0x67a653, 0x40825a, 0x5b8944, 0x8faf5b]),
           spin(),
         ])
     }
@@ -224,7 +252,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     for (let i = 0; i < 9; i++) {
       const px = x + rng() * 2 - 1,
         pz = z + rng() * 2 - 1
-      if (margin(px, pz) > -0.17) flowers.push([px, pz, 0.5 + rng() * 0.68, tint, spin()])
+      if (margin(px, pz) > -0.17) flowers.push([px, pz, 0.42 + rng() * 0.49, tint, spin()])
     }
   }
   for (const s of [-1, 1]) {
@@ -241,7 +269,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     items: Instance[],
     range: number,
     shadow = false,
-    mat: T.Material = foliage,
+    mat: T.Material | T.Material[] = foliage,
   ) {
     const cells = new Map<number, Instance[]>()
     for (const item of items) {
@@ -261,49 +289,37 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   const fullPalm = palm(),
     farPalm = palm(true),
     horizonPalm = palm(true, true)
-  const palmMat = leaves(time, false)
-  const wind = palmMat.onBeforeCompile.bind(palmMat)
-  palmMat.customProgramCacheKey = () => 'arecaceae'
-  palmMat.onBeforeCompile = (s, r) => {
-    wind(s, r)
-    Object.assign(s.uniforms, palette)
-    s.vertexShader =
-      'varying vec3 palmPt;\n' +
-      s.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\npalmPt=position;')
-        .replace('max(0.,position.y)', 'max(0.,position.y-6.)')
-        .replace('max(0.,position.y)', 'max(0.,position.y-6.)')
-    s.fragmentShader =
-      surfaceShader +
-      'varying vec3 palmPt;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-     #include <color_fragment>
-     if(mapped && palmPt.y<7.63 && diffuseColor.r>diffuseColor.g){
-        vec2 uvBark=vec2(palmPt.x+palmPt.z*.7,-palmPt.y)*.79;
-        vec3 trunk=sampleColor(uvBark,7.);
-        diffuseColor.rgb=trunk*vec3(1.52,1.41,1.2)*(.69+.47*smoothstep(0.,2.7,palmPt.y));
-     }
-    `,
-      )
-  }
+  const palmMat = plantMaterial('palm', time)
   scatter(fullPalm, trunks, Infinity, true, palmMat)
   const palmCells = scene.children.slice(firstPalm) as T.InstancedMesh[]
   // Keep one conservative envelope when switching silhouettes.
   for (const mesh of palmCells) mesh.boundingSphere!.radius += 2
-  batch(scene, rockGeo, stone, boulders, true)
+  // Keep the collision hull and use a rounded, weathered surface for viewing.
+  const outcrop = new T.DodecahedronGeometry(1, 1)
+  const pos = outcrop.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const size = 0.91 + 0.065 * Math.sin(x * 6 + z * 4) * Math.cos(6 * y - x * 3)
+    pos.setXYZ(i, x * size + 0.065 * y, y * size * 0.84, z * size * 0.9)
+  }
+  outcrop.computeVertexNormals()
+  batch(scene, outcrop, stone, boulders, true)
   batch(
     scene,
     rockGeo,
     stone,
     pebbles.filter(([x, z]) => z > 0 || z < -60 || Math.abs(x) > 2),
   )
-  scatter(rosette(), bushes, 65)
-  scatter(flower(), flowers, 48)
+  scatter(
+    flower(),
+    flowers.filter((_, i) => i % 2 === 0),
+    30,
+  )
   const tiles: T.InstancedMesh[] = []
   const blades = tuft(),
-    grass = leaves(time, true)
+    grass = plantMaterial('meadow', time)
   const rushes: Instance[] = []
   const reeds = randomSource(756)
   for (let j = 0; j < 3200; j++) {
@@ -356,6 +372,38 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       z = rng() * 98 - 75
     if (Math.hypot(x, z) > 7) plant(x, z, 0.62 + rng() * 0.54)
   }
+  // Small clumps on the sides of the homestead and behind the houses.
+  // Decorations share existing planting beds, never create new blocking solids.
+  const nursery = randomSource(849)
+  for (const [x, z, h] of [
+    [-66, 49, 1.58],
+    [-67, 58, 1.39],
+    [-58, 48, 1.31],
+    [-61, 63, 1.26],
+    [-53, 49, 1.15],
+    [-50, 52, 0.93],
+    [-60, 61, 0.71],
+    [-6, 21, 1.4],
+    [8, 20, 1.5],
+    [-14, 30, 1.36],
+    [-30, 29, 1.45],
+  ]) {
+    for (let j = 0; j < 3; j++) {
+      const dx = x + nursery() * 1.5,
+        dz = z + nursery() * 1.6
+      if (original(dx, dz) > 0.48) bananas.push([dx, dz, h * (1 - 0.21 * j), 0xe3f5c6, nursery() * 6])
+    }
+  }
+  for (let j = 0; j < 188; j++) {
+    const x = -69 + 24 * nursery(),
+      z = 46 + 24 * nursery()
+    const dx = x - home.x,
+      dz = z - home.z
+    const u = Math.cos(home.yaw) * dx - Math.sin(home.yaw) * dz,
+      v = Math.sin(home.yaw) * dx + Math.cos(home.yaw) * dz
+    if (original(x, z) > 0.46 && (Math.abs(u) > 5.23 || v < -4.3) && Math.hypot(x + 54, z - 56.9) > 2.8)
+      bushes.push([x, z, 0.62 + nursery() * 0.73, 0x78983d, nursery() * 6])
+  }
   scatter(
     bamboo(),
     bananas.filter((_, i) => i % 5 === 0),
@@ -364,8 +412,36 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   scatter(
     banana(),
     bananas.filter((_, i) => i % 5 !== 0),
-    57,
+    41,
+    true,
+    plantMaterial('banana', time),
   )
+  // Screen the edge of the clearings with a second layer of canopy.
+  // Reserve lanes, fields and space beside buildings before adding tree roots.
+  for (const [x, z] of [
+    [-26, 29],
+    [-15, 28],
+    [-9, 26],
+    [-32, 26],
+    [-20, 23],
+    [9, 26],
+    [14, 27],
+    [22, 26],
+    [-7, 17],
+    [8, 14],
+    [-7, 6],
+    [7, 8],
+    [-21, 9],
+    [-61, 42],
+    [-58, 40],
+    [-66, 43],
+    [-70, 53],
+    [-50, 39],
+    [48, 6],
+    [35, 5],
+  ]) {
+    plant(x, z, 1.02 + 0.47 * nursery(), true)
+  }
   for (const [x, z, r] of [...trees, ...trunks, ...bananas, ...boulders]) {
     if (!onLink(x, z, r)) contact(x, z, r * 1.9, r * 1.9, 0.63)
   }
@@ -419,8 +495,47 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     }
     scatter(branch.geometry, tea, 17, false, branch.material)
   }
+  // Use the original tree placements and collision anchors. Keep the cheaper
+  // branch clusters for the distant tree line and as an offline fallback.
+  const woodland = branch && models?.tree
+  const liveTrees = trees.filter(([x, z]) => !onLink(x, z, 1.92 * 0.9))
+  if (branch) {
+    const understory = (farBranches ?? branch).geometry
+      .clone()
+      .translate(0, -3.17, 0)
+      .scale(0.267, 0.188, 0.267)
+    scatter(
+      understory,
+      bushes.filter((_, i) => i % 3 !== 2),
+      31,
+      false,
+      branch.material,
+    )
+  }
+  // Compact only nearby foliage into the draw buffer when the player moves.
+  const shrubs = models?.bush
+  const nearby: Instance[] = []
+  const distance = (p: Instance) => (p[0] - last.x) ** 2 + (p[1] - last.z) ** 2
+  const close = shrubs && new T.InstancedMesh(shrubs.geometry, shrubs.material, 80)
+  if (close) {
+    close.frustumCulled = false
+    close.receiveShadow = true
+    close.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(close)
+  }
+  const sparse = woodland?.canopy.clone()
+  sparse?.setDrawRange(0, 48 * 6)
   const firstCrown = patches.length
-  scatter(crown, crowns, forestRange, true, canopyMat)
+  if (woodland && branch) {
+    const sunlit = liveTrees.map(([x, z, s, , yaw]): Instance => [
+      x,
+      z,
+      s,
+      [0xbdd49c, 0xa5cfaa, 0xc2daab, 0xa7d395][Math.floor(Math.abs(x + z)) % 4],
+      yaw,
+    ])
+    scatter(woodland.canopy, sunlit, forestRange, true, branch.material)
+  } else scatter(crown, crowns, forestRange, true, canopyMat)
   const crownCells = patches.slice(firstCrown)
   // The home hedge uses the same leafy clusters as the forest. Keep the
   // two exits and the elder's approach clear.
@@ -444,38 +559,40 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   for (const { mesh } of crownCells) mesh.boundingSphere!.radius += 2
   const trunkStart = patches.length
   scatter(
-    bark,
-    trees.filter(([x, z]) => !onLink(x, z, 1.92 * 0.9)),
+    woodland?.trunk.geometry ?? bark,
+    liveTrees,
     forestRange,
     true,
-    barkMaterial(trunkRange),
+    woodland?.trunk.material ?? barkMaterial(trunkRange),
   )
   const trunkCells = patches.slice(trunkStart)
   const farTrunk = new T.CylinderGeometry(0.15, 0.37, 4.8, 5, 1, true).translate(0, 2.1, 0)
   // Six irrigated plots with alternating rice growth and walkable earthen bunds.
+  const shoots = blades.clone().scale(0.255, 0.92, 0.255)
+  const bed = paddyBed(scene, time),
+    grain = plantMaterial('rice', time),
+    grow = randomSource(341)
   for (const [fx, fz] of fields) {
-    const field = new Build(scene, sim, 'Rice Terraces', fx, fz)
+    bed(fx, fz)
     const rice: Instance[] = []
-    field.box(0x84622c, 0, -0.045, 0, 26, 0.109, 18)
     for (let i = -1; i <= 1; i++)
       for (const j of [-1, 1]) {
         const cx = i * 8.47,
           cz = j * 4.47
-        field.box(0x538c7b, cx, 0.016, cz, 7.74, 0.016, 8.16)
         for (let a = 0; a < 26; a++)
           for (let k = 0; k < 26; k++) {
             rice.push([
-              fx + cx + (a - 12.5) * 0.29,
-              fz + cz + (k - 12.5) * 0.307,
-              (i === 0 ? 1.85 : 1.48) * (0.8 + rng() * 0.33),
-              i === j ? 0xc9c52c : pick([0x83b624, 0x9cb731, 0xbbce2d]),
+              fx + cx + (a - 12.5) * 0.29 + (grow() - 0.5) * 0.12,
+              fz + cz + (k - 12.5) * 0.307 + (grow() - 0.5) * 0.13,
+              (i === 0 ? 1.73 : 1.44) * (0.89 + rng() * 0.22),
+              i === j ? 0xada348 : pick([0x89a241, 0x90a444, 0x9da347]),
               spin(),
             ])
           }
       }
-    field.finish()
-    const plot = batch(scene, blades, grass, rice)
-    patches.push({ mesh: plot, range: 57 })
+    const plot = batch(scene, shoots, grain, rice)
+    plot.renderOrder = 2
+    patches.push({ mesh: plot, range: 51 })
   }
   for (let z = -northEdge; z < edge; z += 16)
     for (let x = -edge; x < edge; x += 16) {
@@ -483,19 +600,26 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       for (let i = 0; i < 1260; i++) {
         const px = x + 16 * rng(),
           pz = z + 16 * rng()
-        const dist = margin(px, pz)
+        let dist = margin(px, pz)
+        if (px > -69 && px < -45 && pz > 46 && pz < 70) {
+          const u = (px - home.x) * Math.cos(home.yaw) - (pz - home.z) * Math.sin(home.yaw)
+          const v = (px - home.x) * Math.sin(home.yaw) + (pz - home.z) * Math.cos(home.yaw)
+          if (Math.abs(u) > 4.6 || v < -3.48 || (v > 5.28 && Math.abs(u) > 1.22)) dist = original(px, pz)
+        }
         if (dist < -0.57 * rng()) continue
-        const patch = 0.82 + 0.22 * Math.sin(px * 1.5 + pz * 0.85) + 0.17 * Math.cos(pz * 2.1)
-        const scale = (0.48 + rng() * 0.84) * patch * T.MathUtils.smoothstep(dist, -0.65, 0.52)
-        list.push([px, pz, scale, pick([0xbeca54, 0x92b53f, 0xb4bc39, 0x75a735, 0x9fb939]), spin()])
+        const patch = 0.94 + 0.12 * Math.sin(px * 1.5 + pz * 0.85) + 0.12 * Math.cos(pz * 2.1)
+        const scale = (0.82 + rng() * 0.54) * patch * T.MathUtils.smoothstep(dist, -0.65, 0.52)
+        list.push([px, pz, scale, pick([0x97aa5b, 0x89a449, 0xb4b65d, 0x6c8a44, 0x819c4c]), spin()])
       }
       if (!list.length) continue
       const tile = batch(
         scene,
         blades,
         grass,
-        list.filter(([x, z]) => !onLink(x, z, 0.1)),
+        list.filter(([x, z]) => !onLink(x, z, 0.1) && !paved(x, z)),
       )
+      // Render cutouts after opaque scenery to reject hidden fragments early.
+      tile.renderOrder = 2
       tile.userData.x = x + 8
       tile.userData.z = z + 8
       tiles.push(tile)
@@ -512,31 +636,54 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   return (center: T.Vector3, quality = 1.4) => {
     if (last.distanceToSquared(center) < 0.25 ** 2 && quality === previousQuality) return
     previousQuality = quality
-    const rangeScale = quality < 1 ? 0.7 : quality >= 2 ? 1.17 : 1
+    const rangeScale = quality < 1 ? 0.7 : quality >= 2 ? 1.22 : 0.94
     trunkRange.value = forestRange * rangeScale
-    const radius = 40 * rangeScale
+    const radius = 26 * rangeScale
     last.copy(center)
     for (const g of buildings)
       g.setDrawRange(
         0,
         g.boundingSphere!.distanceToPoint(center) < 26 * rangeScale ? Infinity : g.userData.coarse,
       )
+    if (close) {
+      close.count = 0
+      const radius = quality < 1 ? 6 : quality < 2 ? 9 : 17
+      nearby.length = 0
+      for (const item of bushes)
+        if (distance(item) < radius * radius && !onLink(item[0], item[1], 0.4)) nearby.push(item)
+      nearby.sort((a, b) => distance(a) - distance(b))
+      for (const [x, z, size, , angle] of nearby) {
+        pivot.position.set(x, height(x, z) - 0.02, z)
+        pivot.rotation.y = angle
+        pivot.scale.setScalar(size * 0.96)
+        pivot.updateMatrix()
+        close.setMatrixAt(close.count++, pivot.matrix)
+        if (close.count === (quality < 1 ? 14 : quality < 2 ? 30 : 80)) break
+      }
+      close.visible = close.count > 0
+      close.instanceMatrix.needsUpdate = true
+    }
     for (const { mesh } of trunkCells) {
       const d = mesh.boundingSphere!.distanceToPoint(center)
-      mesh.geometry = d < 29 * rangeScale ? bark : farTrunk
+      mesh.geometry = d < 14 * rangeScale ? (woodland?.trunk.geometry ?? bark) : farTrunk
       mesh.castShadow = d < 27
     }
     if (branch && farBranches)
       for (const { mesh } of crownCells) {
         const d = mesh.boundingSphere!.distanceToPoint(center)
+        if (woodland) {
+          mesh.geometry = d < 16 * rangeScale ? woodland.canopy : sparse!
+          mesh.castShadow = d < 22
+          continue
+        }
         mesh.geometry = d < 25 * rangeScale ? branch.geometry : farBranches.geometry
         mesh.material = d < 25 * rangeScale ? branch.material : farBranches.material
         mesh.castShadow = d < 24
       }
     for (const mesh of palmCells) {
       const dist = mesh.boundingSphere!.distanceToPoint(center)
-      mesh.geometry = dist < 22 * rangeScale ? fullPalm : dist < 47 * rangeScale ? farPalm : horizonPalm
-      mesh.castShadow = dist < 25
+      mesh.geometry = dist < 13 * rangeScale ? fullPalm : dist < 34 * rangeScale ? farPalm : horizonPalm
+      mesh.castShadow = dist < 20
       mesh.visible = dist < 98 * rangeScale
     }
     for (const { mesh, range } of patches) {
@@ -549,8 +696,8 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       const d = Math.sqrt(squared)
       tile.count = Math.floor(
         tile.instanceMatrix.count *
-          (quality < 1 ? 0.46 : quality < 2 ? 0.86 : 1) *
-          (1 - T.MathUtils.smoothstep(d, 18 * rangeScale, radius)),
+          (quality < 1 ? 0.46 : quality < 2 ? 0.78 : 1) *
+          (1 - T.MathUtils.smoothstep(d, 14 * rangeScale, radius)),
       )
     }
   }
