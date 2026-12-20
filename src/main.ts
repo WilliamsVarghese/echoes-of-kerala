@@ -1,3 +1,9 @@
+import { presentation } from './render/finish.ts'
+import { prepareBranches } from './world/branches.ts'
+import { contactShadows } from './render/occlusion.ts'
+import { planting } from './assets/planting.ts'
+import { environment, palette } from './render/palette.ts'
+import { prepareLamps } from './assets/lamps.ts'
 import { Climate } from './world/Climate.ts'
 import { weather } from './render/Weather.ts'
 import { Saves } from './story/Saves.ts'
@@ -30,18 +36,35 @@ import { residents } from './life/residents.ts'
 import { createDialogue } from './ui/dialogue.ts'
 
 async function start() {
+  // Fixed startup milestones for DevTools and scripts/profile.mjs. Navigation to
+  // entry includes module evaluation, including the shared terrain height field.
+  const mark = (name: string) => performance.mark('kerala/' + name)
+  mark('entry')
   const canvas = document.querySelector<HTMLCanvasElement>('#world')!
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene()
   const rig = new FollowCamera()
+  const draw = presentation(renderer, scene, rig.camera)
   const clock = { value: 0 }
   const sky = new Climate()
   const audio = new Soundscape()
   const focusLight = landscape(scene, clock)
   const precipitation = weather(scene, clock)
-  const [avatar] = await Promise.all([Avatar.load(), RAPIER.init(), initializeNavigation()])
+  mark('resources')
+  const [avatar, updateLamps, updatePlanting] = await Promise.all([
+    Avatar.load(),
+    prepareLamps(scene),
+    planting(scene, clock),
+    environment(scene),
+    prepareBranches().catch((e) => console.warn('Leaf fallback', e)),
+    RAPIER.init().then(() => mark('rapier')),
+    initializeNavigation().then(() => mark('recast')),
+  ])
+  mark('world')
   scene.add(avatar.root)
   const sim = new Simulation()
   const animateBox = village(scene, sim)
@@ -50,9 +73,14 @@ async function start() {
   const updateTerrain = dressTerrain(scene, sim, clock)
   sim.structures.build()
   sim.world.step()
+  mark('navigation')
   const life = new VillageLife(sim, bakeLanes(sim, residents.length + 2))
-  const villagers = life.walkers.map(villagerView)
+  mark('residents')
+  const villagers = await Promise.all(life.walkers.map(villagerView))
+  mark('ui')
   for (const v of villagers) scene.add(v.root)
+  const actors = [avatar.root, ...villagers.map((v) => v.root)]
+  const contact = contactShadows(scene, actors.length)
   const bike = new Bicycle(sim)
   const story = new ChapterOne(sim, bike, life)
   const hunt = new TreasureHunt(sim, bike)
@@ -145,11 +173,13 @@ async function start() {
   let titleDrawn = false
   function resize() {
     titleDrawn = false
-    renderer.setPixelRatio(Math.min(quality, devicePixelRatio * (quality === 2 ? 1.35 : 1)))
+    renderer.setPixelRatio(
+      Math.min(quality, devicePixelRatio * (quality > 2 ? 1.26 : quality === 2 ? 1.16 : 1)),
+    )
     renderer.setSize(innerWidth, innerHeight)
     rig.camera.aspect = innerWidth / innerHeight
     rig.camera.updateProjectionMatrix()
-    if (input.paused || input.reading) renderer.render(scene, rig.camera)
+    if (input.paused || input.reading) draw(quality)
   }
   window.addEventListener('resize', resize)
   resize()
@@ -170,7 +200,7 @@ async function start() {
       rig.update(sim, previous, 1)
     },
     (value) => {
-      quality = value
+      palette.fidelity.value = quality = value
       resize()
     },
   )
@@ -240,13 +270,16 @@ async function start() {
     const opacity = rig.update(sim, pos, dt, bike, life.speaker)
     const turn = sim.facing - angle
     const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
-    avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike)
+    avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker)
     direct(story)
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
     focusLight(pos, sky, quality < 1)
     precipitation(pos, sky, quality)
     updateTerrain(pos, quality)
+    updateLamps(pos)
+    contact(actors, sim.grounded)
+    updatePlanting(pos)
     if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt)
     updateSession()
     saves.autosave()
@@ -254,10 +287,12 @@ async function start() {
     dialogue.update()
     showStory(pos)
     updateBook()
-    renderer.render(scene, rig.camera)
+    draw(quality)
   }
+  mark('draw')
   frame(then)
   document.querySelector('#loading')!.setAttribute('hidden', '')
+  mark('ready')
   renderer.setAnimationLoop(frame)
 }
 

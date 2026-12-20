@@ -1,3 +1,4 @@
+import { bindActor } from './skin.ts'
 import * as T from 'three'
 import { joint } from './joint.ts'
 import { randomSource } from '../world/terrain.ts'
@@ -14,7 +15,7 @@ const hair = 0x241b1b,
 export function createArjun() {
   const root = new T.Group()
   root.name = 'Arjun'
-  const hips = new T.Group()
+  const hips = new T.Bone()
   hips.name = 'pelvis'
   root.add(hips)
   const torso = joint(hips, 'spine', 0, 0.89, 0)
@@ -73,6 +74,16 @@ export function createArjun() {
     b(0xd79b4d, s * 0.25, 0.516, 0.231, 0.01, 0.039, 0.049, true)
     for (let k = 0; k < 6; k++) b(0xe7a663, s * (0.018 + k * 0.025), 0.165, 0.357, 0.013, 0.005, 0.004)
   }
+  for (let j = 0; j < 6; j++) {
+    const u = (j - 2.5) * 0.039
+    b(0x773914, u, 0.282, 0.331, 0.029, 0.009, 0.009)
+    b(0x5c2d1b, u, 0.451, 0.355, 0.021, 0.005, 0.008)
+  }
+  for (const side of [-1, 1]) {
+    b(0x42241b, side * 0.147, 0.29, 0.335, 0.018, 0.31, 0.025)
+    b(0xbd823b, side * 0.151, 0.118, 0.282, 0.043, 0.032, 0.041)
+    b(0x216b62, side * 0.19, 0.348, 0.095, 0.014, 0.24, 0.021, false, 0.075 * side)
+  }
   torso.finish()
   const head = joint(torso.pivot, 'head', 0, 0.599, -0.017)
   const h = head.piece
@@ -104,17 +115,17 @@ export function createArjun() {
   h(hair, 0, 0.225, 0.036, 0.162, 0.131, 0.156, true)
   h(hair, 0, 0.143, 0.079, 0.142, 0.099, 0.095, true)
   const rnd = randomSource(43)
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 53; i++) {
     const a = i * 2.4,
-      r = 0.143 * Math.sqrt(i / 32)
+      r = 0.143 * Math.sqrt(i / 53)
     h(
       i % 3 ? hair : 0x35221b,
       r * Math.cos(a),
       0.315 - 5.05 * r * r + 0.021 * rnd(),
       0.015 + r * Math.sin(a),
-      0.052,
-      0.056,
-      0.074,
+      0.039,
+      0.047,
+      0.068,
       true,
       0.37,
       0.4,
@@ -122,6 +133,23 @@ export function createArjun() {
   }
   for (let j = -2; j <= 2; j++)
     h(0x291c19, 0.045 * j, 0.262 + 0.014 * j, -0.124, 0.043, 0.073, 0.054, true, -0.73, 0.52)
+  for (const side of [-1, 1]) {
+    h(0x5c2c1c, side * 0.055, 0.138, -0.149, 0.032, 0.004, 0.004, true, side * 0.06)
+    h(0xb66c45, side * 0.056, 0.111, -0.141, 0.031, 0.005, 0.005, true, -side * 0.09)
+    h(0x612d20, side * 0.016, 0.069, -0.18, 0.007, 0.004, 0.004, true)
+    for (let j = 0; j < 7; j++)
+      h(
+        0x33221b,
+        side * (0.127 + 0.004 * j),
+        0.21 - j * 0.009,
+        0.043 + j * 0.007,
+        0.017,
+        0.04,
+        0.027,
+        true,
+        side * 0.37,
+      )
+  }
   head.finish()
   for (const s of [-1, 1]) {
     const id = s === 1 ? 'L' : 'R'
@@ -184,7 +212,7 @@ export function createArjun() {
     for (let j = 0; j < 3; j++) foot.piece(0xd6aa71, 0, 0.046, -0.052 - 0.026 * j, 0.095, 0.014, 0.012)
     foot.finish()
   }
-  return { scene: root, animations: motions() }
+  return { scene: bindActor(root), animations: motions() }
 }
 
 // Quaternion tracks survive GLB export and mix cleanly with the contact poses.

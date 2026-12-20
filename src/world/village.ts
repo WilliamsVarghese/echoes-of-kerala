@@ -35,6 +35,36 @@ function room(b: Build, p: Plot, index: number) {
     b.box(wood, w - 0.954, 0.41 + j * 0.57, d - 1.36, 0.05, 0.49, 1.24)
     b.dome(gold, w - 1, 0.41 + j * 0.57, d - 1.36, 0.087, 0.086)
   }
+  // Desk drawers, handles, stacked books, a drinking tumbler and writing tools.
+  for (const s of [-1, 1]) {
+    b.box(teak, desk + 0.43 * s, 0.654, 1 - d, 0.84, 0.222, 0.88)
+    b.box(0x955638, desk + 0.43 * s, 0.654, 1.45 - d, 0.76, 0.162, 0.035)
+    b.box(gold, desk + 0.43 * s, 0.654, 1.487 - d, 0.185, 0.036, 0.041)
+  }
+  for (let j = 0; j < 3; j++) {
+    b.box(0xf1ddb1, desk - 0.31, 1.037 + j * 0.057, 1.18 - d, 0.35, 0.043, 0.236, false, j * 0.21)
+    b.box(
+      [0x17483d, 0x662323, 0x2a3e60][j],
+      desk - 0.31,
+      1.065 + j * 0.057,
+      1.18 - d,
+      0.36,
+      0.012,
+      0.248,
+      false,
+      j * 0.21,
+    )
+  }
+  b.post(0x935037, desk + 0.27, 1.001, 0.735 - d, 0.14, 0.23)
+  for (let j = 0; j < 4; j++)
+    b.beam(
+      j % 2 ? teak : gold,
+      [desk + 0.27, 1.07, 0.735 - d],
+      [desk + 0.19 + 0.051 * j, 1.21 + j * 0.018, 0.74 - d],
+      0.015,
+    )
+  b.post(0xba8554, desk + 0.24, 0.969, 1.29 - d, 0.14, 0.176)
+  b.post(0x43311e, desk + 0.24, 1.061, 1.29 - d, 0.123, 0.01)
   if (index === 0) return
   b.box(wood, 0, 1.74, -d + 0.14, 1.6, 1.18, 0.075)
   b.box(0x42958b, 0, 1.74, -d + 0.19, 1.39, 0.99, 0.036)
@@ -59,6 +89,18 @@ function house(b: Build, p: Plot, i: number) {
     const x = s * w * 0.62
     b.box(teak, x, 1.65, d + 0.13, 1.86, 1.65, 0.14)
     b.box(0x173334, x, 1.65, d + 0.218, 1.64, 1.44, 0.08)
+    for (let pane = 0; pane < 4; pane++) {
+      b.box(
+        [0x365554, 0x2b443d, 0x203531, 0x192e28][pane],
+        x,
+        2.18 - pane * 0.357,
+        d + 0.265,
+        1.64,
+        0.33,
+        0.012,
+      )
+      b.box(wood, x, 2.35 - pane * 0.357, d + 0.278, 1.67, 0.027, 0.023)
+    }
     for (let j = -3; j <= 3; j++) b.box(wood, x + 0.213 * j, 1.65, d + 0.28, 0.05, 1.43, 0.045)
     for (const k of [-1, 1]) {
       b.box(p.trim, x + k * 1.07, 1.65, d + 0.18, 0.42, 1.57, 0.1)
@@ -71,6 +113,13 @@ function house(b: Build, p: Plot, i: number) {
     }
     b.box(wood, s * opening, 1.32, d, 0.15, 2.64, 0.32)
     b.box(teak, s * (opening - 0.075), 1.3, d - 0.54, 0.092, 2.58, 1.1, true)
+    for (let j = 0; j < 3; j++) {
+      const y = 0.48 + 0.79 * j
+      b.box(wood, s * (opening - 0.13), y, d - 0.54, 0.027, 0.72, 0.91)
+      b.box(teak, s * (opening - 0.15), y, d - 0.54, 0.022, 0.59, 0.76)
+      for (let k = -1; k <= 1; k++)
+        b.dome(gold, s * (opening - 0.17), y, d - 0.54 + k * 0.21, 0.034, 0.082, 0.082)
+    }
     b.dome(gold, s * (opening - 0.16), 1.23, d - 0.97, 0.11, 0.11)
     for (const offset of [1.44, w - 0.28]) column(b, s * offset, d + 1.58, 0, 2.91)
     b.box(wood, s * (w * 0.5 + 0.69), 0.67, d + 1.58, w - 1.8, 0.14, 0.36, true)
@@ -95,6 +144,29 @@ function house(b: Build, p: Plot, i: number) {
         )
       }
     }
+  }
+  // Cut timber brackets and the perforated valance sit above head height.
+  for (const s of [-1, 1]) {
+    const front = d + 1.78
+    for (let k = 0; k < 9; k++) {
+      const x = s * (1.59 + (k * (w - 1.95)) / 8)
+      b.face(teak, [x - 0.114, 2.86, front], [x, 2.67, front], [x + 0.114, 2.86, front])
+      b.box(0xd59842, x, 2.785, front + 0.01, 0.047, 0.047, 0.025, false, 0.785)
+    }
+    for (const u of [1.44, w - 0.28]) {
+      b.box(wood, s * u, 2.54, d + 1.59, 0.32, 0.08, 0.34)
+      b.box(teak, s * u, 2.47, d + 1.59, 0.255, 0.06, 0.28)
+    }
+    b.box(p.trim, s * (w * 0.5 + 0.69), 0.55, d + 1.59, w - 1.79, 0.052, 0.25)
+  }
+  for (let j = -5; j <= 5; j++) {
+    const x = j * 0.239
+    b.face(
+      wood,
+      [x - 0.12, 2.84, d + 1.77],
+      [x, 2.67 + 0.006 * j * j, d + 1.77],
+      [x + 0.12, 2.84, d + 1.77],
+    )
   }
   b.box(p.paint, 0, 2.86, d, 2 * opening, 0.48, 0.18, true)
   b.box(wood, 0, 2.62, d, 2.53, 0.18, 0.36)
@@ -160,6 +232,17 @@ function bazaar(b: Build, i: number) {
       c = j % 2 ? fabric : 0xffe3a6
     b.face(c, [x, 2.97, 1.93], [x + 0.4, 2.97, 1.93], [x + 0.4, 2.58, 2.93], [x, 2.58, 2.93])
     b.face(c, [x, 2.58, 2.93], [x + 0.4, 2.58, 2.93], [x + 0.2, 2.32, 2.93])
+  }
+  // Boarded end walls, cross-bracing and a small louvred vent.
+  for (const side of [-1, 1]) {
+    const x = side * 2.49
+    for (let j = -4; j <= 4; j++)
+      b.box(j % 2 ? 0x85462c : 0x985334, x, 1.42, j * 0.35, 0.056, 2.69, 0.337)
+    for (const z of [-1.52, 1.52]) b.box(teak, x + side * 0.03, 1.42, z, 0.085, 2.81, 0.12)
+    for (const y of [0.37, 1.14, 2.55]) b.box(teak, x + side * 0.03, y, 0, 0.08, 0.12, 3.32)
+    b.box(0x201d15, x + side * 0.04, 1.83, 0, 0.045, 1, 1.75)
+    for (let v = -2; v <= 2; v++)
+      b.box(fabric, x + side * 0.079, 1.85 + v * 0.176, 0, 0.079, 0.124, 1.84)
   }
   b.box(wood, 0, 0.48, 1.53, 4.25, 0.96, 1.05, true)
   b.box(fabric, 0, 0.62, 2.07, 3.83, 0.67, 0.06)

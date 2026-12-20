@@ -1,0 +1,119 @@
+import { falls } from '../world/regions/uplandsPlan.ts'
+import * as T from 'three'
+import { modelLoader, propParts } from './models.ts'
+import { home } from '../world/regions/west.ts'
+import { height, randomSource } from '../world/terrain.ts'
+import { plots } from '../world/plan.ts'
+import { palette } from '../render/palette.ts'
+
+type Pose = [number, number, number, number, number]
+const models = ['periwinkle_plant', 'fern_02', 'bananas'] as const
+type Source = (typeof models)[number]
+
+export async function planting(scene: T.Scene, time: T.IUniform<number>) {
+  const rand = randomSource(132)
+  const sites: Record<Source, Pose[]> = { periwinkle_plant: [], fern_02: [], bananas: [] }
+  function place(type: Source, p: typeof home, u: number, v: number, size: number, up = 0) {
+    const x = p.x + Math.cos(p.yaw) * u + Math.sin(p.yaw) * v
+    const z = p.z + Math.cos(p.yaw) * v - Math.sin(p.yaw) * u
+    sites[type].push([x, height(x, z) + up, z, rand() * 6.28, size])
+  }
+  for (const side of [-1, 1]) {
+    const start = side < 0 ? 2.46 : 4.07,
+      end = side < 0 ? 6.5 : 5.65
+    for (let x = start; x < end; x += 0.38) {
+      place('periwinkle_plant', home, x * side, 9.59 + rand() * 0.24, 2.6 + rand() * 1.65)
+      place('fern_02', home, x * side, 9.95 + rand() * 0.29, 1.12 + rand() * 0.42)
+    }
+    for (let x = 1.97; x < 4.6; x += 0.55) {
+      place('fern_02', home, x * side, 5.45 + rand() * 0.38, 1.13 + rand() * 0.75)
+      place('periwinkle_plant', home, x * side, 5.52, 1.32 + rand() * 1.35)
+    }
+  }
+  for (const p of plots) {
+    place('bananas', p, p.w / 2 - 1.98, 1 - p.d / 2, 1.32, 0.91)
+    for (let i = 0; i < 7; i++)
+      place('fern_02', p, -p.w / 2 - 0.39, rand() * p.d - p.d / 2, 1.3 + rand() * 1.55)
+  }
+  // Place ferns in damp crevices on both sides of the cascade.
+  for (const side of [-1, 1])
+    for (let i = 0; i < 35; i++) {
+      const x = 4.7 + rand() * 5.7
+      const y = rand() * (10 - x * 0.51)
+      sites.fern_02.push([
+        falls[0] + side * x,
+        height(...falls) + y,
+        falls[1] + 1.91 + x * 0.195,
+        rand() * 6.28,
+        1.95 + rand() * 2.27,
+      ])
+    }
+  const batches = await Promise.all(
+    models.map(async (type) => {
+      try {
+        const asset = await modelLoader().loadAsync('/assets/props/' + type + '.glb')
+        const list = sites[type].map(([x, y, z, yaw, size]) =>
+          new T.Matrix4()
+            .makeRotationY(yaw)
+            .scale(new T.Vector3(size, size, size))
+            .setPosition(x, y, z),
+        )
+        const parts = propParts(
+          asset.scene,
+          { fern_02: 0.29, periwinkle_plant: 0.21, bananas: 0.18 }[type],
+        )
+        return parts.map((part) => {
+          const geometry = part.geometry
+          const mat = part.material
+          for (const material of Array.isArray(mat) ? mat : [mat]) {
+            if (!(material instanceof T.MeshStandardMaterial)) continue
+            if (material.alphaTest > 0) material.alphaTest = 0.34
+            if (type !== 'bananas')
+              material.onBeforeCompile = (shader) => {
+                shader.uniforms.gardenWind = time
+                shader.vertexShader =
+                  'uniform float gardenWind;\n' +
+                  shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    `
+       #include <begin_vertex>
+       transformed.x+=.325*position.y*position.y*sin(1.64*gardenWind+instanceMatrix[3].x*5.+position.y*4.);
+       `,
+                  )
+              }
+          }
+          const mesh = new T.InstancedMesh(geometry, mat, list.length)
+          mesh.name = type
+          mesh.receiveShadow = true
+          mesh.frustumCulled = false
+          mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+          scene.add(mesh)
+          return { list, mesh }
+        })
+      } catch (e) {
+        console.warn('Garden prop unavailable', type, e)
+        return []
+      }
+    }),
+  )
+  const instances = batches.flat()
+  const v = new T.Vector3(),
+    last = new T.Vector3(Infinity, 0, 0)
+  let lastQuality = 0
+  return (player: T.Vector3) => {
+    const quality = palette.fidelity.value
+    if (last.distanceToSquared(player) < 1 && quality === lastQuality) return
+    last.copy(player)
+    lastQuality = quality
+    for (const batch of instances)
+      if (batch) {
+        const { list, mesh } = batch
+        mesh.count = 0
+        for (const pose of list)
+          if (v.setFromMatrixPosition(pose).distanceToSquared(player) < (quality < 1 ? 14 : 26) ** 2)
+            mesh.setMatrixAt(mesh.count++, pose)
+        mesh.visible = mesh.count > 0
+        mesh.instanceMatrix.needsUpdate = true
+      }
+  }
+}

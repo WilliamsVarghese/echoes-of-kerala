@@ -1,9 +1,12 @@
+import { bindActor, fabric } from '../player/skin.ts'
+import { modelLoader } from '../assets/models.ts'
+import type { Resident } from './residents.ts'
+import { Mesh, Bone } from 'three'
 import { Group, MathUtils, type Vector3 } from 'three'
 import { joint } from '../player/joint.ts'
 import type { Walker } from './VillageLife.ts'
 
-// Same articulated, vertex-coloured construction as Arjun, with simpler distant poses.
-export function villagerView(w: Walker) {
+export function residentRig(w: { person: Resident; index: number }) {
   const root = new Group()
   const { shirt, cloth, style, name } = w.person
   const sari = style === 'sari',
@@ -14,10 +17,9 @@ export function villagerView(w: Walker) {
   const skin = [0xaa623e, 0x874328, 0x714024, 0xaf6b43, 0x9f5732][w.index % 5]
   const hair = elder ? 0xc8c0aa : 0x281b19
   const gold = 0xffc05a
-  const scale = elder ? 0.97 : (sari ? 0.885 : 0.94) + (w.index % 3) * 0.034
   root.name = name
-  root.scale.setScalar(scale)
-  const pelvis = new Group()
+  const pelvis = new Bone()
+  pelvis.name = 'pelvis'
   root.add(pelvis)
   const chest = joint(pelvis, 'chest', 0, 0.86, 0)
   chest.form(
@@ -90,8 +92,31 @@ export function villagerView(w: Walker) {
   chest.finish()
   const head = joint(chest.pivot, 'head', 0, 0.578, 0)
   const h = head.piece
-  h(skin, 0, 0.134, -0.012, 0.15, 0.186, 0.151, true)
-  h(skin, 0, 0.073, -0.053, 0.125, 0.116, 0.111, true)
+  head.form(
+    skin,
+    [-0.019, 0.069, 0.089, -0.051],
+    [0.028, 0.109, 0.123, -0.032],
+    [0.096, 0.141, 0.154, -0.009],
+    [0.163, 0.144, 0.152],
+    [0.22, 0.137, 0.147],
+    [0.298, 0.101, 0.12],
+    [0.32, 0.023, 0.04],
+  )
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.4
+    h(
+      hair,
+      0.11 * Math.cos(a),
+      0.268 + 0.018 * Math.sin(3 * a),
+      0.025 + 0.104 * Math.sin(a),
+      0.062,
+      0.057,
+      0.071,
+      true,
+      a * 0.15,
+      0.41,
+    )
+  }
   h(skin, 0, 0.095, -0.165, 0.023, 0.03, 0.026, true)
   h(0x53251b, 0, 0.039, -0.155, 0.055, 0.012, 0.012)
   h(hair, 0, 0.2, 0.052, 0.164, 0.146, 0.133, true)
@@ -136,20 +161,21 @@ export function villagerView(w: Walker) {
     head.form(0x83532a, [0.254, 0.313, 0.313], [0.266, 0.312, 0.312])
   }
   head.finish()
-  const limbs = [-1, 1].map((s) => {
-    const arm = joint(chest.pivot, 'arm', s * 0.24, 0.458, 0)
+  for (const s of [-1, 1]) {
+    const suffix = s === 1 ? 'L' : 'R'
+    const arm = joint(chest.pivot, 'arm' + suffix, s * 0.24, 0.458, 0)
     arm.piece(skin, 0, -0.156, 0, 0.06, 0.18, 0.061, true)
     arm.form(shirt, [-0.193, 0.079, 0.079], [-0.026, 0.084, 0.089], [0.04, 0.059, 0.055])
     arm.finish()
-    const elbow = joint(arm.pivot, 'elbow', 0, -0.303, 0)
+    const elbow = joint(arm.pivot, 'elbow' + suffix, 0, -0.303, 0)
     elbow.piece(skin, 0, -0.125, 0, 0.053, 0.162, 0.054, true)
     elbow.piece(skin, 0, -0.298, -0.01, 0.048, 0.071, 0.055, true)
     if (sari) elbow.form(gold, [-0.245, 0.049, 0.049], [-0.217, 0.049, 0.049])
     elbow.finish()
-    const hip = joint(pelvis, 'hip', s * 0.098, 0.813, 0)
+    const hip = joint(pelvis, 'hip' + suffix, s * 0.098, 0.813, 0)
     hip.form(cloth, [-0.4, 0.092, 0.109], [-0.25, 0.109, 0.138], [0.015, 0.091, 0.117])
     hip.finish()
-    const knee = joint(hip.pivot, 'knee', 0, -0.388, 0)
+    const knee = joint(hip.pivot, 'knee' + suffix, 0, -0.388, 0)
     knee.piece(skin, 0, -0.161, 0, 0.068, 0.212, 0.073, true)
     if (style !== 'lungi') {
       knee.form(cloth, [-0.279, 0.094, 0.122], [-0.02, 0.1, 0.117], [0.066, 0.089, 0.104])
@@ -159,25 +185,59 @@ export function villagerView(w: Walker) {
     knee.piece(skin, 0, -0.356, -0.049, 0.07, 0.052, 0.131, true)
     knee.piece(0x834b28, 0, -0.342, -0.101, 0.145, 0.064, 0.045)
     knee.finish()
-    return { s, hip: hip.pivot, knee: knee.pivot, arm: arm.pivot, elbow: elbow.pivot }
+  }
+  return bindActor(root)
+}
+
+export async function villagerView(w: Walker) {
+  const root = new Group(),
+    elder = w.index === 0,
+    sari = w.person.style === 'sari'
+  const carrying = ['Flower grower', 'Tea picker', 'Spice merchant'].includes(w.person.role)
+  root.scale.setScalar(elder ? 0.97 : (sari ? 0.885 : 0.94) + (w.index % 3) * 0.034)
+  try {
+    const glb = await modelLoader().loadAsync('/assets/characters/' + w.person.name + '.glb')
+    root.add(glb.scene)
+  } catch (e) {
+    console.warn('Resident source fallback', e)
+    root.add(residentRig(w))
+  }
+  root.traverse((part) => {
+    if (part instanceof Mesh) fabric(part)
   })
-  let gesture = 0
+  const jointAt = (name: string) => root.getObjectByName(name)!
+  const pelvis = jointAt('pelvis'),
+    chest = jointAt('chest'),
+    head = jointAt('head')
+  const limbs = [-1, 1].map((s) => {
+    const id = s === 1 ? 'L' : 'R'
+    return {
+      s,
+      arm: jointAt('arm' + id),
+      hip: jointAt('hip' + id),
+      knee: jointAt('knee' + id),
+      elbow: jointAt('elbow' + id),
+    }
+  })
+  let gesture = 0,
+    pace = 0
   function render(eye: Vector3, alpha: number, time: number, dt: number, talking: boolean) {
     root.visible = eye.distanceToSquared(w.position) < 68 ** 2
     if (!root.visible) return
     root.position.lerpVectors(w.previous, w.position, alpha)
     root.rotation.y = w.yaw
+    pace = MathUtils.damp(pace, Math.min(1, w.speed / w.person.pace), 14, dt)
     const phase = w.stride,
-      gait = Math.min(1, w.speed / w.person.pace),
+      gait = pace,
       t = time + 2 * w.index
     gesture = MathUtils.damp(gesture, talking ? 1 : 0, 7, dt)
     pelvis.position.y = 0.004 + gait * (0.02 - 0.026 * Math.cos(2 * phase)) + 0.004 * Math.sin(t * 3)
-    chest.pivot.rotation.set(
+    chest.rotation.set(
       (elder ? -0.07 : 0) - 0.055 * gait,
       0.082 * gait * Math.cos(phase),
       0.022 * gait * Math.sin(phase),
     )
-    head.pivot.rotation.set(
+    head.rotation.set(
       0.04 * Math.sin(t * 2.8) + gesture * 0.07 * Math.sin(t * 6),
       0.18 * Math.sin(t * 1.4) * (1 - gait) * (1 - gesture),
       0,
@@ -185,7 +245,7 @@ export function villagerView(w: Walker) {
     for (const { s, hip, knee, arm, elbow } of limbs) {
       const swing = s * Math.sin(phase) * gait,
         lift = gait * Math.max(0, s * Math.cos(phase))
-      hip.rotation.x = 0.39 * swing + 0.31 * lift
+      hip.rotation.x = (0.39 * swing) / root.scale.x + 0.31 * lift
       knee.rotation.x = -0.66 * lift
       arm.rotation.z = s * (0.096 + 0.035 * gait)
       const hold = carrying && s < 0

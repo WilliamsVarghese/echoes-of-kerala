@@ -1,7 +1,10 @@
+import { contactMap } from './occlusion.ts'
+import { palette, surfaceShader } from './palette.ts'
+import { laneMask } from '../world/surfaces.ts'
 import type { Climate } from '../world/Climate.ts'
 import * as T from 'three'
 import { coastalDistance } from '../world/regions/west.ts'
-import { groundGeometry, randomSource } from '../world/terrain.ts'
+import { groundGeometry, randomSource, edge, northEdge } from '../world/terrain.ts'
 
 // Periodic value noise shared by sky, soil, grass and atmospheric layers.
 function makeNoise() {
@@ -16,7 +19,7 @@ function makeNoise() {
   tex.needsUpdate = true
   return tex
 }
-const noise = makeNoise()
+export const landscapeNoise = makeNoise()
 const functions = `
 uniform sampler2D grain;
 float n(vec2 p) {return texture2D(grain,p/256.).r;}
@@ -31,7 +34,7 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
       side: T.BackSide,
       depthWrite: false,
       uniforms: {
-        grain: { value: noise },
+        grain: { value: landscapeNoise },
         time,
         dusk: { value: 0 },
         day: { value: 1 },
@@ -55,8 +58,8 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
         float h = max(d.y,0.);
         vec3 sun = normalize(solar);
         float light = max(0., dot(sun,d));
-        vec3 color = mix(vec3(.99,.91,.69),vec3(.19,.61,.86),smoothstep(-.035,.23,h));
-        color = mix(color,vec3(.027,.22,.56),smoothstep(.16,.73,h));
+        vec3 color = mix(vec3(.99,.91,.69),vec3(.29,.57,.78),smoothstep(-.035,.23,h));
+        color = mix(color,vec3(.058,.231,.46),smoothstep(.16,.73,h));
         color=mix(color,mix(vec3(1.0,.42,.17),vec3(.13,.105,.28),smoothstep(.0,.48,h)),dusk);
         color += vec3(1.,.81,.44)*(.30*pow(light,7.) + .63*pow(light,55.));
         vec3 midnight=mix(vec3(.036,.069,.119),vec3(.003,.007,.031),smoothstep(.0,.54,h));
@@ -68,7 +71,8 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
         if(h>.005){
           vec2 uv = d.xz/(h+.055)*1.42 + vec2(time*.012,3.63);
           float base = fbm(uv);
-          float cloud = .79*base + .16*fbm(uv*3.8)+.05*n(uv*43.);
+          float cloud = .63*base + .24*fbm(uv*3.8+base*1.4)+.1*fbm(uv*11.)+.03*n(uv*43.);
+          cloud+=.046;
           float mask = smoothstep(.51-clouds*.27,.62-clouds*.18,cloud)*smoothstep(.025,.14,h);
           float shade = smoothstep(.46,.69,fbm(uv*.999+vec2(.12,.28)));
           vec3 white = mix(vec3(1.16,1.09,.89),vec3(.67,.81,.92),shade*.83);
@@ -89,8 +93,22 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
 }
 
 // A distant ring of shaded ridgelines keeps every camera heading continuous.
-function backdrop(scene: T.Scene) {
+function backdrop(scene: T.Scene, air: T.FogExp2) {
   const tintMaterial = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })
+  // Keep the layered skyline visible on clear days. During mist or rain
+  // blend into the same air colour as the trees in front of the ridge.
+  const haze = { value: 0 }
+  tintMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.ridgeHaze = haze
+    shader.uniforms.airTint = { value: air.color }
+    shader.fragmentShader =
+      'uniform vec3 airTint; uniform float ridgeHaze;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.rgb=mix(diffuseColor.rgb,airTint,ridgeHaze);`,
+      )
+  }
   const rng = randomSource(21)
   const bands = [
     [405, 80, 0xb4cdd0, 0x87b0c7],
@@ -101,8 +119,8 @@ function backdrop(scene: T.Scene) {
     const points: number[] = [],
       colors: number[] = [],
       indices: number[] = []
-    const steps = 700,
-      layers = 14
+    const steps = 624,
+      layers = 11
     for (let k = 0; k <= steps; k++) {
       const a = ((k % steps) * Math.PI * 2) / steps
       const angle = a + i * 3.27
@@ -113,7 +131,9 @@ function backdrop(scene: T.Scene) {
         0.18 * Math.sin(14 * angle) +
         0.08 * Math.cos(23 * angle) +
         0.047 * Math.cos(54 * angle) +
-        0.023 * Math.sin(119 * angle)
+        0.023 * Math.sin(119 * angle) +
+        0.012 * Math.cos(158 * angle) +
+        0.007 * Math.sin(276 * angle)
       for (let j = 0; j <= layers; j++) {
         const v = j / layers
         const r = Math.max(
@@ -123,18 +143,35 @@ function backdrop(scene: T.Scene) {
         const westernSea = T.MathUtils.smoothstep(-Math.sin(a), 0.36, 0.74)
         const y =
           -32 +
-          v * (32 + rise * ridge * (1 + 0.23 * Math.cos(a))) +
+          v *
+            (32 +
+              rise * ridge * (1 + 0.23 * Math.cos(a) + 0.25 * Math.max(0, Math.cos(a))) +
+              1.2 * Math.sin(a * 76) +
+              0.85 * Math.cos(a * 104)) +
           rng() * 2.4 -
           westernSea * (rise * 2 + 8)
         points.push(Math.sin(a) * r, y, -Math.cos(a) * r)
         const tint = new T.Color(low).lerp(new T.Color(high), v)
         tint.multiplyScalar(
-          0.94 + 0.06 * rng() + 0.06 * Math.cos(37 * angle + v * 4) + 0.05 * Math.cos(angle * 13),
+          0.926 +
+            0.031 * rng() +
+            0.082 * Math.cos(37 * angle + v * 4) +
+            0.052 * Math.cos(angle * 13) +
+            0.053 * Math.sin(angle * 81 + v * 7),
+        )
+        tint.lerp(
+          new T.Color(0xc7dbcf),
+          0.46 * Math.exp(-(((v - 0.59) * 7 + Math.sin(a * 17) * 0.38) ** 2)),
         )
         colors.push(tint.r, tint.g, tint.b)
         const p = k * (layers + 1) + j
         if (k && j) indices.push(p - layers - 2, p - 1, p, p, p - layers - 1, p - layers - 2)
       }
+    }
+    // Close the ring with an identical seam instead of a new noise sample.
+    for (let j = 0; j < 3 * (layers + 1); j++) {
+      points[points.length - 3 * (layers + 1) + j] = points[j]
+      colors[colors.length - 3 * (layers + 1) + j] = colors[j]
     }
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
@@ -142,30 +179,38 @@ function backdrop(scene: T.Scene) {
     geo.setIndex(indices)
     scene.add(new T.Mesh(geo, tintMaterial))
   }
-  return tintMaterial
+  return { color: tintMaterial.color, haze }
 }
 
 export function landscape(scene: T.Scene, time: T.IUniform<number>) {
-  scene.fog = new T.FogExp2(0xc0dcce, 0.0079)
+  scene.fog = new T.FogExp2(0xc5dece, 0.0079)
   const sky = addSky(scene, time)
-  const ridges = backdrop(scene)
+  const ridges = backdrop(scene, scene.fog)
   const wet = { value: 0 }
-  const soil = new T.MeshLambertMaterial()
+  const roadAtlas = { value: laneMask() }
+  const traveller = { value: new T.Vector3() }
+  const soil = new T.MeshStandardMaterial({ roughness: 0.87 })
   soil.onBeforeCompile = (shader) => {
-    shader.uniforms.grain = { value: noise }
+    Object.assign(shader.uniforms, palette)
+    shader.uniforms.grain = { value: landscapeNoise }
     shader.uniforms.wet = wet
+    shader.uniforms.traveller = traveller
+    shader.uniforms.roadAtlas = roadAtlas
+    shader.uniforms.groundAO = { value: contactMap }
     shader.vertexShader =
-      'attribute float road; attribute float beach; varying float sand; varying float margin; varying vec2 field;\n' +
+      'varying float vWorldY; varying float incline; attribute float road; attribute float beach; varying float sand; varying float margin; varying vec2 field;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n field=position.xz; margin=road; sand=beach;',
+        '#include <begin_vertex>\n incline=1.-normal.y;vWorldY=position.y;field=position.xz; margin=road; sand=beach;',
       )
     shader.fragmentShader =
+      surfaceShader +
       functions +
-      'uniform float wet;\nvarying float sand; varying float margin; varying vec2 field;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
+      'uniform sampler2D groundAO; varying float incline; uniform float wet; uniform vec3 traveller; uniform sampler2D roadAtlas; varying float vWorldY;\nvarying float sand; varying float margin; varying vec2 field;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
         vec2 p = field;
         float patchiness = fbm(p*.53);
         float detail=fbm(p*6.);
@@ -180,14 +225,71 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         vec3 beachTone=mix(vec3(.36,.213,.11),vec3(.94,.69,.397),smoothstep(1.,4.,sand+detail));
         beachTone*=.75+.25*detail+.13*n(p*67.);
         diffuseColor.rgb=mix(beachTone,diffuseColor.rgb,smoothstep(6.,10.,sand+2.*patchiness));
+        vec2 uvSoil=p*.34+.032*vec2(patchiness,detail);
+        vec3 soilNormal=vec3(.5,.5,.84);
+        if(mapped){
+          float grit=smoothstep(.51,.64,patchiness+wet*.11);
+          float slope=smoothstep(.08,.29,incline+.08*(patchiness-.5));
+          vec3 turf=sampleColor(uvSoil,0.)*vec3(1.49,1.76,1.16);
+          vec3 trail=mix(sampleColor(uvSoil,1.)*1.65,sampleColor(uvSoil,2.)*1.52,grit);
+          vec3 stone=sampleColor(uvSoil*.64,10.)*vec3(1.3,1.34,1.38);
+          vec3 bed=mix(trail,turf,border);
+          bed=mix(bed,stone,slope);
+          // A second, oblique projection breaks up the regular repeats.
+          vec2 macro=mat2(.72,.68,-.68,.72)*uvSoil*.45;
+          bed*=.64+.46*patchiness+1.33*sampleColor(macro,0.).g;
+          diffuseColor.rgb=mix(diffuseColor.rgb,bed,smoothstep(5.,9.,sand)*.92);
+          if(fidelity>=1.){
+            soilNormal=mix(sampleDetail(uvSoil,mix(1.,2.,step(.5,grit))),sampleDetail(uvSoil,0.),border);
+            soilNormal=mix(soilNormal,sampleDetail(uvSoil*.64,10.),slope);
+          }
+        }
         float hollow=1.-smoothstep(3.4,4.4,abs(p.x-52.));
         hollow*=smoothstep(77.,81.,-p.y)*(1.-smoothstep(96.,99.,-p.y));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.125,.082)*(.5+patchiness+.27*detail),hollow);
         diffuseColor.rgb*=1.-wet*(.19+.24*patchiness);
+        vec2 route=texture2D(roadAtlas,(p+vec2(70.,64.))/vec2(76.,130.)).rg;
+        float strand=route.x*2.55;
+        float aa=min(.13,fwidth(strand)*.55);
+        float tar=1.-smoothstep(1.69,1.84,strand+.16*(detail-.5));
+        // Feather the asphalt into the garden track and the two bridge ramps.
+        float ramp=min(min(58.-p.y,p.y+59.),abs(p.y+38.)-9.);
+        float apron=smoothstep(-.35,1.45,ramp+.8*(detail-.5));
+        tar*=apron;
+        float worn=.8+.18*patchiness+.23*detail+.05*n(p*59.);
+        vec3 asphalt=vec3(.119,.102,.089)*worn*(1.-wet*.46);
+        if(mapped && tar>.001){
+          asphalt*=.51+3.6*sampleColor(uvSoil*1.6,3.).g;
+          soilNormal=mix(soilNormal,sampleDetail(uvSoil*1.6,3.),tar*.52);
+        }
+        float edgePaint=1.-smoothstep(.027,.061+aa,abs(strand-1.52));
+        float dash=(1.-smoothstep(.021,.05+aa,strand))*smoothstep(.48,.62,route.y);
+        float striping=apron*max(edgePaint,dash)*(1.-smoothstep(.045,.3,aa))*smoothstep(.14,.4,detail);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(asphalt,vec3(.8,.687,.47),striping*.81),tar);
+        vec2 courtyard=abs(p-vec2(0.,-75.));
+        if(max(courtyard.x-9.4,courtyard.y-13.)<0.){
+          soilNormal=vec3(.5,.5,.9); vec2 slabs=p*vec2(1.12,1.85);
+          slabs.x+=mod(floor(slabs.y),2.)*.5;
+          vec2 joint=abs(fract(slabs)-.5);
+          float grain=.68+.22*n(floor(slabs)+.5)+.22*detail;
+          float mortar=smoothstep(.457,.499,max(joint.x,joint.y));
+          diffuseColor.rgb=vec3(.40,.32,.227)*grain*(1.-.46*mortar);
+        }
         float puddle=smoothstep(.57,.7,patchiness+.04*detail)*(1.-border);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.27,.30),wet*puddle*.66);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.27,.30),wet*puddle*.57);
+        vec2 offset=p-traveller.xz;
+        diffuseColor.rgb*=texture2D(groundAO,(p+vec2(128.,192.))/vec2(256.,320.)).r;
+        diffuseColor.rgb*=1.-.48*exp(-dot(offset,offset)*5.)*(1.-smoothstep(.18,1.1,abs(traveller.y-vWorldY)));
       `,
-      )
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          'if(mapped && fidelity>=1.)normal=surfaceNormal(normal,-vViewPosition,uvSoil,soilNormal.rg,.68);',
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor=clamp(max(.76,soilNormal.b)-.38*wet-.18*puddle*wet,.21,.95);',
+        )
   }
   const terrain = groundGeometry()
   const a = terrain.attributes.position
@@ -198,17 +300,39 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
       1,
     ),
   )
-  const ground = new T.Mesh(terrain, soil)
-  ground.receiveShadow = true
-  scene.add(ground)
+  // Shared vertex buffers, independent index ranges for frustum culling.
+  // Tile bounds must reflect the indexed subset rather than the whole map.
+  const stride = edge * 2
+  for (let z = 0; z < northEdge + edge; z += 72)
+    for (let x = 0; x < stride; x += 56) {
+      const part = new T.BufferGeometry()
+      for (const [name, attr] of Object.entries(terrain.attributes)) part.setAttribute(name, attr)
+      const indices = new Uint16Array(56 * 72 * 6)
+      for (let row = 0; row < 72; row++) {
+        const start = ((z + row) * stride + x) * 6
+        indices.set(terrain.index!.array.subarray(start, start + 56 * 6), row * 56 * 6)
+      }
+      part.setIndex(new T.BufferAttribute(indices, 1))
+      const bounds = new T.Box3(),
+        point = new T.Vector3()
+      for (let row = 0; row <= 72; row++)
+        for (let col = 0; col <= 56; col++)
+          bounds.expandByPoint(point.fromBufferAttribute(a, (row + z) * (stride + 1) + x + col))
+      part.boundingBox = bounds
+      part.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+      part.boundingSphere.radius += 0.001
+      const ground = new T.Mesh(part, soil)
+      ground.receiveShadow = true
+      scene.add(ground)
+    }
 
   const ambient = new T.HemisphereLight(0xfffafa, 0xb8c0da, 1.58)
   scene.add(ambient)
-  const sun = new T.DirectionalLight(0xffebbb, 2.06)
+  const sun = new T.DirectionalLight(0xffe5b3, 2.06)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.set(1536, 1536)
   Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 115 })
-  sun.shadow.normalBias = 0.027
+  sun.shadow.normalBias = 0.019
   sun.shadow.bias = -0.00022
   scene.add(sun, sun.target)
   const moon = new T.Color(0x9abefa),
@@ -217,7 +341,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   const night = new T.Color(0x233858),
     mist = scene.fog.color.clone(),
     haze = new T.Color(0xe39b7d),
-    storm = new T.Color(0x98afbd)
+    storm = new T.Color(0x94abba)
   const lantern = new T.PointLight(0xffb662, 0, 7, 1.85)
   scene.add(lantern)
   return (center: T.Vector3, climate: Climate, low: boolean) => {
@@ -227,19 +351,22 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     sky.dusk.value = warm
     sky.day.value = daylight
     sky.clouds.value = overcast
+    ridges.haze.value = Math.min(0.96, 0.94 * fog + 0.68 * rain)
     const vector = sky.solar.value
       .set(Math.cos(angle), Math.sin(angle), -0.32 * Math.sin(angle))
       .normalize()
     ridges.color
       .setRGB(0.08 + 0.92 * daylight, 0.13 + 0.87 * daylight, 0.23 + 0.77 * daylight)
       .lerp(haze, warm * 0.45)
+    scene.environmentIntensity = (0.03 + daylight * 0.31) * (1 - 0.44 * overcast)
     wet.value = rain
+    traveller.value.copy(center)
     sun.color
       .copy(day)
       .lerp(gold, warm)
       .lerp(moon, 1 - daylight)
-    sun.intensity = (0.48 + 1.58 * daylight) * (1 - 0.72 * overcast)
-    ambient.intensity = (0.72 + 0.86 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
+    sun.intensity = (0.31 + 2.48 * daylight) * (1 - 0.72 * overcast)
+    ambient.intensity = (0.41 + 0.76 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
     ambient.color.setRGB(0.49 + 0.51 * daylight, 0.65 + 0.35 * daylight, 1 - 0.12 * warm)
     lantern.position.copy(center)
     lantern.position.y += 2.35
@@ -251,7 +378,13 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
       .lerp(haze, warm)
       .lerp(storm, overcast)
       .lerp(night, 1 - daylight)
-    air.density = 0.0079 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
+    air.density = 0.009 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
+    const shadowSize = palette.fidelity.value >= 2 ? 2048 : 1536
+    if (sun.shadow.mapSize.width !== shadowSize) {
+      sun.shadow.mapSize.setScalar(shadowSize)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    }
     const unit = 46 / sun.shadow.mapSize.width
     const focus = sun.target.position.copy(center).divideScalar(unit).round().multiplyScalar(unit)
     sun.position.copy(vector).multiplyScalar(vector.y < 0 ? -1 : 1)

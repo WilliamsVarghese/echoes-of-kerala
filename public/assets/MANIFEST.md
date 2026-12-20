@@ -1,0 +1,41 @@
+# Echoes of Kerala asset manifest
+
+The game serves these files locally. Original project work retains the project's existing terms. External assets listed below are CC0 1.0. See [Poly Haven's asset licence](https://polyhaven.com/license), [ambientCG's licence](https://docs.ambientcg.com/license/) and [CC0](https://creativecommons.org/publicdomain/zero/1.0/). These terms cover the individual art assets.
+
+## Lighting and packed materials
+
+- [Kloofendal 48d Partly Cloudy, Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest supplies `surfaces/day.hdr`. The 1K sky is lighting and reflection data. The runtime limits highlights for the moving directional sun.
+- `surfaces/albedo.webp` and `surfaces/detail.webp` are two 2048 × 1536 transport sheets. Each contains twelve 512-square layers in row-major order. Albedo is sRGB with occlusion baked in. The linear detail sheet stores OpenGL normal X and Y in red and green, roughness in blue. Three.js builds separate mip chains for the layers. The original inputs are 1K colour, normal and ARM maps, or the ambientCG Color, NormalGL, AmbientOcclusion and Roughness maps.
+
+| Layer | Source | Artist | Use |
+| --- | --- | --- | --- |
+| 0 | [Grass 004](https://ambientcg.com/view?id=Grass004) | ambientCG | Turf |
+| 1 | [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) | eye-candy.xyz | Paths |
+| 2 | [Red Mud Stones](https://polyhaven.com/a/red_mud_stones) | Rob Tuytel | Damp earth |
+| 3 | [Rocky Gravel](https://polyhaven.com/a/rocky_gravel) | Dario Barresi and Dimitrios Savva | Road aggregate |
+| 4 | [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02) | Amal Kumar | Terracotta |
+| 5 | [Worn Cracked Plaster](https://polyhaven.com/a/worn_cracked_plaster) | Amal Kumar | Plaster and weathering |
+| 6 | [Dark Wooden Planks](https://polyhaven.com/a/dark_wooden_planks) | Amal Kumar | Beams and woodwork |
+| 7 | [Palm Bark](https://polyhaven.com/a/palm_bark) | Charlotte Baglioni | Palm trunks and fine fibres |
+| 8 | [Denim Fabric](https://polyhaven.com/a/denim_fabric) | Rob Tuytel | Garments |
+| 9 | [Fabric Leather 01](https://polyhaven.com/a/fabric_leather_01) | Rob Tuytel | Backpack, straps and leather |
+| 10 | [Brown Mud Rocks 01](https://polyhaven.com/a/brown_mud_rocks_01) | Rob Tuytel | Banks, cliffs and stone |
+| 11 | [Clay Roof Tiles](https://polyhaven.com/a/clay_roof_tiles) | Amal Kumar | Darker roofs |
+
+## Imported objects and foliage
+
+The static props use selected meshes from the 1K glTF releases, metre units and embedded textures. Colour maps were resized to 512 px, normals and ARM maps to 256 px. The plant masks are packed into the alpha channel. Meshoptimizer reduces the two denser objects and glTF Transform writes the Meshopt-compressed GLBs.
+
+| File | CC0 source | Adaptation |
+| --- | --- | --- |
+| `props/fern_02.glb` | [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers | fern_02_a, 784 triangles |
+| `props/periwinkle_plant.glb` | [Periwinkle Plant](https://polyhaven.com/a/periwinkle_plant) by Amal Kumar | Variant 05, 1,569 triangles |
+| `props/bananas.glb` | [Bananas](https://polyhaven.com/a/bananas) by Alexander Shulha | Fruit bunch, 3,362 triangles |
+| `surfaces/leaves.webp` | [Island Tree 02](https://polyhaven.com/a/island_tree_02) by Rob Tuytel and Rico Cilliers | Leaf colour and alpha only. The game assembles its own branch clusters. |
+
+## Original game assets
+
+- `characters/arjun.glb` is the project's 13-bone skinned character, with 30,972 triangles and four motion clips. The production packaging step compresses it. The runtime layers waking, stance correction, conversational gestures and bicycle contact onto the rig.
+- `characters/{Anju,Biju,Devika,Fathima,Jose,Leela,Madhavan,Mary,Nikhil,Rajan,Suma,Unni}.glb` are the project's 11-bone resident skins. Runtime animation follows each Recast walker. Regenerate all actors with `npm.cmd run model`.
+- `props/nilavilakku.glb` is an original standing lamp. See [rebuilding and importing assets](README.md).
+- Houses, palm and banana plants, bamboo, canopy geometry, tea rows, terrain, boats, bicycle, water and weather are code-built. The game uses no third-party character designs or Tripo-generated models in this release. The static GLB loader accepts compatible Tripo exports.

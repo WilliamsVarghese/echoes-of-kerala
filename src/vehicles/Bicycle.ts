@@ -73,6 +73,17 @@ export class Bicycle {
     this.position.fromArray(position)
     this.yaw = yaw
     this.pitch = pitch
+    // Resample both contacts after a terrain revision. A stale vertical
+    // position would otherwise trigger the step-height guard on every tick.
+    const [x, y, z] = position
+    const dx = axle * Math.sin(yaw),
+      dz = axle * Math.cos(yaw)
+    const front = height(x + dx, z - dz),
+      rear = height(x - dx, z + dz)
+    if (Math.abs((front + rear) * 0.5 - y) > 0.05) {
+      this.position.y = (front + rear) * 0.5
+      this.pitch = Math.atan2(front - rear, 2 * axle)
+    }
     if (riding) {
       this.parked.setEnabled(false)
       this.mode = 'riding'
@@ -185,7 +196,8 @@ export class Bicycle {
     const stop = brake || this.mode === 'stopping'
     const speed = Math.abs(this.speed)
     const steerLimit = Math.min(0.59, 1.97 / (speed + 0.65))
-    this.steer = MathUtils.damp(this.steer, turn * steerLimit, 8, step)
+    const response = turn === 0 ? 11 : MathUtils.lerp(8.8, 6, MathUtils.smoothstep(speed, 3, 10))
+    this.steer = MathUtils.damp(this.steer, turn * steerLimit, response, step)
     if (stop || (throttle < 0 && this.speed > 0)) {
       this.speed = approach(this.speed, 0, step * (stop ? 10 : 7))
       this.reverseDelay = 0.32
@@ -197,11 +209,12 @@ export class Bicycle {
       this.reverseDelay -= step
       if (this.reverseDelay <= 0) this.speed = approach(this.speed, -1.95, step * 2.85)
     } else {
-      this.speed = approach(
-        this.speed,
-        0,
-        step * Math.max(0.49, 1.27 + this.pitch * 3.6 * Math.sign(this.speed)),
-      )
+      // Freewheel downhill. Rolling resistance and air drag slow both directions.
+      // A stopped bicycle stays put until the player pedals again.
+      const direction = Math.sign(this.speed)
+      const drag = 0.86 + 0.021 * speed * speed
+      const acceleration = -Math.sin(this.pitch) * 6.3 * direction - drag
+      this.speed = direction * MathUtils.clamp(speed + step * acceleration, 0, direction < 0 ? 1.95 : 12)
     }
     const travel = this.speed * step
     const rate = (this.speed * Math.tan(this.steer)) / (axle * 2)

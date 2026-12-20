@@ -61,7 +61,7 @@ export function createHud(
       <section class="preferences"><div><h4>Controls &amp; graphics</h4>
       <label class="row">Look sensitivity <input type="range" min="0.25" max="2.5" step="0.05" value="1"></label>
       <label class="row">Render quality
-        <select><option value="0.75">Performance</option><option value="1.4" selected>Balanced</option><option value="2">High</option></select>
+        <select><option value="0.75">Low</option><option value="1.4" selected>Medium</option><option value="2">High</option><option value="2.5">Ultra</option></select>
       </label>
       <h4>Audio</h4>
       <label class="row">Music <input id="music" type="range" min="0" max="100" value="28"></label>

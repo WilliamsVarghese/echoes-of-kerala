@@ -1,3 +1,4 @@
+import { fabric } from './skin.ts'
 import * as T from 'three'
 import { modelLoader } from '../assets/models.ts'
 import { createArjun } from './arjunRig.ts'
@@ -69,7 +70,10 @@ export class Avatar {
   private materials = new Set<T.Material>()
   private actions: Record<string, T.AnimationAction> = {}
   private stride = 0
+  private gesture = 0
   private moving = 0
+  private heading?: number
+  private turn = 0
   private air = 0
   private elapsed = 0
   private landing = 0
@@ -108,7 +112,7 @@ export class Avatar {
     }
     asset.scene.traverse((obj) => {
       if (obj instanceof T.Mesh) {
-        obj.castShadow = obj.receiveShadow = true
+        fabric(obj)
         this.materials.add(obj.material)
       }
     })
@@ -127,6 +131,7 @@ export class Avatar {
     dt: number,
     visibility: number,
     bike?: Bicycle,
+    speaking = false,
   ) {
     this.elapsed += dt
     const seat = bike?.blend ?? 0
@@ -137,7 +142,9 @@ export class Avatar {
     this.air = T.MathUtils.damp(this.air, grounded ? 0 : 1, 20, dt)
     this.moving = T.MathUtils.damp(this.moving, Math.min(1, speed / 2.85), 21, dt)
     const running = T.MathUtils.smoothstep(speed, 3.2, 5.9)
-    this.stride = (this.stride + (dt * speed) / (2.05 + running * 1.07)) % 1
+    const cycleLength = 1.81 + running * 0.94
+    const stance = 0.38 - 0.123 * running
+    this.stride = (this.stride + (dt * speed) / cycleLength) % 1
     const gait = this.moving * (1 - this.air)
     const { Idle, Walk, Run, Jump } = this.actions
     Walk.time = Run.time = this.stride
@@ -153,12 +160,20 @@ export class Avatar {
     for (const [part, q] of this.originals) q.copy(part.quaternion)
     this.root.position.copy(pos)
     this.root.rotation.set((bike?.pitch ?? 0) * seat, angle, (bike?.lean ?? 0) * seat, 'YXZ')
+    const delta = angle - (this.heading ?? angle)
+    this.heading = angle
+    const rate = dt > 0 ? Math.atan2(Math.sin(delta), Math.cos(delta)) / dt : 0
+    const walking = gait * (1 - seat)
+    this.turn = T.MathUtils.damp(this.turn, clamp(rate, -4, 4) * walking, 8, dt)
     const phase = this.stride * Math.PI * 2
     const bob =
-      gait * ((0.031 + 0.018 * running) * Math.sin(phase * 2) - 0.022) -
+      gait *
+        ((0.037 + 0.024 * running) * Math.cos(2 * phase - stance * 2 * Math.PI) -
+          0.055 -
+          0.021 * running) -
       0.073 * Math.sin(this.landing * Math.PI)
     this.hips.position.set(
-      0,
+      0.022 * Math.sin(phase) * walking,
       T.MathUtils.lerp(bob, saddleY + 0.078 - 0.89, seat) + swing * 0.079,
       saddleZ * seat,
     )
@@ -169,17 +184,41 @@ export class Avatar {
       0.095 * T.MathUtils.smoothstep(Math.abs(bike?.steer ?? 0), 0.24, 0.59)
     this.body.rotation.set(
       T.MathUtils.lerp(-0.026 * speed + 0.013 * Math.sin(this.elapsed * 2.3), -lean, seat) -
-        0.14 * swing,
-      0.134 * gait * Math.cos(phase),
-      -0.025 * gait * Math.sin(phase),
+        0.14 * swing -
+        0.073 * Math.sin(this.landing * Math.PI) * (1 - seat),
+      0.134 * walking * Math.cos(phase),
+      -0.029 * walking * Math.sin(phase) + 0.032 * this.turn * (1 - seat),
       'YXZ',
     )
     this.head.rotation.set(
       0.014 * Math.cos(this.elapsed * 2.3) + lean * 0.86 * seat,
       0.093 * Math.sin(this.elapsed * 1.17) * Idle.weight * (1 - seat) -
-        0.53 * (bike?.steer ?? 0) * seat,
-      0,
+        0.53 * (bike?.steer ?? 0) * seat +
+        0.053 * this.turn * (1 - seat),
+      -0.48 * (bike?.lean ?? 0) * seat - 0.019 * this.turn * (1 - seat),
     )
+    this.gesture = T.MathUtils.damp(this.gesture, speaking ? 1 : 0, 6, dt)
+    // Linear stance travel follows distance covered. Ease the toe through
+    // the swing, retaining the glTF gait when jumping or mounting.
+    if (walking > 0.004 && !seat) {
+      for (const { s, hip, knee, foot } of this.limbs) {
+        const t = (this.stride + (s < 0 ? 0.5 : 0)) % 1
+        const contact = t < stance
+        const q = contact ? t / stance : (t - stance) / (1 - stance)
+        const reachZ = stance * cycleLength
+        const z = reachZ * (contact ? q - 0.5 : 0.5 - q * q * (3 - 2 * q))
+        const lift = contact ? 0 : (0.13 + 0.145 * running) * Math.sin(q * Math.PI) ** 2
+        target.set(hip.position.x - this.hips.position.x, 0.077 + lift - this.hips.position.y, z)
+        pole.set(0.094 * s, 0, -1)
+        reach(hip, knee, 0.413, 0.397, walking, foot)
+      }
+    }
+    if (this.gesture > 0.001 && !seat) {
+      this.head.rotation.x += 0.065 * this.gesture * Math.sin(this.elapsed * 4)
+      const hand = this.limbs[0]
+      hand.arm.rotation.x += 0.22 * this.gesture
+      hand.elbow.rotation.x += (0.52 + 0.19 * Math.sin(this.elapsed * 3.1)) * this.gesture
+    }
     if (bike && seat > 0) this.ride(bike, seat, swing)
     this.root.visible = visibility > 0.03
     for (const m of this.materials) {

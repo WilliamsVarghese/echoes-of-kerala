@@ -1,9 +1,16 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { branchCards } from './branches.ts'
+import { palette, surfaceShader } from '../render/palette.ts'
+import { contact } from '../render/occlusion.ts'
+import { home } from './regions/west.ts'
+import { teaLine, teaRow } from './regions/uplandsPlan.ts'
+import { treeCrown, canopyMaterial, barkMaterial } from './canopy.ts'
 import * as T from 'three'
 import { PlanGrid } from '../spatial/PlanGrid.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { Simulation } from '../physics/Simulation.ts'
 import { edge, northEdge, height, trail, width, randomSource } from './terrain.ts'
-import { banana, flower, palm, rosette, tuft } from './foliage.ts'
+import { bamboo, banana, flower, palm, rosette, tuft } from './foliage.ts'
 import { Build } from './build.ts'
 import { fields, roadMargin, reserved, channel, riverRadius, waterLevel } from './plan.ts'
 import { inletX } from './regions/west.ts'
@@ -65,7 +72,15 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   const sample = () => (rng() - 0.5) * (edge * 2 - 6)
   const spin = () => rng() * Math.PI * 2
   const pick = (colors: number[]) => colors[Math.floor(rng() * colors.length)]
-  const margin = (x: number, z: number) => (reserved(x, z) ? -10 : roadMargin(x, z))
+  const original = (x: number, z: number) => roadMargin(x, z, false)
+  const onLink = (x: number, z: number, pad: number) =>
+    x > 18 &&
+    x < 37 &&
+    z < -75 &&
+    z > -106 &&
+    roadMargin(x, z) < pad &&
+    roadMargin(x, z) < original(x, z)
+  const margin = (x: number, z: number) => (reserved(x, z) ? -10 : original(x, z))
   const foliage = leaves(time, false)
   const stone = new T.MeshStandardMaterial({ roughness: 1, flatShading: true })
   const trunks: Instance[] = [],
@@ -88,12 +103,15 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   function place(x: number, z: number, r: number, tree: boolean, yaw = spin(), curated = false) {
     if (
       (!curated && reserved(x, z, r + 0.15)) ||
-      roadMargin(x, z) < (tree ? 0.7 : r + 0.15) ||
+      original(x, z) < (tree ? 0.7 : r + 0.15) ||
       !claim(x, z, r)
     )
       return
     const y = height(x, z)
-    if (tree) {
+    // Keep sampling the undergrowth even on a cleared verge so subsequent
+    // trees in legacy saves stay at their original positions.
+    const cleared = onLink(x, z, r + 0.42)
+    if (!cleared && tree) {
       trunks.push([x, z, r, white, yaw])
       const axis = new T.Vector3(0, 1, 0)
       const at = (t: number) =>
@@ -113,14 +131,17 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
             .setRotation(rotation),
         )
       }
-    } else {
-      boulders.push([x, z, r, pick(rockTints), yaw])
-      const points = new Float32Array(rockGeo.attributes.position.array).map((v) => v * r)
-      sim.world.createCollider(
-        RAPIER.ColliderDesc.convexHull(points)!
-          .setTranslation(x, y, z)
-          .setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw)),
-      )
+    } else if (!tree) {
+      const tint = pick(rockTints)
+      if (!cleared) {
+        boulders.push([x, z, r, tint, yaw])
+        const points = new Float32Array(rockGeo.attributes.position.array).map((v) => v * r)
+        sim.world.createCollider(
+          RAPIER.ColliderDesc.convexHull(points)!
+            .setTranslation(x, y, z)
+            .setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw)),
+        )
+      }
     }
     for (let i = 0; i < 8; i++) {
       const a = spin(),
@@ -224,7 +245,9 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   ) {
     const cells = new Map<number, Instance[]>()
     for (const item of items) {
-      const cell = Math.floor((item[0] + edge) / 32) + 8 * Math.floor((item[1] + northEdge) / 32)
+      if (onLink(item[0], item[1], 0.36)) continue
+      const size = range === Infinity ? 18 : 32
+      const cell = Math.floor((item[0] + edge) / size) + 16 * Math.floor((item[1] + northEdge) / size)
       const group = cells.get(cell) ?? []
       group.push(item)
       cells.set(cell, group)
@@ -234,11 +257,50 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       if (Number.isFinite(range)) patches.push({ mesh, range })
     }
   }
-  scatter(palm(), trunks, Infinity, true)
+  const firstPalm = scene.children.length
+  const fullPalm = palm(),
+    farPalm = palm(true),
+    horizonPalm = palm(true, true)
+  const palmMat = leaves(time, false)
+  const wind = palmMat.onBeforeCompile.bind(palmMat)
+  palmMat.customProgramCacheKey = () => 'arecaceae'
+  palmMat.onBeforeCompile = (s, r) => {
+    wind(s, r)
+    Object.assign(s.uniforms, palette)
+    s.vertexShader =
+      'varying vec3 palmPt;\n' +
+      s.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\npalmPt=position;')
+        .replace('max(0.,position.y)', 'max(0.,position.y-6.)')
+        .replace('max(0.,position.y)', 'max(0.,position.y-6.)')
+    s.fragmentShader =
+      surfaceShader +
+      'varying vec3 palmPt;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+     #include <color_fragment>
+     if(mapped && palmPt.y<7.63 && diffuseColor.r>diffuseColor.g){
+        vec2 uvBark=vec2(palmPt.x+palmPt.z*.7,-palmPt.y)*.79;
+        vec3 trunk=sampleColor(uvBark,7.);
+        diffuseColor.rgb=trunk*vec3(1.52,1.41,1.2)*(.69+.47*smoothstep(0.,2.7,palmPt.y));
+     }
+    `,
+      )
+  }
+  scatter(fullPalm, trunks, Infinity, true, palmMat)
+  const palmCells = scene.children.slice(firstPalm) as T.InstancedMesh[]
+  // Keep one conservative envelope when switching silhouettes.
+  for (const mesh of palmCells) mesh.boundingSphere!.radius += 2
   batch(scene, rockGeo, stone, boulders, true)
-  batch(scene, rockGeo, stone, pebbles)
-  scatter(rosette(), bushes, 110)
-  scatter(flower(), flowers, 58)
+  batch(
+    scene,
+    rockGeo,
+    stone,
+    pebbles.filter(([x, z]) => z > 0 || z < -60 || Math.abs(x) > 2),
+  )
+  scatter(rosette(), bushes, 65)
+  scatter(flower(), flowers, 48)
   const tiles: T.InstancedMesh[] = []
   const blades = tuft(),
     grass = leaves(time, true)
@@ -262,15 +324,17 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   function plant(x: number, z: number, scale: number, canopy = false) {
     if (Math.abs(x + 43) < 4.2 && z > 0 && z < 10) return
     const r = canopy ? 1.92 : 1.02
-    if (reserved(x, z, r) || roadMargin(x, z) < r * 0.85 || !claim(x, z, r)) return
+    if (reserved(x, z, r) || original(x, z) < r * 0.85 || !claim(x, z, r)) return
     const h = canopy ? 4 : 1.7
-    sim.world.createCollider(
-      RAPIER.ColliderDesc.cylinder((h * scale) / 2, (canopy ? 0.28 : 0.11) * scale).setTranslation(
-        x,
-        height(x, z) + (h * scale) / 2,
-        z,
-      ),
-    )
+    const clear = onLink(x, z, r * 0.9)
+    if (!clear)
+      sim.world.createCollider(
+        RAPIER.ColliderDesc.cylinder((h * scale) / 2, (canopy ? 0.28 : 0.11) * scale).setTranslation(
+          x,
+          height(x, z) + (h * scale) / 2,
+          z,
+        ),
+      )
     if (canopy) trees.push([x, z, scale, white, spin()])
     else bananas.push([x, z, scale, pick([0xdaffbf, 0xffffce, white]), spin()])
   }
@@ -292,11 +356,34 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       z = rng() * 98 - 75
     if (Math.hypot(x, z) > 7) plant(x, z, 0.62 + rng() * 0.54)
   }
-  scatter(banana(), bananas, 86)
+  scatter(
+    bamboo(),
+    bananas.filter((_, i) => i % 5 === 0),
+    49,
+  )
+  scatter(
+    banana(),
+    bananas.filter((_, i) => i % 5 !== 0),
+    57,
+  )
+  for (const [x, z, r] of [...trees, ...trunks, ...bananas, ...boulders]) {
+    if (!onLink(x, z, r)) contact(x, z, r * 1.9, r * 1.9, 0.63)
+  }
   const crowns: Instance[] = []
-  const bark = new T.CylinderGeometry(0.19, 0.38, 4.65, 8).translate(0, 2.1, 0)
-  const crown = new T.DodecahedronGeometry(1).scale(2.41, 1.87, 2.26).translate(0, 4.95, 0)
+  const limbs = [new T.CylinderGeometry(0.171, 0.38, 4.67, 9, 2, true).translate(0, 2.1, 0)]
+  for (let i = 0; i < 4; i++) {
+    const a = i * 2.4
+    limbs.push(
+      new T.CylinderGeometry(0.046, 0.16, 2.43, 5, 1, true)
+        .rotateZ(-0.83)
+        .translate(0.78, 3.23 + i * 0.28, 0)
+        .rotateY(a),
+    )
+  }
+  const bark = mergeGeometries(limbs)
+  const crown = treeCrown()
   for (const [x, z, s] of trees) {
+    const before = crowns.length
     crowns.push([x, z, s, pick([0x275b39, 0x29603a, 0x366a28, 0x1e603e]), spin()])
     for (let i = 0; i < 3; i++) {
       const a = i * 2.094 + x
@@ -308,10 +395,63 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         a,
       ])
     }
+    if (onLink(x, z, 1.92 * 0.9)) crowns.length = before
   }
-  const canopyMat = new T.MeshLambertMaterial({ flatShading: true })
-  scatter(crown, crowns, Infinity, true, canopyMat)
-  batch(scene, bark, new T.MeshLambertMaterial({ color: 0x553822 }), trees, true)
+  const canopyMat = canopyMaterial()
+  const forestRange = 100,
+    trunkRange = { value: forestRange }
+  const branch = branchCards(time),
+    farBranches = branchCards(time, true)
+  // Small wind-blown shoots break up the clipped edges at walking distance.
+  // Share the canopy material and cull entire patches beyond the near rows.
+  if (branch) {
+    const tea: Instance[] = []
+    const crop = randomSource(641)
+    for (let row = 0; row < 17; row++) {
+      for (let x = -25.9; x < 34; x += 0.46 + crop() * 0.19) {
+        const z = teaRow(row, x)
+        for (const side of [-1, 1]) {
+          const edge = z + side * (0.39 + crop() * 0.31)
+          if (Math.abs(x - teaLine(edge)) < 2.65) continue
+          tea.push([x, edge, 0.163 + crop() * 0.045, crop() < 0.6 ? 0x74a959 : 0x669444, crop() * 6.28])
+        }
+      }
+    }
+    scatter(branch.geometry, tea, 17, false, branch.material)
+  }
+  const firstCrown = patches.length
+  scatter(crown, crowns, forestRange, true, canopyMat)
+  const crownCells = patches.slice(firstCrown)
+  // The home hedge uses the same leafy clusters as the forest. Keep the
+  // two exits and the elder's approach clear.
+  if (branch) {
+    const hedge: Instance[] = []
+    const garden = randomSource(922)
+    for (const s of [-1, 1]) {
+      for (let u = s < 0 ? 2.81 : 4.45; u < (s < 0 ? 6.61 : 5.51); u += 0.42) {
+        const v = 8.75 + garden() * 0.14
+        hedge.push([
+          home.x + Math.cos(home.yaw) * s * u + Math.sin(home.yaw) * v,
+          home.z + Math.cos(home.yaw) * v - Math.sin(home.yaw) * s * u,
+          0.14 + garden() * 0.099,
+          0x51862d,
+          garden() * 6,
+        ])
+      }
+    }
+    scatter(branch.geometry, hedge, 44, false, branch.material)
+  }
+  for (const { mesh } of crownCells) mesh.boundingSphere!.radius += 2
+  const trunkStart = patches.length
+  scatter(
+    bark,
+    trees.filter(([x, z]) => !onLink(x, z, 1.92 * 0.9)),
+    forestRange,
+    true,
+    barkMaterial(trunkRange),
+  )
+  const trunkCells = patches.slice(trunkStart)
+  const farTrunk = new T.CylinderGeometry(0.15, 0.37, 4.8, 5, 1, true).translate(0, 2.1, 0)
   // Six irrigated plots with alternating rice growth and walkable earthen bunds.
   for (const [fx, fz] of fields) {
     const field = new Build(scene, sim, 'Rice Terraces', fx, fz)
@@ -334,7 +474,8 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
           }
       }
     field.finish()
-    batch(scene, blades, grass, rice)
+    const plot = batch(scene, blades, grass, rice)
+    patches.push({ mesh: plot, range: 57 })
   }
   for (let z = -northEdge; z < edge; z += 16)
     for (let x = -edge; x < edge; x += 16) {
@@ -349,19 +490,55 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         list.push([px, pz, scale, pick([0xbeca54, 0x92b53f, 0xb4bc39, 0x75a735, 0x9fb939]), spin()])
       }
       if (!list.length) continue
-      const tile = batch(scene, blades, grass, list)
+      const tile = batch(
+        scene,
+        blades,
+        grass,
+        list.filter(([x, z]) => !onLink(x, z, 0.1)),
+      )
       tile.userData.x = x + 8
       tile.userData.z = z + 8
       tiles.push(tile)
     }
+  const buildings: T.BufferGeometry[] = []
+  scene.traverse((o) => {
+    if (o instanceof T.Mesh && o.geometry.userData.coarse) {
+      o.geometry.computeBoundingSphere()
+      buildings.push(o.geometry)
+    }
+  })
   const last = new T.Vector3(Infinity, Infinity, Infinity)
   let previousQuality = 0
   return (center: T.Vector3, quality = 1.4) => {
     if (last.distanceToSquared(center) < 0.25 ** 2 && quality === previousQuality) return
     previousQuality = quality
     const rangeScale = quality < 1 ? 0.7 : quality >= 2 ? 1.17 : 1
-    const radius = 54 * rangeScale
+    trunkRange.value = forestRange * rangeScale
+    const radius = 40 * rangeScale
     last.copy(center)
+    for (const g of buildings)
+      g.setDrawRange(
+        0,
+        g.boundingSphere!.distanceToPoint(center) < 26 * rangeScale ? Infinity : g.userData.coarse,
+      )
+    for (const { mesh } of trunkCells) {
+      const d = mesh.boundingSphere!.distanceToPoint(center)
+      mesh.geometry = d < 29 * rangeScale ? bark : farTrunk
+      mesh.castShadow = d < 27
+    }
+    if (branch && farBranches)
+      for (const { mesh } of crownCells) {
+        const d = mesh.boundingSphere!.distanceToPoint(center)
+        mesh.geometry = d < 25 * rangeScale ? branch.geometry : farBranches.geometry
+        mesh.material = d < 25 * rangeScale ? branch.material : farBranches.material
+        mesh.castShadow = d < 24
+      }
+    for (const mesh of palmCells) {
+      const dist = mesh.boundingSphere!.distanceToPoint(center)
+      mesh.geometry = dist < 22 * rangeScale ? fullPalm : dist < 47 * rangeScale ? farPalm : horizonPalm
+      mesh.castShadow = dist < 25
+      mesh.visible = dist < 98 * rangeScale
+    }
     for (const { mesh, range } of patches) {
       mesh.visible = mesh.boundingSphere!.distanceToPoint(center) < range * rangeScale
     }
@@ -372,8 +549,8 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       const d = Math.sqrt(squared)
       tile.count = Math.floor(
         tile.instanceMatrix.count *
-          (quality < 1 ? 0.52 : 1) *
-          (1 - T.MathUtils.smoothstep(d, 23 * rangeScale, radius)),
+          (quality < 1 ? 0.46 : quality < 2 ? 0.86 : 1) *
+          (1 - T.MathUtils.smoothstep(d, 18 * rangeScale, radius)),
       )
     }
   }

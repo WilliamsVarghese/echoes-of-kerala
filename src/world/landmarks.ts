@@ -30,6 +30,32 @@ function shrine(b: Build) {
       b.collider(s * x, 0.8, 7.2, 0.32, 1.6, 0.32)
     }
   }
+  // Flower torans hung under the deep eaves and brass bells at the entrance.
+  for (let span = -2; span < 2; span++) {
+    for (let j = 0; j < 16; j++) {
+      const x = 3 * (span + j / 16),
+        dip = 0.36 * Math.sin((Math.PI * j) / 16)
+      b.dome(j % 3 === 0 ? 0xc84d14 : 0xf9ae23, x, 3.83 - dip, 5.84, 0.216, 0.178, 0.14)
+      if (j % 2 === 0)
+        b.face(
+          0x4c832c,
+          [x - 0.09, 3.81 - dip, 5.86],
+          [x + 0.11, 3.81 - dip, 5.86],
+          [x - 0.045, 3.48 - dip, 5.86],
+        )
+    }
+  }
+  for (const sign of [-1, 1]) {
+    const x = 2.24 * sign
+    b.post(gold, x, 3.48, 5.82, 0.034, 0.86)
+    b.cone(gold, x, 3.09, 5.82, 0.37, 0.41)
+    b.post(0xb17123, x, 2.89, 5.82, 0.39, 0.056)
+    b.dome(gold, x, 2.8, 5.82, 0.087, 0.132)
+    for (let j = 0; j < 5; j++) {
+      const y = 0.38 + j * 0.63
+      for (const u of [0.29, 1.42]) b.dome(gold, sign * u, y, 4.34, 0.073, 0.073)
+    }
+  }
   b.box(gold, 0, 3.52, 4.27, 3.86, 0.17, 0.25)
   // A ring of flower petals on the courtyard paving.
   b.post(0xb3351f, 0, 0.012, 10, 3.9, 0.022)
@@ -73,8 +99,9 @@ function shrine(b: Build) {
   for (const s of [-1, 1]) {
     for (const z of [18.69, 21.33]) column(b, s * 2.72, z, 0, 3.78, 0.36)
     b.box(red, s * 6.74, 0.88, 20, 7.5, 1.76, 0.51, true)
-    b.box(ivory, s * 6.74, 1.7, 20, 7.5, 0.26, 0.61)
-    b.box(teak, s * 6.74, 1.92, 20, 7.5, 0.19, 0.83)
+    // Overhang the gate ends so the trim and the red wall don't share a face.
+    b.box(ivory, s * 6.74, 1.7, 20, 7.54, 0.26, 0.61)
+    b.box(teak, s * 6.74, 1.92, 20, 7.58, 0.19, 0.83)
     b.box(0xa74f35, s * 10.25, 0.61, 7, 0.45, 1.22, 26, true)
     b.box(stone, s * 10.25, 1.27, 7, 0.58, 0.17, 26)
     for (let j = 0; j < 8; j++) {
@@ -100,6 +127,37 @@ function courtyard(b: Build) {
     b.box(0x607136, s * 4.12, 2.39, 0, 0.47, 0.14, 7.12)
     b.box(0x884831, s * 3, 1.05, 3.46, 2.36, 2.1, 0.42, true)
     b.box(stone, s * 1.93, 1.54, 3.46, 0.5, 3.08, 0.5, true)
+    // Stepped laterite cornice and vine-covered joints frame the seal.
+    for (let i = 0; i < 5; i++) {
+      const y = 0.27 + i * 0.42
+      b.box(i % 2 ? 0x87482f : 0x753f2a, 3.12 * s, y, 3.68, 1.75, 0.392, 0.1)
+      b.box(0x40402e, (2.73 + 0.65 * (i % 2)) * s, y, 3.74, 0.027, 0.38, 0.03)
+    }
+    for (let k = 0; k < 3; k++)
+      b.box(
+        k === 1 ? 0x98573a : stone,
+        1.93 * s,
+        2.72 + 0.151 * k,
+        3.46,
+        0.66 + 0.13 * k,
+        0.15,
+        0.66 + 0.1 * k,
+      )
+    for (let k = 0; k < 13; k++) {
+      const x = (2.31 + k * 0.152) * s
+      const length = 0.15 + 0.71 * (0.5 + 0.5 * Math.sin(k * 2.62))
+      b.beam(0x32512a, [x, 2.22, 3.8], [x - 0.1, 2.2 - length, 3.82], 0.033)
+      for (let j = 0; j < 4; j++)
+        b.dome(
+          j % 2 ? 0x588032 : 0x3c612a,
+          x + Math.sin(j * 4) * 0.085,
+          2.2 - length * j * 0.27,
+          3.84,
+          0.2,
+          0.179,
+          0.062,
+        )
+    }
     b.beam(teak, [s * 4.12, 2.55, -3.42], [s * 3, 2.41, 3.46], 0.25)
     for (let j = 0; j < 4; j++) {
       const x = s * (2.14 + 0.54 * j)
@@ -137,6 +195,71 @@ function hollow(scene: Scene, sim: Simulation) {
   }
   b.dome(0x443932, 0, -0.21, -17.3, 10.4, 7, 3.5)
   b.box(0x45392d, 0, -0.21, -17.3, 9, 7, 3.1, true)
+  // Fractured basalt follows the existing collision shell. Keep the centre
+  // and camera path clear while breaking up the silhouette and straight walls.
+  const chips = randomSource(82)
+  for (let j = 0; j < 21; j++) {
+    const dz = 2 - j,
+      h = height(x, z + dz) - base,
+      span = dz > -8 ? 2.34 : 3.68
+    for (const side of [-1, 1]) {
+      const rock = () => [0x4d4339, 0x393831, 0x514e42, 0x665543][Math.floor(chips() * 4)]
+      for (let k = 0; k < 4; k++) {
+        const w = 0.73 + chips() * 0.9
+        b.dome(
+          rock(),
+          side * (span + w * 0.32 - 0.21),
+          h + 0.91 * k,
+          dz + chips() * 0.25,
+          w,
+          1.44 + chips() * 0.89,
+          1.79,
+        )
+      }
+      b.dome(rock(), side * (span - 0.62), h + 3.56, dz, 2.42, 1.53, 1.89)
+      if (j % 2 === 0) {
+        const u = side * (span - 0.56 * chips())
+        b.cone(0x776044, u, h + 0.28, dz, 0.43, 0.67)
+        b.dome(rock(), u, h + 0.16, dz + 0.37, 0.49, 0.46, 0.72)
+      }
+    }
+    b.dome(0x474236, 0.3 * Math.sin(j), h + 3.81, dz, 4.36, 1.22, 1.82)
+  }
+  for (const side of [-1, 1])
+    for (let k = 0; k < 5; k++) {
+      const u = side * (2.63 + 0.65 * k)
+      b.dome(0x48483c, u, 1.27, 2.36, 1.84, 4.43 + chips(), 2.22)
+      b.dome(0x486526, u, 3.72, 2.26, 2.13, 0.92, 2.4)
+    }
+  for (let k = -9; k <= 9; k++) {
+    const u = k * 0.298
+    const y = 3.56 - 0.109 * u * u
+    b.dome(0x655946, u, y + 0.65, 2.48, 1.55, 1.36 + chips() * 0.33, 1.96)
+    b.dome(0x486724, u, y + 1.32, 2.51, 1.49, 0.92, 2.02)
+    const depth = 0.32 + chips() * 0.82
+    for (let j = 0; j < 6; j++)
+      b.dome(
+        j % 2 ? 0x657b30 : 0x3f6328,
+        u + 0.076 * Math.sin(j * 2),
+        y + 1.16 - j * 0.185 * depth,
+        3.33,
+        0.237,
+        0.27,
+        0.128,
+      )
+  }
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12
+    b.box(
+      i % 3 ? gold : 0xb7591a,
+      0.91 * Math.sin(a),
+      -1.55 + 0.91 * Math.cos(a),
+      -15.31,
+      0.06,
+      0.077,
+      0.046,
+    )
+  }
   // A recessed carved panel marks the end of this exploration route.
   b.box(0x352c29, 0, -1.5, -15.67, 3.6, 3.85, 0.2, true)
   for (let j = 0; j < 4; j++) {

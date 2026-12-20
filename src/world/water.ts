@@ -1,10 +1,11 @@
+import { landscapeNoise } from '../render/landscape.ts'
 import * as T from 'three'
 import { coast } from './regions/coast.ts'
 import { backwaters } from './regions/backwaters.ts'
 import type { Simulation } from '../physics/Simulation.ts'
 import { Build, wood, teak, gold, stone } from './build.ts'
 import { edge, northEdge, groundHeight, randomSource } from './terrain.ts'
-import { crossings, openWater, deck, waterLevel } from './plan.ts'
+import { crossings, openWater, deck, waterLevel, channel, riverRadius, roadMargin } from './plan.ts'
 
 function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
   // Trim the surface to wet cells. One continuous mesh joins ocean, estuary and canal.
@@ -38,10 +39,11 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
   geo.setIndex(indices)
   geo.computeVertexNormals()
   geo.setAttribute('depthBelow', new T.Float32BufferAttribute(depths, 1))
-  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
+  const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.17, metalness: 0.13 })
   mat.customProgramCacheKey = () => (river ? 'flow' : 'pond')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.timer = clock
+    shader.uniforms.ripples = { value: landscapeNoise }
     shader.vertexShader =
       'uniform float timer; attribute float depthBelow; varying vec3 stream;\n' +
       shader.vertexShader.replace(
@@ -49,30 +51,44 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
         `
       #include <begin_vertex>
       stream=vec3(position.xz,depthBelow);
-      transformed.y+=.024*sin(position.x*2.2-timer*2.7+position.z)*sin(position.z*3.8+timer);
+      transformed.y+=smoothstep(.06,1.,depthBelow)*(.033*sin(position.x*1.92-timer*1.92+position.z)*sin(position.z*2.38+timer)+.021*cos(position.x*.6+timer*1.3));
     `,
       )
     shader.fragmentShader =
-      'uniform float timer; varying vec3 stream;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
+      'uniform sampler2D ripples;uniform float timer; varying vec3 stream;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
       vec2 q=stream.xy;
       q.x-=timer*${river ? '1.38' : '.09'};
-      float wave=sin(q.y*10.+sin(q.x*2.1+q.y*.7)+timer*1.8);
-      float ripple=cos(q.x*3.1+sin(q.y*11.+timer)+q.y*31.);
+      vec2 motion=vec2(timer*.018,-timer*.008);
+      float wind=texture2D(ripples,q*.019+motion).r;
+      float wave=texture2D(ripples,q*vec2(.066,.191)+wind*.081+motion).r*2.-1.;
+      float ripple=texture2D(ripples,q*vec2(.14,.47)-motion+wave*.09).r*2.-1.;
       float surf=(1.-smoothstep(-93.,-84.,stream.x))*(1.-smoothstep(.08,1.1,stream.z));
       float foam=smoothstep(.57,.96,cos(11.*stream.z-2.2*timer+.5*wave))*surf;
-      float glint=smoothstep(1.68,1.96,wave+ripple);
+      float glint=smoothstep(1.08,1.72,wave+ripple);
       float shore=1.-smoothstep(.0,.19,stream.z+.06*ripple);
       float horizon=pow(1.-abs(normalize(vViewPosition).y),3.);
-      vec3 pool=mix(vec3(.092,.43,.34),vec3(.016,.186,.203),smoothstep(.1,1.55,stream.z));
+      vec3 pool=mix(vec3(.034,.234,.146),vec3(.006,.06,.086),smoothstep(.1,1.55,stream.z));
       pool=mix(pool,vec3(.009,.127,.22),smoothstep(1.4,3.,stream.z)*.55);
       float swell=sin(q.x*.43+sin(q.y*.73)+timer*.66);
-      pool+=vec3(.19,.32,.39)*horizon + vec3(.015,.034,.043)*(wave+ripple+swell);
-      diffuseColor.rgb=mix(pool,vec3(.79,.99,.89),clamp(.51*glint+.87*shore+.82*foam,0.,1.));
+      pool+=vec3(.09,.165,.22)*horizon*(.6+.34*wind+.33*wave)+vec3(.018,.035,.045)*(wave+ripple+.26*swell);
+      pool+=vec3(.34,.25,.128)*glint*.6;
+      pool*=.72+.32*smoothstep(0.,1.55,stream.z);
+      diffuseColor.rgb=mix(pool,vec3(.79,.99,.89),clamp(.28*glint+.87*shore+.82*foam,0.,1.));
     `,
-      )
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      // Distort the HDR environment with two independent ripple directions.
+      vec3 rippleN=vec3(.135*(wave+.39*ripple),1.,.096*ripple+.052*swell);
+      normal=normalize(mix(normal,mat3(viewMatrix)*rippleN,.84));
+    `,
+        )
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=.112+wind*.16+.25*shore;')
   }
   const mesh = new T.Mesh(geo, mat)
   mesh.receiveShadow = true
@@ -130,6 +146,29 @@ export function waterside(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
       }
     }
     b.finish()
+  }
+  const bank = randomSource(411)
+  for (let start = -78; start < 90; start += 28) {
+    const stones = new Build(scene, sim, 'River stones', start, 0, 0, 0)
+    for (let i = 0; i < 44; i++) {
+      const x = start + bank() * 28
+      const z = channel(x) + (i % 2 ? 1 : -1) * riverRadius(x) * (0.69 + bank() * 0.2)
+      const y = groundHeight(x, z)
+      if (roadMargin(x, z) < 1 || y > waterLevel + 0.56 || y < waterLevel - 0.45) continue
+      const r = 0.18 + bank() * 0.53
+      stones.dome(i % 2 ? stone : 0x44483b, x - start, y + 0.04, z, r, 0.65 * r, r * 0.89)
+      if (y < waterLevel - 0.14)
+        for (let k = 0; k < 5; k++)
+          stones.post(
+            0x51742c,
+            x - start + 0.66 * bank(),
+            waterLevel + 0.045,
+            z + bank() - 0.5,
+            0.115 + bank() * 0.182,
+            0.013,
+          )
+    }
+    stones.finish()
   }
   const pond = new Build(scene, sim, 'Water lilies', -43, -6, 0, waterLevel + 0.048)
   const rng = randomSource(629)

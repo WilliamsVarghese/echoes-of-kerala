@@ -6,7 +6,7 @@ import type { Simulation } from '../physics/Simulation.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
 import type { FollowCamera } from '../render/FollowCamera.ts'
 import { weatherModes, type Climate } from '../world/Climate.ts'
-import { edge, northEdge } from '../world/terrain.ts'
+import { edge, northEdge, height } from '../world/terrain.ts'
 
 type Slot = 'auto' | 'manual'
 const key = (slot: Slot) => 'kerala.progress.v1.' + slot
@@ -216,7 +216,10 @@ export class Saves {
     // Move the gate collider before synchronizing the physics world. A save
     // taken in the passage must never resume inside the closed door.
     updateSites(hunt)
-    sim.reset(s.feet[0], s.feet[2], s.feet[1])
+    // Legacy saves can sit below a raised ridge. Preserve elevated positions
+    // on steps and furniture, as well as the player's original XZ coordinates.
+    const [x, y, z] = s.feet
+    sim.reset(x, z, Math.max(y, height(x, z)))
     sim.facing = s.facing
     bike.restore(s.bike.position, s.bike.yaw, s.bike.pitch, s.bike.riding)
     if (!s.bike.riding) {

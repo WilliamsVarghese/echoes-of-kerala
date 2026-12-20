@@ -1,3 +1,6 @@
+import { residentRig } from '../src/life/VillagerView.ts'
+import { residents } from '../src/life/residents.ts'
+import { compressModel } from './compress.ts'
 import { writeFile } from 'node:fs/promises'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { createArjun } from '../src/player/arjunRig.ts'
@@ -25,3 +28,14 @@ console.log(
   'bytes',
   animations.map((a) => a.name),
 )
+for (const [index, person] of residents.entries()) {
+  const model = residentRig({ person, index })
+  const bytes = await new GLTFExporter().parseAsync(model, { binary: true })
+  if (!(bytes instanceof ArrayBuffer)) throw Error('Resident export failed')
+  const optimized = await compressModel(new Uint8Array(bytes))
+  await writeFile(
+    new URL('../public/assets/characters/' + person.name + '.glb', import.meta.url),
+    optimized,
+  )
+  console.log(person.name, optimized.byteLength)
+}

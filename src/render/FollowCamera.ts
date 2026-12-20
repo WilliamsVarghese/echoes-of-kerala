@@ -16,6 +16,7 @@ export class FollowCamera {
   private arm = this.zoom
   private lookTime = 0
   private cycling = 0
+  private slope = 0
   private centering = false
   private conversationYaw?: number
   private focus = new Vector3()
@@ -30,7 +31,7 @@ export class FollowCamera {
     this.yaw = yaw
     this.pitch = 0.155
     this.distance = this.arm = this.zoom = 5.15
-    this.lookTime = this.cycling = 0
+    this.lookTime = this.cycling = this.slope = 0
     this.initialized = this.centering = false
     this.conversationYaw = undefined
     this.talkOffset.setScalar(0)
@@ -88,7 +89,7 @@ export class FollowCamera {
       this.lookTime === 0 &&
       (bike.mode === 'mounting' || Math.abs(bike.speed) > 0.15)
     ) {
-      const delta = bike.yaw - this.yaw
+      const delta = bike.yaw + bike.steer * bike.speed * 0.051 - this.yaw
       this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 7))
     }
     const aim = feet.y + 1.52 + this.cycling * 0.18 + this.talkOffset.y
@@ -101,8 +102,15 @@ export class FollowCamera {
       MathUtils.damp(this.pivot.y, aim, 17, dt),
       feet.z + this.talkOffset.z,
     )
-    const cos = Math.cos(this.pitch)
-    this.offset.set(-Math.sin(this.yaw) * cos, Math.sin(this.pitch), Math.cos(this.yaw) * cos)
+    // Follow the road grade without changing the player's orbit settings.
+    const grade =
+      bike && !this.lookTime && !speaker
+        ? -bike.pitch * 0.4 * this.cycling * MathUtils.smoothstep(Math.abs(bike.speed), 0.5, 4)
+        : 0
+    this.slope = MathUtils.damp(this.slope, MathUtils.clamp(grade, -0.13, 0.19), 5, dt)
+    const pitch = MathUtils.clamp(this.pitch + this.slope, -1.12, 1.39)
+    const cos = Math.cos(pitch)
+    this.offset.set(-Math.sin(this.yaw) * cos, Math.sin(pitch), Math.cos(this.yaw) * cos)
     const targetArm = speaker
       ? Math.max(2.65, Math.min(4.4, this.zoom * 0.62), (this.focus.length() * 2.7) / this.camera.aspect)
       : this.zoom + this.cycling * 1.05

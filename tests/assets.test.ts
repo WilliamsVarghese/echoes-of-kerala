@@ -41,3 +41,13 @@ test('base colour uses sRGB and packed material maps stay linear', () => {
   assert.equal(material.roughnessMap, orm)
   assert.equal(material.metalness, 1)
 })
+test('the shipped nilavilakku decodes into two instanced PBR parts', async () => {
+  const source = await readFile(new URL('../public/assets/props/nilavilakku.glb', import.meta.url))
+  const asset = await modelLoader().parseAsync(Uint8Array.from(source).buffer, '')
+  assert.ok(asset.parser.json.extensionsRequired.includes('EXT_meshopt_compression'))
+  const brass = asset.scene.getObjectByName('TurnedBrass')
+  const lights = asset.scene.getObjectByName('Wicks')
+  assert.ok(brass instanceof Mesh && brass.material.isMeshStandardMaterial)
+  assert.ok(brass.material.metalness > 0.5 && brass.material.roughness < 0.4)
+  assert.ok(lights instanceof Mesh && lights.material.emissive.r > 0)
+})

@@ -230,6 +230,16 @@ const driveways: Point[] = [
 for (const [i, p] of plots.entries()) road(1.12, threshold(p), threshold(p, 2.5), driveways[i])
 for (const [x, z] of shops) road(1.9, [x, z + 3.1], [x, -19])
 
+// A return trail between the falls road and temple loop. Keep it separate
+// from legacy scattering to preserve saved positions throughout the village.
+export const ridgeLink: Point[] = [
+  [31, -100],
+  [30, -96],
+  [27, -92],
+  [26, -86],
+  [24, -81],
+]
+roads.push({ r: 1.42, points: ridgeLink })
 const segments = roads.flatMap(({ points, r }) =>
   points.slice(1).map(([x, z], i) => {
     const [a, b] = points[i],
@@ -240,6 +250,7 @@ const segments = roads.flatMap(({ points, r }) =>
       b,
       dx,
       dz,
+      shortcut: points === ridgeLink,
       inv: 1 / (dx * dx + dz * dz),
       r,
       minX: Math.min(x, a) - r - 4,
@@ -256,11 +267,12 @@ const roadGrid = new PlanGrid<(typeof segments)[number]>(16)
 for (const s of segments) roadGrid.insert(s, s.minX, s.minZ, s.maxX, s.maxZ)
 
 // Capped signed distance for the soil shader and prop clearance.
-export function roadMargin(x: number, z: number) {
+export function roadMargin(x: number, z: number, withLink = true) {
   let d = z < -81 ? 4 : Math.abs(x - trail(z)) - width(z)
   if (z < -27 && z > -54) d = Math.abs(x) - 2.28
   if (z < -61 && z > -89) d = Math.min(d, Math.max(Math.abs(x) - 9, Math.abs(z + 75) - 13))
   for (const s of roadGrid.at(x, z)) {
+    if (!withLink && s.shortcut) continue
     if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) continue
     const t = MathUtils.clamp(((x - s.a) * s.dx + (z - s.b) * s.dz) * s.inv, 0, 1)
     const u = x - s.a - s.dx * t,

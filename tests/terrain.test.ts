@@ -1,3 +1,7 @@
+import { Mesh, Scene, Vector3 } from 'three'
+import { landscape } from '../src/render/landscape.ts'
+import { palm } from '../src/world/foliage.ts'
+import { laneMask } from '../src/world/surfaces.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRelief, terrainSeed } from '../src/world/relief.ts'
@@ -62,4 +66,29 @@ test('terrain samples match the physics vertex grid and bridge decks remain inde
     assert.equal(height(x, z), deck)
     assert.ok(groundHeight(x, z) < -1)
   }
+})
+test('paving follows the market junction and stays outside the garden gate', () => {
+  const mask = laneMask().image
+  const distance = (x: number, z: number) => mask.data[2 * ((z + 64) * 8 * mask.width + (x + 70) * 8)]
+  assert.ok(distance(-31, -19) < 15)
+  assert.ok(distance(-53, 62) > 200)
+})
+test('terrain patches cover each cell once with conservative culling bounds and simpler distant palms', () => {
+  const scene = new Scene()
+  landscape(scene, { value: 0 })
+  const point = new Vector3(),
+    cells = new Set<number>()
+  for (const tile of scene.children) {
+    if (!(tile instanceof Mesh) || !tile.geometry.attributes.road) continue
+    const geo = tile.geometry
+    for (let i = 0; i < geo.index.count; i++) {
+      const vertex = geo.index.getX(i)
+      if (i % 6 === 0) cells.add(vertex)
+      assert.ok(
+        geo.boundingSphere.containsPoint(point.fromBufferAttribute(geo.attributes.position, vertex)),
+      )
+    }
+  }
+  assert.equal(cells.size, 2 * edge * (edge + northEdge))
+  assert.ok(palm(true).attributes.position.count < palm().attributes.position.count)
 })

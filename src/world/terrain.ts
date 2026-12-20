@@ -118,6 +118,18 @@ for (let z = -northEdge; z <= edge; z++) {
   }
 }
 
+// Soften short wavelength ridges without moving roads, foundations, banks
+// or authored paths. Physics and rendering share the filtered height field.
+const before = vertices.slice()
+for (let z = -northEdge + 1; z < edge; z++)
+  for (let x = -edge + 1; x < edge; x++) {
+    const k = (z + northEdge) * side + x + edge
+    const weight = MathUtils.smoothstep(margins[k], 1.5, 3.9)
+    if (!weight || !relief(x, z, margins[k])) continue
+    const i = 3 * k + 1
+    const average = (before[i - 3] + before[i + 3] + before[i - 3 * side] + before[i + 3 * side]) * 0.25
+    vertices[i] = MathUtils.lerp(before[i], average, 0.76 * weight)
+  }
 export function groundGeometry() {
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(vertices, 3))

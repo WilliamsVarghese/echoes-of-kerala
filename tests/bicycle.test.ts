@@ -15,7 +15,8 @@ import { waterside } from '../src/world/water.ts'
 import { landmarks } from '../src/world/landmarks.ts'
 import { dressTerrain } from '../src/world/details.ts'
 import { coastRoad } from '../src/world/regions/west.ts'
-import { bikeStand, deck, riverZ, spawn, spawnYaw } from '../src/world/plan.ts'
+import { height } from '../src/world/terrain.ts'
+import { bikeStand, ridgeLink, deck, riverZ, spawn, spawnYaw } from '../src/world/plan.ts'
 
 await RAPIER.init()
 const sim = new Simulation()
@@ -294,4 +295,33 @@ test('returning to spawn mid-ride restores parked collision, walking and jumping
   assert.ok(bike.canMount)
   const lateral = (sim.feet.x - bike.position.x) * c + (sim.feet.z - bike.position.z) * s
   assert.ok(lateral > 0.48, 'distance from parked bicycle centreline in metres ' + lateral)
+})
+test('a saved bicycle on regraded terrain can ride from Falls Ridge back to the temple loop', () => {
+  const [x, z] = ridgeLink[0]
+  sim.reset(x, z)
+  bike.restore([x, height(x, z) - 2, z], Math.PI, 0, true)
+  assert.ok(Math.abs(bike.position.y - height(x, z)) < 0.12)
+  rideTo(ridgeLink.slice(1))
+  use()
+  drive(120)
+  assert.equal(bike.mode, 'parked')
+})
+test('freewheeling responds to grade and the chase camera leaves manual pitch intact', () => {
+  mount()
+  bike.speed = 4
+  bike.pitch = -0.35
+  drive(1)
+  assert.ok(bike.speed > 4)
+  bike.pitch = 0.35
+  drive(1)
+  assert.ok(bike.speed < 4)
+  const rig = new FollowCamera()
+  const initial = rig.pitch
+  bike.pitch = 0.3
+  for (let i = 0; i < 60; i++) rig.update(sim, sim.feet, 1 / 60, bike)
+  assert.ok(rig.camera.position.y - sim.feet.y < 2.3)
+  assert.equal(rig.pitch, initial)
+  rig.orbit(0, 80)
+  for (let i = 0; i < 36; i++) rig.update(sim, sim.feet, 1 / 60, bike)
+  assert.ok(rig.camera.position.y - sim.feet.y > 3.3)
 })

@@ -1,5 +1,117 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Production performance review · 19 December 2026
+
+[Browser results, bundle sizes and reproduction steps](docs/PERFORMANCE.md) · [Raw frame intervals](docs/performance/iris-xe.json)
+
+Profiled the production game on Chrome, Edge and Firefox using the laptop’s one physical GPU, Intel Iris Xe. The first title draw accounted for 47% to 63% of initial startup. Total time to title ranged from 13.70 to 32.29 seconds, including world generation. The previous short garden sample did not establish sustained frame pacing. A CPU-only SwiftShader check ran at about 0.2 FPS.
+
+Added fixed startup marks and optional browser and bundle reports. The initial JS chunks total 3.93 MB raw or 1.33 MB with gzip. Rapier accounts for 62% of that gzip estimate. Physics and navigation initialize in parallel with asset loading. The review prioritizes the first draw, world setup and asset lifetime before considering a packaging change. No gameplay logic, save format, engine dependency or Vite warning threshold changed.
+
+## Phase 8 · Graphics overhaul · 19 December 2026
+
+[Arjun's Garden before](docs/screenshots/overhaul-before.png) · [Same camera after](docs/screenshots/overhaul-garden.png) · [Backwaters](docs/screenshots/overhaul-backwaters.png) · [Tea Hills](docs/screenshots/overhaul-tea.png) · [Upper Falls](docs/screenshots/overhaul-falls.png) · [Canopy Trail](docs/screenshots/overhaul-forest.png)
+
+### Art and gameplay
+
+- Started at the garden gate. Replaced the flat lawn and worn path with blended turf, gravel, dirt, rock and wet mud. The painted lane, bridge approaches, foundations and puzzle locations keep their original coordinates. Filtered the height field away from these sites so Rapier and rendering follow the same slopes. Extended the northern ridges and kept the horizon visible through layers of haze.
+- Extended the temple gate trim slightly beyond the red wall to prevent flicker. The houses share terracotta, timber and cracked plaster materials. The garden now has bed borders, periwinkles, ferns and lanterns. Door panels, glazed windows, furniture and small household objects add detail inside. Preserved door clearances and the painting interaction.
+- Instanced leaf clusters, coconut palms, banana plants, bamboo, tea shoots and ground cover use seeded variation, wind and distance limits. The river has rippled sky reflections, stones, reeds and floating plants. The waterfall has irregular rocks, ferns and spray.
+- Arjun and twelve villagers use original weighted GLBs with runtime joint controls. Arjun retains his clothing and backpack. His stride follows distance travelled, and gestures blend with the existing idle, jump, wake-up and cycling poses. The villagers still follow their Recast routes.
+- [Asset sources and licences](public/assets/MANIFEST.md) cover the local Poly Haven and ambientCG materials, sky and props. [Import instructions](public/assets/README.md) describe the existing glTF Transform and Meshoptimizer tools, including static Tripo exports. No Tripo art was supplied. The character rigs and most structures are project-built. No dependencies were added.
+
+### Rendering and performance
+
+Albedo uses sRGB. Normals and roughness use linear data in a second WebP sheet. Each of twelve layers has its own mip chain. HDR sky lighting complements the moving sun. Limiting the sky hotspot fixed glare on the riverbanks. ACES filmic tone mapping, anti-aliasing, soft shadows, ground occlusion and instanced contact shadows apply to the 3D scene. Ultra adds a graded HDR pass with highlight bloom when floating-point colour buffers are supported. The interface stays separate.
+
+Tested on Intel Iris Xe in Chrome WebGL 2 on Windows. The paired garden captures are at 08:03 in clear weather, with the default camera and a 1162 × 644 viewport. The earlier Balanced setting and current Medium use the same drawing resolution here. Low reduces resolution and draw distance. High and Ultra increase resolution and detail. Their results are from switching presets without moving the player, so the clock and nearby villagers advance slightly.
+
+| Garden sample | Draw buffer | Calls | Triangles | FPS | Median ms | p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before, Balanced | 1162 × 644 | 250 | 928,097 | 59.9 | 17 | 19 |
+| Low | 871 × 483 | 140 | 617,065 | 59.8 | 17 | 18 |
+| Medium | 1162 × 644 | 199 | 851,562 | 60.0 | 17 | 19 |
+| High | 1347 × 747 | 209 | 883,453 | 55.2 | 18 | 22 |
+| Ultra | 1464 × 811 | 210 | 883,455 | 44.1 | 23 | 26 |
+
+The garden used 20.4% fewer draw calls and 8.2% fewer submitted triangles at matching resolution. Medium is the starting point for this laptop. Low gives more headroom. The samples are short and frame pacing varies with browser scheduling.
+
+To repeat the measurement, run `npm.cmd run dev`, open `/?start=garden` on the printed local URL and wait until the garden is playing. Keep the camera still and DevTools undocked. In the browser console run the following command.
+
+```js
+await (await import('/scripts/measure-world.js')).measureWorld()
+```
+
+The [measurement script](scripts/measure-world.js) counts WebGL submissions including shadow passes and instances on frame 61. It calculates FPS from the sum of 120 animation frame intervals rounded to milliseconds. This explains small deviations around the display refresh rate. It restores the canvas methods afterward and stays out of the production bundle.
+
+| Medium view | Calls | Triangles | FPS | Median ms | p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home | 167 | 730,611 | 59.9 | 17 | 20 |
+| Backwaters | 172 | 674,911 | 59.7 | 17 | 20 |
+| Vellara Bridge | 152 | 617,240 | 59.8 | 17 | 19 |
+| Canopy Trail | 114 | 485,180 | 59.9 | 17 | 19 |
+| Upper Falls | 80 | 441,687 | 59.8 | 17 | 19 |
+| Tea Hills | 73 | 446,015 | 60.4 | 17 | 22 |
+| Lotus Temple | 121 | 506,861 | 60.0 | 17 | 20 |
+| Stone Hollow | 92 | 459,483 | 59.9 | 17 | 19 |
+
+Added near-field leaf clusters after inspecting the Tea Hills. In that view they increased submissions from 68 to 73 draws and from 378,965 to 446,015 triangles. The median remained 17 ms and p95 rose from 19 to 22 ms. Rechecking the garden and temple after this change showed unchanged draw and triangle counts. The repeat samples measured 59.0 and 58.5 FPS respectively.
+
+### Verification and limits
+
+- `npm.cmd run build` passed, including TypeScript and Meshopt packaging. Production Arjun went from 1,207,692 to 525,896 bytes. `npm.cmd test` passed **81 of 81 tests**. New assertions cover skinning and bone weights, nested static GLB materials and transforms, contact shadows and palm detail levels. In the sampled stance intervals the planted foot moved less than 12 mm at steady 3 and 6 m/s on level ground.
+- Used isolated Chrome profiles and development checkpoints for the opening, tutorial, bike ride, elder conversation, painting, hidden box, temple, inventory combination, seals, treasury and restored chart. Checked map pin persistence, audio controls, rain at night, [morning mist](docs/screenshots/overhaul-mist.png), [sunset](docs/screenshots/overhaul-temple.png), manual and automatic saves and recovery from a corrupt autosave. Continuous route coverage comes from the simulation tests. Production preview served all 17 GLBs and restored the saved objective after a reload.
+- The art still has stylized faces, trees and distant mountain silhouettes. Foliage switches detail at distance. Slopes, sharp turns and transitions can still cause foot drift or clipping. Water reflects the environment sky and uses moving normals. It does not mirror nearby objects. Occlusion combines baked texture detail, a ground map and character shadows.
+- Vite still flags large engine chunks and the physics library emits an initialization deprecation warning. Sustained frame pacing on the event hardware remains unverified.
+
+The following section records the earlier Phase 8 pass. Its timings, assets and test totals predate this overhaul.
+
+## Phase 8 · Visual quality and gameplay refinement
+
+[Garden](docs/screenshots/phase8-garden.png) · [Backwaters](docs/screenshots/phase8-backwaters.png) · [Temple](docs/screenshots/phase8-temple.png) · [Tea Hills](docs/screenshots/phase8-tea.png) · [Stone Hollow](docs/screenshots/phase8-chamber.png)
+
+### Changes to the playable world
+
+- The reference map places home in the southwest, the sea to the west, canals in the northwest, rice and the temple in the centre, tea to the north, the falls and cave to the northeast and ruins under eastern forest. Kept the existing region coordinates, doorways, bridge decks, NPC routes and puzzle triggers. Added a rideable fork from Falls Ridge at (31, −100) south to the eastern temple loop at (24, −81). The quest hint now explains the return route. The road mask leaves the garden entrance clear, follows the market bend and fades into the bridge ramps.
+- FastNoiseLite shapes the higher northern ridges away from the paths. Continuous hedges follow the plantation contours. The same generated leaf texture shades the canopy and tea. Mountain colours fade in layers while the western horizon stays open. Wind and current patterns break up the river surface. Upper Falls adds a single batch of drifting spray.
+- Timber trim, shutters, roof finials, weathered walls, houseboat panels, flower garlands and brass bells give each stop a clearer silhouette. Stone Hollow has an irregular rock passage, and a stepped lintel and vines frame the ruins. The new [nilavilakku](public/assets/README.md) uses an original Meshopt-compressed GLB with brass and emissive wicks. Nearby lamps share two instanced draws. The collectible retains its separate transform.
+- Arjun shifts weight into a turn, settles on landing and balances his head when cornering. Steering eases at speed. The bike coasts with slope, drag and rolling resistance. The camera looks ahead on bends and follows the incline, with manual orbit taking priority. Existing saves keep their schema. When terrain height changes, loading lifts a buried player and resamples the bicycle’s wheel contacts.
+- The renderer shares vertex data between 16 individually culled terrain patches. Each patch derives its own bounds from the height field. Distant palms use simpler fronds, and grass, rice, forest and shadows have distance limits. The gameplay simulation still uses the full terrain. No packages or external asset licences were added.
+
+### Regression and rendering checks
+
+Before editing, ran the 72 existing tests and an isolated headless Chrome playthrough on Windows. The continuous travel tests exercise the routes between quest locations. Chrome used development starts for the separate chapters and interaction checkpoints. The original captures showed repetitive tree crowns, simple shop fronts, unmarked dirt roads, a boxy cave and regular ripples on the water.
+
+After editing, `npm.cmd run build` and **77 of 77 tests** passed. The new checks cover the compressed lamp, painted lane alignment, terrain bounds and palm detail, a ride from a stale saved height along the ridge, freewheeling and camera pitch. Chrome exercised the title, wake-up, movement, sound controls, weather, manual and automatic saves, map pin, corrupt-autosave fallback, mounting and dismounting, Madhavan’s conversation, painting, box, temple, inventory combination, seals, treasury and restored chart. All browser tests used temporary profiles.
+
+Checked on 19 December 2026 using Chrome WebGL 2, Balanced at 1162 × 644, clear morning. For each `?start=` development view, counted the WebGL draws and submitted triangles including shadows on frame 13 of a 24-frame sample after loading. The last column gives the median requestAnimationFrame interval in milliseconds, rounded to whole milliseconds. Timing varies with browser scheduling.
+
+| View | Triangles before | Triangles after | Draws before → after | Median ms before → after |
+| --- | ---: | ---: | ---: | ---: |
+| `garden` | 1,133,940 | 928,097 | 256 → 250 | 24 → 16 |
+| `home` | 909,296 | 745,543 | 197 → 198 | 36 → 16 |
+| `market` | 871,068 | 644,041 | 211 → 207 | 25 → 17 |
+| `bridge` | 809,296 | 614,165 | 207 → 202 | 16 → 17 |
+| `backwaters` | 981,434 | 783,499 | 245 → 232 | 18 → 19 |
+| `tea` | 549,293 | 392,278 | 90 → 95 | 18 → 17 |
+| `falls` | 545,272 | 406,216 | 89 → 94 | 21 → 17 |
+| `temple` | 708,133 | 524,883 | 140 → 143 | 17 → 17 |
+| `chamber` | 576,652 | 466,718 | 98 → 106 | 17 → 17 |
+| `ruins` | 607,613 | 488,829 | 123 → 128 | 17 → 17 |
+| `fields` | 658,048 | 457,480 | 160 → 157 | 17 → 17 |
+| `coast` | 660,666 | 480,329 | 116 → 116 | 17 → 17 |
+| `forest` | 615,775 | 489,650 | 113 → 120 | 20 → 17 |
+
+The mean triangle count fell from 740,499 to 570,902 per sample (22.9% fewer). Average draw calls changed from 157.3 to 157.5. The chamber has extra draws for details. The backwaters took 1 ms longer in this sample. An earlier 24 ms median at Upper Falls fell to 17 ms in each of three repeat samples.
+
+Also checked the rice fields in rain on Performance, Vellara Bridge in mist on High, the temple at sunset and the garden at night. Blocking the lamp GLB still produced a playable temple with the built-in lamps. The packaged game served both GLBs and restored a save after reloading. In the final weather check, distant ridges now blend into mist and rain. Three longer 120-frame samples at Upper Falls each measured a 17 ms median frame interval, with 95th percentiles of 21, 19 and 19 ms.
+
+### Remaining work for GameNight ’27
+
+- Validate continuous play on the event machine at its display resolution, including a long ride through rain and sunset. These short headless samples cannot establish sustained FPS, input latency, thermal stability or speaker balance.
+- Arjun was the only supplied GLB. Buildings, bicycle, boats, most vegetation and villagers are still stylized procedural models. Tea rows and trees can repeat up close. The far ridges are scenery beyond the playable terrain. Check transitions between palm detail levels and foliage clearance when orbiting close to branches.
+- The build still reports large JavaScript chunks. Rapier emits its existing initialization deprecation warning during tests. Check cold load time on the venue network before the event.
+
 ## Phase 7 · Final polish
 
 Checked 19 December 2026 on Windows with Node 22 and Chrome WebGL 2. Both chapters run in the same world. The new title screen uses the bedroom camera. The game waits for input there, so leaving it open does not advance the clock, villagers or tutorial.
@@ -280,12 +392,12 @@ In Vite development, append `?start=backwaters` to the local address to inspect 
 - The surrounding ridges are scenery. The boundary limits travel to the test terrain. Grass, flowers, small stones and palm crowns are decorative. The camera can pass through leaves.
 - Arjun uses rigid articulated meshes and procedural animation. Steep ground can show small foot gaps while walking. The seated pose and interaction reach currently apply to the bicycle. The sunset painting and hidden box are interactive. Other furniture is decorative.
 - The bicycle uses a kinematic steering model with automatic balance. It has no simulated falls, suspension or independent wheel dynamics. Tight spaces can require reversing before getting off. Checkpoints record the parked position.
-- No frame-rate target has been measured across laptop GPUs. Profile shadows, resolution and foliage on lower-end hardware with the village crowd active. This build assumes desktop keyboard and mouse controls.
+- The [browser profile](docs/PERFORMANCE.md) covers one integrated laptop GPU and software rendering. The game assumes desktop keyboard and mouse controls.
 - The houses share a furniture kit and their upper roof rooms are exterior detail. The market vendors can talk. Trading is pending. The temple courtyard and colonnade are accessible. The cave puzzle and treasury unlock as Chapter 2 progresses.
 - Building collision uses simplified volumes. The camera can approach the character closely in doorways. Leaves can pass between the player and the camera. Water shading approximates flow and reflections.
 
 ### Pending work
 
-1. Profile frame times, memory use and startup on a wider range of GPUs and browsers. Review the large Three.js, Rapier and Recast bundles.
+1. Repeat the [production benchmark](docs/PERFORMANCE.md) on a second integrated GPU and a discrete GPU. Trace first-frame shader and upload costs on event hardware.
 2. Listen to the synthesized mix on speakers and headphones and refine regional ambience. Check rain coverage at complex eaves and review night visibility on dim displays.
 3. If players need portable saves, add an export and import flow with migrations for future formats.

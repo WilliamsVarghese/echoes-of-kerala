@@ -18,38 +18,35 @@ export function garden(scene: Scene, sim: Simulation) {
     for (const offset of [gate, end]) {
       b.box(0xffe9bd, s * offset, 0.64, 9.25, 0.48, 1.29, 0.49, true)
       b.box(0xa63a1d, s * offset, 1.33, 9.25, 0.62, 0.135, 0.62)
-      b.dome(gold, s * offset, 1.52, 9.25, 0.28, 0.32)
+      b.post(teak, s * offset, 1.46, 9.25, 0.36, 0.14)
+      b.cone(0x86311e, s * offset, 1.62, 9.25, 0.62, 0.24)
+      b.post(gold, s * offset, 1.76, 9.25, 0.062, 0.13)
+      for (let j = 0; j < 3; j++) b.box(wood, s * offset, 0.31 + j * 0.35, 9.502, 0.24, 0.025, 0.025)
     }
-    for (let j = 0; j < 15; j++) {
-      const u = x + (rand() - 0.5) * length,
-        v = 9.65 + rand() * 0.36,
-        h = 0.32 + rand() * 0.33
-      b.dome(j % 2 ? 0x44702b : 0x628b38, u, h, v, 0.47, 0.67, 0.44)
-      for (let k = 0; k < 7; k++) {
-        const a = rand() * 6.28
-        b.dome(
-          k % 3 ? 0x74a639 : 0x325d2a,
-          u + 0.2 * Math.sin(a),
-          h + 0.17 * rand(),
-          v + 0.21 * Math.cos(a),
-          0.19,
-          0.28,
-          0.23,
-        )
-        b.dome(
-          j % 3 ? (k % 2 ? 0xe23b56 : 0xfd7468) : 0xffbe31,
-          u + rand() * 0.31,
-          h + 0.19 + rand() * 0.23,
-          v + 0.17,
-          0.103,
-          0.09,
-        )
-      }
-    }
+    // A recessed stone planter beneath the instanced, wind-driven flower beds.
+    b.box(0x63523a, x, 0.051, 9.81, length, 0.103, 0.78)
+    for (let j = 0; j < length / 0.39; j++)
+      b.box(
+        j % 2 ? 0x945232 : 0x993d22,
+        s * (gate + 0.13 + j * 0.39),
+        0.096,
+        10.18,
+        0.37,
+        0.17,
+        0.12,
+        false,
+        rand() * 0.073,
+      )
     lamp(b, 2.46 * s, 0, 5.39, 1.29)
     b.collider(2.46 * s, 0.52, 5.39, 0.34, 1.1, 0.34)
     b.post(wood, s * 4.05, 2.59, 4.87, 0.04, 0.59)
-    b.dome(0xffce5a, s * 4.05, 2.29, 4.87, 0.36, 0.43)
+    b.post(0xffd88b, s * 4.05, 2.29, 4.87, 0.31, 0.37)
+    for (const y of [2.095, 2.465]) b.post(teak, s * 4.05, y, 4.87, 0.4, 0.048)
+    for (let j = 0; j < 8; j++) {
+      const a = (j * Math.PI) / 4
+      b.post(wood, s * 4.05 + 0.16 * Math.cos(a), 2.29, 4.87 + 0.16 * Math.sin(a), 0.018, 0.41)
+    }
+    b.post(gold, s * 4.05, 2.04, 4.87, 0.095, 0.083)
     b.cone(teak, s * 4.05, 2.56, 4.87, 0.57, 0.18)
   }
   for (let i = 0; i < 10; i++)

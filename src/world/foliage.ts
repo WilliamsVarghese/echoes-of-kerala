@@ -70,8 +70,8 @@ export function banana() {
       for (const side of [-1, 1]) {
         const t = k / 11,
           u = (k + 1) / 11
-        const width = (f: number) => side * (0.025 + 0.28 * Math.sin(Math.PI * f))
-        const corner = at(t + 0.012, width(t) * (0.8 + rng() * 0.22))
+        const width = (f: number) => side * (0.025 + 0.32 * Math.sin(Math.PI * f))
+        const corner = at(t + (k % 3 ? 0.004 : 0.024), width(t) * (0.8 + rng() * 0.22))
         mesh.triangle(at(t, 0), corner, at(u, 0), leaf, stem)
         mesh.triangle(at(u, 0), corner, at(u, width(u)), leaf, green)
       }
@@ -122,11 +122,14 @@ export function flower() {
   return mesh.finish()
 }
 
-// A low-poly trunk and feather-shaped crown for vertical collision landmarks.
-export function palm() {
+// A curved trunk and feather-shaped crown for vertical collision landmarks.
+export function palm(distant = false, horizon = false) {
+  const rng = randomSource(845)
+  // Independent of how many colour samples the two mesh resolutions use.
+  const shape = randomSource(914)
   const mesh = new Surface()
-  const rings = 32,
-    facets = 9
+  const rings = distant ? 6 : 15,
+    facets = distant ? 6 : 12
   function trunk(i: number, j: number) {
     const t = i / rings
     const v = point(
@@ -138,41 +141,82 @@ export function palm() {
     return v
   }
   for (let i = 0; i < rings; i++) {
-    const tint = new T.Color(0x99704e).multiplyScalar(0.72 + rng() * 0.38)
+    const tint = new T.Color(0x99704e).multiplyScalar(0.9 + rng() * 0.15)
     for (let j = 0; j < facets; j++) {
       const a = trunk(i, j),
         b = trunk(i, j + 1),
         c = trunk(i + 1, j + 1),
         d = trunk(i + 1, j)
-      const rim = tint.clone().multiplyScalar(0.68)
+      const rim = tint.clone().multiplyScalar(0.85)
       mesh.triangle(a, b, c, tint, rim)
       mesh.triangle(d, c, a, rim, tint)
     }
   }
   for (let i = 0; i < 16; i++) {
     const a = i * 2.4,
-      length = (2.45 + rng() * 1.36) * (1 - i * 0.016)
+      length = (2.45 + shape() * 1.36) * (1 - i * 0.016)
     const reach = 0.93 + i * 0.145
-    const bend = 2.45 + 0.7 * rng()
+    const bend = 2.45 + 0.7 * shape()
     const leafColor = new T.Color().lerpColors(new T.Color(0x28512e), new T.Color(0x9db737), i / 19)
     const coord = (t: number, w: number, sag: number): Point => {
       const p = point(a, t * length, 7.69 + reach * 1.6 * t - bend * t * t - sag, w)
       p[0] += 1.27
       return p
     }
-    const sections = 22
+    const sections = horizon ? 5 : distant ? 9 : 23
     for (let j = 0; j < sections; j++) {
       const t = j / sections,
         u = (j + 1) / sections
       const span = 0.11 + 0.5 * Math.sin(Math.PI * Math.pow(t, 0.8))
       const tint = leafColor.clone().multiplyScalar(0.73 + 0.45 * rng())
       for (const s of [-1, 1]) {
-        const tip = coord(t + 0.1, span * s, 0.12 + span * 0.5 + rng() * 0.11)
-        const inner = coord(t + 0.058, span * s * 0.94, 0.1 + span * 0.5)
+        const tip = coord(distant ? u + 0.046 : t + 0.084, span * s, 0.11 + span * 0.54 + rng() * 0.075)
+        const inner = coord(
+          horizon ? t + 0.044 : distant ? t + 0.064 : t + 0.053,
+          span * s * 0.94,
+          0.1 + span * 0.5,
+        )
         const root = coord(t, 0, 0),
           next = coord(u, 0, 0)
         mesh.triangle(root, next, tip, tint, leafColor)
         mesh.triangle(root, tip, inner, tint, leafColor)
+      }
+    }
+  }
+  return mesh.finish()
+}
+// A clump uses tapered segmented culms and pairs of narrow lanceolate leaves.
+export function bamboo() {
+  const mesh = new Surface(),
+    rand = randomSource(348)
+  for (let stem = 0; stem < 6; stem++) {
+    const a = stem * 2.4,
+      h = 3.6 + rand() * 3.1,
+      tilt = 0.52 + rand() * 0.66
+    const green = new T.Color().setHSL(0.208 + rand() * 0.04, 0.51, 0.32)
+    const tip = new T.Color(0x9da449)
+    const at = (t: number, turn = 0, r = 0): Point => [
+      Math.cos(a) * (0.13 + t * tilt) + r * Math.cos(turn),
+      h * t - 0.18,
+      Math.sin(a) * (0.13 + t * tilt) + r * Math.sin(turn),
+    ]
+    for (let j = 0; j < 10; j++) {
+      const t = j / 10,
+        u = t + 0.1
+      for (let i = 0; i < 5; i++) {
+        const b = i * 1.25664,
+          c = b + 1.25664
+        const r = 0.056 * (1 - 0.64 * t)
+        mesh.triangle(at(t, b, r), at(t, c, r), at(u, b, r * 0.94), green, tip)
+        mesh.triangle(at(u, b, r * 0.94), at(t, c, r), at(u, c, r * 0.94), green, tip)
+      }
+      if (j < 4) continue
+      const turn = a + j * 2.4
+      for (let i = 0; i < 11; i++) {
+        const v = i * 0.047,
+          base = at(u + v * 0.08, turn, v)
+        const end = at(u - 0.035 * rand(), turn + (i % 2 ? 0.47 : -0.47), v + 0.31)
+        mesh.triangle(base, at(u + v * 0.08 + 0.02, turn, v + 0.135), end, green, tip)
       }
     }
   }

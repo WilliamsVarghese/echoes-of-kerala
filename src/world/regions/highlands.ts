@@ -1,34 +1,65 @@
+import { canopyMaterial } from '../canopy.ts'
 import * as T from 'three'
+import { landscapeNoise } from '../../render/landscape.ts'
 import { Build } from '../build.ts'
 import { height, randomSource } from '../terrain.ts'
 import type { Simulation } from '../../physics/Simulation.ts'
-import { falls, teaLine } from './uplandsPlan.ts'
+import { falls, teaLine, teaRow } from './uplandsPlan.ts'
 
 // Distant rows follow the rise of the north ridge. The gap winds up between them.
 function tea(scene: T.Scene) {
   const random = randomSource(656)
-  const positions: T.Vector3[] = []
-  for (let i = 0; i < 17; i++) {
-    for (let x = -26; x <= 34; x += 1.13) {
-      const z = -111 - i * 2.99 + 3.16 * Math.sin(x * 0.125 + i * 0.115)
-      if (Math.abs(x - teaLine(z)) < 2.6) continue
-      positions.push(new T.Vector3(x, height(x, z) + 0.42, z))
-    }
+  // Pruned tea forms long contour hedges with a darker skirt, sunlit
+  // picking surface and a clear central route up the mountain.
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = []
+  const profile = [
+    [-0.88, -0.12, 0.36],
+    [-0.96, 0.58, 0.54],
+    [-0.69, 0.96, 0.96],
+    [0, 1.07, 1.09],
+    [0.7, 0.95, 0.92],
+    [0.95, 0.66, 0.64],
+    [0.89, -0.12, 0.31],
+  ]
+  function cap(first: number, end: boolean) {
+    for (let j = 1; j < profile.length - 1; j++)
+      indices.push(first, first + j + Number(!end), first + j + Number(end))
   }
-  const mesh = new T.InstancedMesh(
-    new T.DodecahedronGeometry(1),
-    new T.MeshLambertMaterial(),
-    positions.length,
-  )
-  const obj = new T.Object3D()
-  positions.forEach((p, i) => {
-    obj.position.copy(p)
-    obj.scale.set(0.95, 0.78 + 0.22 * random(), 0.85)
-    obj.rotation.y = random() * Math.PI
-    obj.updateMatrix()
-    mesh.setMatrixAt(i, obj.matrix)
-    mesh.setColorAt(i, new T.Color().setHSL(0.23 + 0.054 * random(), 0.57, 0.19 + 0.08 * random()))
-  })
+  for (let row = 0; row < 17; row++) {
+    const hue = 0.214 + 0.034 * random()
+    let connected = false
+    for (let x = -26; x <= 34; x += 0.65) {
+      const z = teaRow(row, x)
+      if (Math.abs(x - teaLine(z)) < 2.55) {
+        if (connected) cap(positions.length / 3 - profile.length, true)
+        connected = false
+        continue
+      }
+      if (!connected) cap(positions.length / 3, false)
+      const h = height(x, z) + 0.14 * random() - 0.09,
+        tint = new T.Color().setHSL(hue, 0.64, 0.28 + 0.043 * random())
+      for (const [j, [offset, y, shade]] of profile.entries()) {
+        const p = positions.length / 3
+        const oz = z + offset + 0.21 * (random() - 0.5)
+        positions.push(x, y < 0 ? Math.min(h, height(x, oz)) - 0.12 : h + y + 0.084 * random(), oz)
+        colors.push(tint.r * shade, tint.g * shade, tint.b * shade)
+        if (j && connected) {
+          const a = p - profile.length
+          indices.push(a - 1, a, p, p, p - 1, a - 1)
+        }
+      }
+      connected = true
+    }
+    if (connected) cap(positions.length / 3 - profile.length, true)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const mesh = new T.Mesh(geo, canopyMaterial(true))
   mesh.name = 'Tea Hills'
   mesh.castShadow = mesh.receiveShadow = true
   scene.add(mesh)
@@ -38,7 +69,8 @@ export function highlands(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
   const [x, z] = falls
   const base = height(x, z)
   const b = new Build(scene, sim, 'Cascade cliffs', x, z, 0, base)
-  const random = randomSource(7283)
+  const random = randomSource(7283),
+    stone = randomSource(987)
   for (let i = -4; i <= 4; i++) {
     const dx = i * 2.75
     const h = 13.2 + random() * 3 - Math.abs(i) * 1.36
@@ -53,15 +85,36 @@ export function highlands(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
           y = k * 1.84 + 0.27,
           z = dz + 2.14 + random()
         if (y > h) break
-        b.dome(k % 2 ? 0x585345 : 0x6d6859, x, y, z, 3.57 + random(), 2.97, 2.42)
-        b.dome(0x637533, x, y + 1.07, z + 0.32, 3.01, 0.69, 2.21)
+        const hRock = 2.22 + stone() * 1.95
+        b.dome(k % 2 ? 0x585345 : 0x6d6859, x, y, z, 3.57 + random(), hRock, 2.23 + stone() * 0.74)
+        if (stone() < 0.76)
+          b.dome(
+            0x637533,
+            x + stone() - 0.5,
+            y + hRock * 0.34,
+            z + 0.32,
+            1.63 + stone() * 1.47,
+            0.37 + stone() * 0.41,
+            1.88,
+          )
+        b.dome(
+          0x665d48,
+          x + 1.1 * stone() - 0.67,
+          y - 0.56,
+          z + 1.01,
+          0.78 + stone(),
+          0.92 + 1.23 * stone(),
+          0.74 + stone() * 0.55,
+        )
         if (k < 2) b.collider(x, y, z, 2.84, 2.17, 1.81)
         for (let l = 0; l < 6; l++) {
           const u = x + random() * 2 - 1
+          const length = random() * 1.43
+          if (stone() < 0.71) continue
           b.beam(
             l % 2 ? 0x356032 : 0x50783a,
             [u, y + 1.18, z + 0.94],
-            [u + 0.11, y + 0.71 - random() * 1.43, z + 1.24],
+            [u + 0.11, y + 0.71 - length, z + 1.24],
             0.071,
           )
         }
@@ -83,29 +136,70 @@ export function highlands(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
     b.dome(j % 2 ? 0xbcdad0 : 0xe2f7ef, x, 0.22 + random() * 0.39, z, 0.85, 0.46 + random() * 0.68, 0.81)
   }
   b.finish()
+  // Mist above the plunge pool. All droplets share one draw call.
+  const mist = new T.BufferGeometry()
+  const seeds = Float32Array.from({ length: 480 }, () => random())
+  mist.setAttribute('position', new T.BufferAttribute(seeds, 3))
+  const spray = new T.Points(
+    mist,
+    new T.ShaderMaterial({
+      uniforms: { time: clock },
+      depthWrite: false,
+      transparent: true,
+      vertexShader: `
+     uniform float time;
+     varying float fade;
+     void main(){
+       float t=fract(position.y+time*(.32+.27*position.z));
+       vec3 p=vec3((position.x-.5)*(6.+4.*t),.35+2.7*t,3.8+1.92*position.z+1.4*t);
+       vec4 mv=modelViewMatrix*vec4(p,1.);
+       fade=.39*sin(3.14159*t)*(1.-smoothstep(22.,60.,-mv.z));
+       gl_Position=projectionMatrix*mv;
+       gl_PointSize=clamp((260.+680.*t)/max(1.,-mv.z),1.,96.);
+     }`,
+      fragmentShader: `varying float fade; void main(){
+      float v=1.-smoothstep(.0,.5,length(gl_PointCoord-.5));
+      gl_FragColor=vec4(.83,.96,.97,v*v*fade);
+    }`,
+    }),
+  )
+  spray.position.set(x, base, z)
+  mist.boundingSphere = new T.Sphere(new T.Vector3(0, 2, 5), 7)
+  scene.add(spray)
   // Each ribbon accelerates out from the rock lip. Shader streaks move down the ribbons.
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
     fog: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), timer: clock },
+    uniforms: {
+      ...T.UniformsUtils.clone(T.UniformsLib.fog),
+      timer: clock,
+      noiseMap: { value: landscapeNoise },
+    },
     vertexShader: `
+      uniform float timer;
       varying vec2 flow;
       #include <fog_pars_vertex>
       void main(){
         flow=uv;
-        vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+        vec3 sheet=position;
+        sheet.z+=.07*sin(uv.x*16.+uv.y*13.+timer*8.);
+        vec4 mvPosition=modelViewMatrix*vec4(sheet,1.);
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: `
+      uniform sampler2D noiseMap;
       uniform float timer;
       varying vec2 flow;
       #include <fog_pars_fragment>
       void main(){
-        float u=flow.x*68.;
-        float t=flow.y*46.+timer*15.;
-        float spray=.5+.22*sin(t+3.*sin(u))+.17*sin(t*2.3+u*3.)+.12*sin(u*6.);
-        gl_FragColor=vec4(mix(vec3(.08,.32,.34),vec3(.98,1.,.98),spray+.12),1.);
+        float t=flow.y+timer*.67;
+        vec2 uv=vec2(flow.x*.122+.0016*sin(flow.y*22.+timer),t*.065);
+        float r=texture2D(noiseMap,uv).r;
+        float fine=texture2D(noiseMap,uv*vec2(3.15,1.6)+.005*r).r;
+        float froth=1.-smoothstep(0.,.24,flow.y);
+        float spray=smoothstep(.17,.89,.63*r+.32*fine+.18*froth);
+        gl_FragColor=vec4(mix(vec3(.083,.295,.315),vec3(.74,.89,.92),spray),1.);
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,

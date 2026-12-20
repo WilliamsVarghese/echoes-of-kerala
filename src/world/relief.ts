@@ -76,6 +76,12 @@ export function createRelief(seed = terrainSeed) {
     const low = rolling.GetNoise(x, z) * (0.54 + 1.44 * wild)
     const rock = (ridges.GetNoise(x, z) + 0.22) * (north * 2.65 + east * 1.46)
     const small = detail.GetNoise(x, z) * (0.09 + wild * 0.21)
-    return blend * (low + rock + small)
+    // Break up the northern skyline without cutting through the tea paths,
+    // viewpoint, waterfall basin or existing foundations.
+    const escarpment = smooth(-z, 132, 172) * smooth(Math.abs(x - 4), 15, 47)
+    const peak = escarpment * (11 + 10 * ridges.GetNoise(x * 1.14, z * 0.74))
+    const foothill =
+      smooth(-z, 87, 134) * smooth(x, 16, 72) * (1.6 + 1.3 * Math.cos(x * 0.077 + z * 0.13))
+    return blend * (low + rock + small + peak + foothill)
   }
 }

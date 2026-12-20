@@ -60,6 +60,14 @@ export function kettuvallam(scene: Scene, sim: Simulation, x: number, z: number,
     b.box(0xd9873d, s * 0.98, 1.01, 3.72, 0.59, 0.5, 1.14)
     b.box(0xf9ebba, s * 0.98, 1.3, 3.72, 0.61, 0.12, 1.19)
   }
+  for (const end of [-4.23, 2.99]) {
+    const s = Math.sign(end)
+    for (let j = -1; j <= 1; j++) {
+      b.box(teak, j * 0.91, 1.76, end + s * 0.04, 0.78, 1.55, 0.09)
+      b.box(0x124142, j * 0.91, 1.78, end + s * 0.11, 0.61, 1.21, 0.06)
+      for (const y of [1.4, 1.78, 2.16]) b.box(gold, j * 0.91, y, end + s * 0.15, 0.62, 0.038, 0.05)
+    }
+  }
   // Curved coir roof with bamboo hoops, shaded seams and a separate forward awning.
   function arch(a: number, z: number): XYZ {
     return [1.91 * Math.cos(a), 2.46 + 1.23 * Math.sin(a), z]

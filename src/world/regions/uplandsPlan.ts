@@ -1,6 +1,9 @@
 import type { Point } from '../plan.ts'
 export const falls: Point = [71, -119]
 export const teaLine = (z: number) => 4 + 8 * Math.sin(0.121 * z)
+// Keep the near leaf clusters and the underlying hedge on the same contour.
+export const teaRow = (row: number, x: number) =>
+  -111 - row * 2.99 + 3.16 * Math.sin(x * 0.125 + row * 0.115)
 // Start behind the temple and follow the gap in the planted rows. A contour
 // path skirts the north side of the cave to reach the waterfall clearing.
 export const teaApproach: Point[] = [

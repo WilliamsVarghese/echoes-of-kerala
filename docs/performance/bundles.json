@@ -1,0 +1,69 @@
+{
+  "rows": [
+    {
+      "name": "index-BUxPxdOC.js",
+      "initial": true,
+      "bytes": 307010,
+      "gzip": 115400,
+      "brotli": 108112,
+      "wasm": []
+    },
+    {
+      "name": "navigation-C4C1VDLd.js",
+      "initial": true,
+      "bytes": 767589,
+      "gzip": 228633,
+      "brotli": 203524,
+      "wasm": [
+        {
+          "encoded": 453464,
+          "bytes": 340097,
+          "gzip": 131914,
+          "brotli": 119216
+        }
+      ]
+    },
+    {
+      "name": "physics-DD3n_w3i.js",
+      "initial": true,
+      "bytes": 2216108,
+      "gzip": 825614,
+      "brotli": 704526,
+      "wasm": [
+        {
+          "encoded": 2073436,
+          "bytes": 1555075,
+          "gzip": 582117,
+          "brotli": 500923
+        }
+      ]
+    },
+    {
+      "name": "three-Bp_RH8-j.js",
+      "initial": true,
+      "bytes": 635329,
+      "gzip": 164249,
+      "brotli": 149250,
+      "wasm": []
+    }
+  ],
+  "total": {
+    "bytes": 3926036,
+    "gzip": 1333896,
+    "brotli": 1165412
+  },
+  "assets": {
+    ".glb": {
+      "count": 17,
+      "bytes": 4558316
+    },
+    ".webp": {
+      "count": 3,
+      "bytes": 2543028
+    },
+    ".hdr": {
+      "count": 1,
+      "bytes": 1435119
+    }
+  }
+}

@@ -165,7 +165,7 @@ export class TreasureHunt {
       return {
         title: this.illuminated ? 'Read the four marks' : 'Light the carved diamond',
         help: 'Enter Stone Hollow · J for clues',
-        hint: 'Enter the cave from the south. Shine the reflecting lamp at its far wall. The leaf assigns a symbol to each group of cuts.',
+        hint: 'From the falls, head west and take the south fork to the temple loop. Approach the cave from the south. Shine the reflecting lamp at its far wall. Match the cuts to the symbols on the leaf.',
         target:
           Math.abs(this.sim.feet.x - cave[0]) < 4 && this.sim.feet.z < cave[1] + 1
             ? sites.tablet
