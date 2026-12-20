@@ -6,6 +6,32 @@ import { Build, roof, column, wood, teak, stone, gold, lamp } from './build.ts'
 import { cave, temple, ruin } from './plan.ts'
 import { height, randomSource } from './terrain.ts'
 
+// Low relief cut into a single batched wall face. Visual only, the wall
+// and gate panels still define camera and walking collision.
+function rosette(b: Build, x: number, y: number, z: number, r: number, brass: boolean) {
+  const rim = brass ? 0xb58032 : 0x665948,
+    lit = brass ? 0xdea555 : 0x988971
+  if (!brass) b.tiles(10)
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5
+    const at = (theta: number, radius: number, h: number): [number, number, number] => [
+      x + r * radius * Math.cos(theta),
+      y + r * radius * Math.sin(theta),
+      z + h,
+    ]
+    const foot = at(a, 0.06, 0.012),
+      tip = at(a, 1, 0.019),
+      apex = at(a, 0.59, 0.054)
+    for (const sign of [-1, 1]) {
+      const flank = at(a + sign * 0.29, 0.61, 0)
+      b.face(sign > 0 ? lit : rim, apex, flank, foot)
+      b.face(sign > 0 ? rim : lit, apex, flank, tip)
+    }
+  }
+  b.dome(lit, x, y, z + 0.034, 0.41 * r, 0.41 * r, 0.083)
+  b.tiles(0)
+}
+
 function shrine(b: Build) {
   const ivory = 0xffdfac,
     red = 0xa6321e
@@ -18,7 +44,7 @@ function shrine(b: Build) {
     b.box(wood, s * 0.85, 1.7, 4.15, 1.68, 3.43, 0.23)
     for (let k = 0; k < 5; k++) {
       b.box(teak, s * 0.85, 0.36 + k * 0.63, 4.287, 1.5, 0.49, 0.07)
-      b.dome(gold, s * 0.85, 0.36 + k * 0.63, 4.35, 0.18, 0.18)
+      rosette(b, s * 0.85, 0.36 + k * 0.63, 4.325, 0.216, true)
     }
     b.box(gold, s * 1.83, 1.76, 4.3, 0.14, 3.52, 0.23)
     b.box(red, s * 3.51, 2.46, 4.06, 2.06, 1.84, 0.12)
@@ -127,10 +153,13 @@ function courtyard(b: Build) {
     b.box(0x607136, s * 4.12, 2.39, 0, 0.47, 0.14, 7.12)
     b.box(0x884831, s * 3, 1.05, 3.46, 2.36, 2.1, 0.42, true)
     b.box(stone, s * 1.93, 1.54, 3.46, 0.5, 3.08, 0.5, true)
+    for (let j = 0; j < 4; j++) rosette(b, s * 1.93, 0.51 + j * 0.57, 3.716, 0.213, false)
     // Stepped laterite cornice and vine-covered joints frame the seal.
     for (let i = 0; i < 5; i++) {
       const y = 0.27 + i * 0.42
+      b.tiles(10)
       b.box(i % 2 ? 0x87482f : 0x753f2a, 3.12 * s, y, 3.68, 1.75, 0.392, 0.1)
+      b.tiles(0)
       b.box(0x40402e, (2.73 + 0.65 * (i % 2)) * s, y, 3.74, 0.027, 0.38, 0.03)
     }
     for (let k = 0; k < 3; k++)

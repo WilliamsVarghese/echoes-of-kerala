@@ -49,8 +49,27 @@ export function garden(scene: Scene, sim: Simulation) {
     b.post(gold, s * 4.05, 2.04, 4.87, 0.095, 0.083)
     b.cone(teak, s * 4.05, 2.56, 4.87, 0.57, 0.18)
   }
-  for (let i = 0; i < 10; i++)
-    b.box(i % 2 ? 0xc68c62 : 0xc88356, 0, 0.006, 5.43 + i * 0.51, 2.37, 0.02, 0.48)
+  // Worn laterite pavers set into dark joints with an uneven edge.
+  b.tiles(10)
+  b.box(0x553c2a, 0, 0.001, 7.72, 2.22, 0.014, 5.03)
+  for (let i = 0; i < 10; i++) {
+    const split = (rand() - 0.5) * 0.53
+    for (const side of [-1, 1]) {
+      const width = 1.15 + rand() * 0.057 - split * side
+      b.box(
+        i % 3 === 0 ? 0xb17551 : 0xa86e49,
+        split + side * (0.015 + width * 0.5),
+        0.008,
+        5.43 + i * 0.51,
+        width,
+        0.029 + rand() * 0.008,
+        0.485,
+        false,
+        (rand() - 0.5) * 0.012,
+      )
+    }
+  }
+  b.tiles(0)
   // The side wall borders the palm garden.
   b.box(0xf3ddae, -6.5, 0.39, 2.5, 0.29, 0.78, 13.5, true)
   b.box(0x994629, -6.5, 0.81, 2.5, 0.39, 0.12, 13.5)

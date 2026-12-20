@@ -167,6 +167,7 @@ export class Build {
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.computeVertexNormals()
     const finish = new Float32Array(this.positions.length)
+    const elevation = new Float32Array(g.attributes.position.count)
     const inv = this.frame.clone().invert(),
       n = new T.Vector3()
     for (let i = 0; i < this.surface.length; i++) {
@@ -177,6 +178,7 @@ export class Build {
       const xFace = Math.abs(n.x) > Math.abs(n.z)
       for (let j = 3 * i; j < 3 * i + 3; j++) {
         const p = point.fromBufferAttribute(g.attributes.position, j).applyMatrix4(inv)
+        elevation[j] = p.y
         let u = xFace ? p.z : p.x,
           v = -p.y
         if (roof) v = (xFace ? p.x : p.z) * Math.sign(xFace ? n.x : n.z)
@@ -190,6 +192,7 @@ export class Build {
         finish[j * 3 + 2] = layer
       }
     }
+    g.setAttribute('wallHeight', new T.BufferAttribute(elevation, 1))
     g.setAttribute('finishUV', new T.BufferAttribute(finish, 3))
     // Keep the silhouette in the first index range. Drop fittings, flower
     // pots and other small parts at a distance, without changing colliders.
@@ -255,6 +258,16 @@ export function roof(
     if (k % 2) b.face(shade, low, right, r)
     else b.face(shade, low, right, s, r)
     b.tiles(0)
+    // Rows of overlapping eaves catch the light along the silhouette.
+    const count = Math.max(3, Math.round((k % 2 ? w - 2 * ridge : d) / 0.68))
+    for (let j = 0; j < count; j++) {
+      const t = j / count,
+        inset = 0.025 * (1 - t)
+      const left = lerp(low, r, t, inset),
+        rightEdge = lerp(right, s, t, inset)
+      b.face(0x582617, left, rightEdge, lerp(right, s, t), lerp(low, r, t))
+      b.face(0xb66539, left, rightEdge, lerp(right, s, t + 0.012), lerp(low, r, t + 0.012))
+    }
     b.face(0x7e2c19, a, f, right, low)
     b.beam(0xd36739, a, r, 0.17)
   }

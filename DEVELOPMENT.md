@@ -1,5 +1,18 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Phase 8 · Vellara cinematic pass · 20 December 2026
+
+[Five before-and-after comparisons](docs/visual-comparison.html?pass=cinematic) · [Measurements, test method and remaining issues](docs/CINEMATIC.md) · [Asset manifest](public/assets/MANIFEST.md)
+
+Work on `codex/vellara-cinematic` began from `e02beea`. The lane and garden were captured first. Subsequent checks covered the backwaters, tea hills, temple, falls and ruins. Use `?start=concept` on the Vite development server for the 19 m bicycle view or `?fixedSun&start=concept` to freeze the climate at 08:37. Development previews disable progress saves.
+
+- Updated all 13 actor GLBs with fitted head and hand surfaces, new portrait details and revised clothing. Added a reach gesture to story and treasure interactions. Kept the existing skeletons, story data, controls and bike poses. Distant residents load after the first draw.
+- Added layered planting, worn paving, hibiscus, roots, leaf litter, weathered building surfaces, temple relief, fine tea shoots, wet stone, animated water slopes and spray. Leaf litter, roots and hibiscus now draw only nearby instances. A cycling check caught ferns growing in the asphalt. The road mask now excludes them.
+- Added six advanced graphics overrides and optional screen-space ambient occlusion. Legacy preferences and portable progress remain compatible. No dependency changes.
+- Production build and 89 tests passed. Chrome checks covered the opening, cycling, dialogue, discovery, Chapter II checkpoints, weather, preset switching, save recovery and portable saves. All 19 GLBs loaded in production. The comparison viewer passed five image-pair checks, keyboard adjustment and mobile layout.
+
+Medium averaged 37.3 FPS in the lane and 47.6 FPS at the garden on Iris Xe at 1162 × 644. Ultra fell to 20.8 FPS in the garden. Use Medium or Low here. The game still has stylized characters and procedural scenery. See the measurement notes for the remaining differences from the reference.
+
 ## Phase 8 · Vellara landscape and character pass · 20 December 2026
 
 [Compare six camera positions](docs/visual-comparison.html) · [Frame times, draw calls, GPU memory and limitations](docs/LANDSCAPE.md) · [Asset sources and adaptations](public/assets/MANIFEST.md)

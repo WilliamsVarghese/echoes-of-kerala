@@ -1,3 +1,4 @@
+import { graphics } from './graphics.ts'
 import { contactMap, groundOcclusion } from './occlusion.ts'
 import { palette, surfaceShader } from './palette.ts'
 import { laneMask } from '../world/surfaces.ts'
@@ -360,7 +361,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   sun.shadow.bias = -0.00022
   scene.add(sun, sun.target)
   const moon = new T.Color(0x9abefa),
-    day = new T.Color(0xffe1b1),
+    day = new T.Color(0xffe5bd),
     gold = new T.Color(0xffa462)
   const night = new T.Color(0x233858),
     mist = scene.fog.color.clone(),
@@ -389,8 +390,8 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
       .copy(day)
       .lerp(gold, warm)
       .lerp(moon, 1 - daylight)
-    sun.intensity = (0.31 + 3.12 * daylight) * (1 - 0.72 * overcast)
-    ambient.intensity = (0.41 + 0.59 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
+    sun.intensity = (0.31 + 3.22 * daylight) * (1 - 0.72 * overcast)
+    ambient.intensity = (0.41 + 0.52 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
     ambient.color.setRGB(0.49 + 0.27 * daylight, 0.65 + 0.25 * daylight, 1 - 0.12 * warm)
     lantern.position.copy(center)
     lantern.position.y += 2.35
@@ -402,12 +403,13 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
       .lerp(haze, warm)
       .lerp(storm, overcast)
       .lerp(night, 1 - daylight)
-    air.density = 0.0076 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
-    const shadowSize = palette.fidelity.value >= 2 ? 2048 : 1280
+    air.density = 0.0086 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
+    const shadowSize = graphics(palette.fidelity.value).shadows || 1280
     if (sun.shadow.mapSize.width !== shadowSize) {
       sun.shadow.mapSize.setScalar(shadowSize)
       sun.shadow.map?.dispose()
       sun.shadow.map = null
+      sun.shadow.needsUpdate = true
     }
     const unit = 46 / sun.shadow.mapSize.width
     const focus = sun.target.position.copy(center).divideScalar(unit).round().multiplyScalar(unit)

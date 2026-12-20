@@ -76,10 +76,17 @@ function house(b: Build, p: Plot, i: number) {
   const w = p.w / 2,
     d = p.d / 2
   const wall = (x: number, z: number, dx: number, dz: number) => {
+    b.tiles(5)
     b.box(p.paint, x, 1.55, z, dx, 3.1, dz, true)
+    b.tiles(0)
     b.box(i % 3 === 0 ? 0x993d22 : p.trim, x, 0.24, z, dx + 0.036, 0.48, dz + 0.036)
     b.box(wood, x, 0.55, z, dx + 0.049, 0.07, dz + 0.049)
   }
+  // Fired clay water vessel and brass cup on the existing desk.
+  b.dome(0x864527, w - 1.03, 1.044, 1.23 - d, 0.29, 0.33)
+  b.post(0x704026, w - 1.03, 1.207, 1.23 - d, 0.137, 0.089)
+  b.post(0x472319, w - 1.03, 1.248, 1.23 - d, 0.171, 0.024)
+  b.post(gold, w - 1.32, 0.958, 1.34 - d, 0.111, 0.157)
   const opening = 1.12
   b.box(0x945232, 0, -0.082, 0.91, p.w + 0.54, 0.18, p.d + 2.23)
   wall(0, -d, p.w, 0.18)
@@ -108,8 +115,23 @@ function house(b: Build, p: Plot, i: number) {
       for (let j = -1; j <= 1; j++)
         b.box(wood, x + k * 1.07, 1.65 + j * 0.52, d + 0.246, 0.42, 0.038, 0.045)
       b.box(teak, s * (w + 0.11), 1.71, k * d * 0.47, 0.06, 1.48, 1.65)
+      b.tiles(6)
+      b.box(wood, s * (w + 0.22), 1.71, k * d * 0.47, 0.095, 1.44, 0.08)
+      for (const rail of [-1, 1]) {
+        b.box(wood, s * (w + 0.2), 1.71 + rail * 0.73, k * d * 0.47, 0.22, 0.095, 1.8)
+        b.box(teak, s * (w + 0.19), 1.71, k * d * 0.47 + rail * 0.793, 0.14, 1.51, 0.09)
+      }
       for (let j = -3; j <= 3; j++)
-        b.box(p.trim, s * (w + 0.16), 1.71 + j * 0.18, k * d * 0.47, 0.07, 0.118, 1.5)
+        b.box(
+          i === 0 ? 0x245050 : p.trim,
+          s * (w + 0.16),
+          1.71 + j * 0.18,
+          k * d * 0.47,
+          0.088,
+          0.128,
+          1.5,
+        )
+      b.tiles(0)
     }
     b.box(wood, s * opening, 1.32, d, 0.15, 2.64, 0.32)
     b.box(teak, s * (opening - 0.075), 1.3, d - 0.54, 0.092, 2.58, 1.1, true)

@@ -80,6 +80,12 @@ export function fabric(part: T.Mesh) {
      textile.xy=mix(textile.xy,vec2(.5),skin*.95);
      textile.b=mix(textile.b,.66,skin);
      textile.b=mix(textile.b,.50,hair);
+     float wear=sampleColor(weave*7.3,9.).r;
+     diffuseColor.rgb*=mix(1.,.78+3.22*wear,pack);
+     textile.xy=mix(textile.xy,sampleDetail(weave*5.,9.).rg,pack);
+     textile.b=mix(textile.b,.53+.12*wear,pack);
+     float twill=sin(280.*weave.x-131.*weave.y)*sin(233.*weave.y);
+     diffuseColor.rgb*=1.+.061*twill*(1.-leather);
    }
   `,
         )

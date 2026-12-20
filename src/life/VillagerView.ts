@@ -6,7 +6,10 @@ import { Group, MathUtils, type Vector3 } from 'three'
 import { joint } from '../player/joint.ts'
 import type { Walker } from './VillageLife.ts'
 
-export function residentRig(w: { person: Resident; index: number }) {
+export function residentRig(
+  w: { person: Resident; index: number },
+  detail?: typeof import('../../scripts/portrait.ts').portrait,
+) {
   const root = new Group()
   const { shirt, cloth, style, name } = w.person
   const sari = style === 'sari',
@@ -30,7 +33,7 @@ export function residentRig(w: { person: Resident; index: number }) {
     [0.485, 0.23, 0.125],
     [0.54, 0.115, 0.077],
   )
-  chest.piece(skin, 0, 0.56, 0, 0.078, 0.12, 0.075, true)
+  chest.piece(skin, 0, 0.56, 0, 0.063, 0.108, 0.064, true)
   chest.form(cloth, [-0.33, 0.213, 0.166], [-0.11, 0.207, 0.151], [0.07, 0.191, 0.146])
   chest.form(sari ? shirt : gold, [-0.313, 0.215, 0.167], [-0.29, 0.217, 0.17])
   if (sari) {
@@ -91,62 +94,65 @@ export function residentRig(w: { person: Resident; index: number }) {
   }
   chest.finish()
   const head = joint(chest.pivot, 'head', 0, 0.578, 0)
-  const h = head.piece
-  head.form(
-    skin,
-    [-0.019, 0.069, 0.089, -0.051],
-    [0.028, 0.109, 0.123, -0.032],
-    [0.096, 0.141, 0.154, -0.009],
-    [0.163, 0.144, 0.152],
-    [0.22, 0.137, 0.147],
-    [0.298, 0.101, 0.12],
-    [0.32, 0.023, 0.04],
-  )
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.4
-    h(
-      hair,
-      0.11 * Math.cos(a),
-      0.268 + 0.018 * Math.sin(3 * a),
-      0.025 + 0.104 * Math.sin(a),
-      0.062,
-      0.057,
-      0.071,
-      true,
-      a * 0.15,
-      0.41,
+  if (detail) detail.head(head, skin, hair, w.index, sari, elder)
+  else {
+    const h = head.piece
+    head.form(
+      skin,
+      [-0.019, 0.069, 0.089, -0.051],
+      [0.028, 0.109, 0.123, -0.032],
+      [0.096, 0.141, 0.154, -0.009],
+      [0.163, 0.144, 0.152],
+      [0.22, 0.137, 0.147],
+      [0.298, 0.101, 0.12],
+      [0.32, 0.023, 0.04],
     )
-  }
-  h(skin, 0, 0.095, -0.165, 0.023, 0.03, 0.026, true)
-  h(0x53251b, 0, 0.039, -0.155, 0.055, 0.012, 0.012)
-  h(hair, 0, 0.2, 0.052, 0.164, 0.146, 0.133, true)
-  h(hair, 0, 0.263, -0.016, 0.162, 0.092, 0.153, true)
-  if (sari) {
-    h(hair, 0, 0.138, 0.18, 0.112, 0.108, 0.104, true)
-    for (let k = 0; k < 7; k++)
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4
       h(
-        0xffebbb,
-        0.105 * Math.cos(k * 0.5),
-        0.151 + 0.101 * Math.sin(k * 0.5),
-        0.19,
-        0.03,
-        0.029,
-        0.026,
+        hair,
+        0.11 * Math.cos(a),
+        0.268 + 0.018 * Math.sin(3 * a),
+        0.025 + 0.104 * Math.sin(a),
+        0.062,
+        0.057,
+        0.071,
         true,
+        a * 0.15,
+        0.41,
       )
-    h(0xae241d, 0, 0.178, -0.16, 0.012, 0.013, 0.009, true)
-  } else h(hair, 0, 0.068, -0.162, 0.075, 0.017, 0.016, true)
-  if (elder) h(hair, 0, 0.008, -0.093, 0.108, 0.062, 0.085, true)
-  for (const s of [-1, 1]) {
-    h(skin, s * 0.15, 0.103, 0.004, 0.027, 0.044, 0.026, true)
-    h(0xffebca, s * 0.058, 0.119, -0.154, 0.032, 0.018, 0.012, true)
-    h(0x271818, s * 0.057, 0.119, -0.165, 0.013, 0.016, 0.008, true)
-    h(hair, s * 0.06, 0.151, -0.157, 0.068, 0.012, 0.014, false, s * 0.08)
-    if (sari) h(gold, s * 0.151, 0.059, 0, 0.019, 0.027, 0.02, true)
-    if (elder) {
-      h(0x5a4031, s * 0.083, 0.141, -0.174, 0.151, 0.009, 0.015)
-      h(0x5a4031, s * 0.065, 0.092, -0.174, 0.099, 0.007, 0.01)
-      for (const x of [0.017, 0.114]) h(0x5a4031, s * x, 0.116, -0.173, 0.008, 0.052, 0.01)
+    }
+    h(skin, 0, 0.095, -0.165, 0.023, 0.03, 0.026, true)
+    h(0x53251b, 0, 0.039, -0.155, 0.055, 0.012, 0.012)
+    h(hair, 0, 0.2, 0.052, 0.164, 0.146, 0.133, true)
+    h(hair, 0, 0.263, -0.016, 0.162, 0.092, 0.153, true)
+    if (sari) {
+      h(hair, 0, 0.138, 0.18, 0.112, 0.108, 0.104, true)
+      for (let k = 0; k < 7; k++)
+        h(
+          0xffebbb,
+          0.105 * Math.cos(k * 0.5),
+          0.151 + 0.101 * Math.sin(k * 0.5),
+          0.19,
+          0.03,
+          0.029,
+          0.026,
+          true,
+        )
+      h(0xae241d, 0, 0.178, -0.16, 0.012, 0.013, 0.009, true)
+    } else h(hair, 0, 0.068, -0.162, 0.075, 0.017, 0.016, true)
+    if (elder) h(hair, 0, 0.008, -0.093, 0.108, 0.062, 0.085, true)
+    for (const s of [-1, 1]) {
+      h(skin, s * 0.15, 0.103, 0.004, 0.027, 0.044, 0.026, true)
+      h(0xffebca, s * 0.058, 0.119, -0.154, 0.032, 0.018, 0.012, true)
+      h(0x271818, s * 0.057, 0.119, -0.165, 0.013, 0.016, 0.008, true)
+      h(hair, s * 0.06, 0.151, -0.157, 0.068, 0.012, 0.014, false, s * 0.08)
+      if (sari) h(gold, s * 0.151, 0.059, 0, 0.019, 0.027, 0.02, true)
+      if (elder) {
+        h(0x5a4031, s * 0.083, 0.141, -0.174, 0.151, 0.009, 0.015)
+        h(0x5a4031, s * 0.065, 0.092, -0.174, 0.099, 0.007, 0.01)
+        for (const x of [0.017, 0.114]) h(0x5a4031, s * x, 0.116, -0.173, 0.008, 0.052, 0.01)
+      }
     }
   }
   if (style === 'lungi') {
@@ -168,8 +174,9 @@ export function residentRig(w: { person: Resident; index: number }) {
     arm.form(shirt, [-0.193, 0.079, 0.079], [-0.026, 0.084, 0.089], [0.04, 0.059, 0.055])
     arm.finish()
     const elbow = joint(arm.pivot, 'elbow' + suffix, 0, -0.303, 0)
-    elbow.piece(skin, 0, -0.125, 0, 0.053, 0.162, 0.054, true)
-    elbow.piece(skin, 0, -0.298, -0.01, 0.048, 0.071, 0.055, true)
+    elbow.piece(skin, 0, -0.125, 0, 0.047, 0.163, 0.046, true)
+    if (detail) detail.hand(elbow, skin, s)
+    else elbow.piece(skin, 0, -0.298, -0.01, 0.048, 0.071, 0.055, true)
     if (sari) elbow.form(gold, [-0.245, 0.049, 0.049], [-0.217, 0.049, 0.049])
     elbow.finish()
     const hip = joint(pelvis, 'hip' + suffix, s * 0.098, 0.813, 0)

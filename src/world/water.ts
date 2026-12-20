@@ -1,3 +1,5 @@
+import { waveNormals } from '../render/ripples.ts'
+import { palette } from '../render/palette.ts'
 import { landscapeNoise } from '../render/landscape.ts'
 import * as T from 'three'
 import { coast } from './regions/coast.ts'
@@ -7,6 +9,7 @@ import { Build, wood, teak, gold, stone } from './build.ts'
 import { edge, northEdge, groundHeight, randomSource } from './terrain.ts'
 import { crossings, openWater, deck, waterLevel, channel, riverRadius, roadMargin } from './plan.ts'
 
+const slopes = waveNormals()
 function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
   // Trim the surface to wet cells. One continuous mesh joins ocean, estuary and canal.
   const geo = new T.BufferGeometry()
@@ -39,9 +42,18 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
   geo.setIndex(indices)
   geo.computeVertexNormals()
   geo.setAttribute('depthBelow', new T.Float32BufferAttribute(depths, 1))
-  const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.17, metalness: 0.13 })
+  const mat = new T.MeshPhysicalMaterial({
+    side: T.DoubleSide,
+    transparent: true,
+    roughness: 0.17,
+    metalness: 0,
+    ior: 1.333,
+    forceSinglePass: true,
+  })
   mat.customProgramCacheKey = () => (river ? 'flow' : 'pond')
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.waterQuality = palette.fidelity
+    shader.uniforms.slopes = { value: slopes }
     shader.uniforms.timer = clock
     shader.uniforms.ripples = { value: landscapeNoise }
     shader.vertexShader =
@@ -55,7 +67,7 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
     `,
       )
     shader.fragmentShader =
-      'uniform sampler2D ripples;uniform float timer; varying vec3 stream;\n' +
+      'uniform sampler2D ripples,slopes;uniform float timer,waterQuality; varying vec3 stream;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -70,12 +82,19 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
       float foam=smoothstep(.57,.96,cos(11.*stream.z-2.2*timer+.5*wave))*surf;
       float glint=smoothstep(1.08,1.72,wave+ripple);
       float shore=1.-smoothstep(.0,.19,stream.z+.06*ripple);
-      float horizon=pow(1.-abs(normalize(vViewPosition).y),3.);
-      vec3 pool=mix(vec3(.034,.234,.146),vec3(.006,.06,.086),smoothstep(.1,1.55,stream.z));
-      pool=mix(pool,vec3(.009,.127,.22),smoothstep(1.4,3.,stream.z)*.55);
+      vec2 flowA=texture2D(slopes,q*.082+motion*.51).rg-.5;
+      vec2 flowB=waterQuality>=1.?texture2D(slopes,vec2(-q.y,q.x)*.136-motion).gr-.5:vec2(0.);
+      if(waterQuality>=2.)flowB+=.51*(texture2D(slopes,stream.xy*.311+motion*.66).rg-.5);
+      vec3 rippleN=normalize(vec3(.16*flowA.x+.106*flowB.x+.048*wave,1.,.21*flowA.y+.09*flowB.y+.038*ripple));
+      float facing=abs(dot(normalize(vViewPosition),mat3(viewMatrix)*rippleN));
+      float horizon=.02+.98*pow(clamp(1.-facing,0.,1.),5.);
+      diffuseColor.a=mix(.36,.96,smoothstep(.0,1.11,stream.z))+horizon*.18;
+      diffuseColor.a=clamp(diffuseColor.a,.0,1.);
+      vec3 pool=mix(vec3(.054,.163,.102),vec3(.012,.057,.065),smoothstep(.1,1.55,stream.z));
+      pool=mix(pool,vec3(.009,.104,.167),smoothstep(1.4,3.,stream.z)*.55);
       float swell=sin(q.x*.43+sin(q.y*.73)+timer*.66);
       pool+=vec3(.09,.165,.22)*horizon*(.6+.34*wind+.33*wave)+vec3(.018,.035,.045)*(wave+ripple+.26*swell);
-      pool+=vec3(.34,.25,.128)*glint*.6;
+      pool+=vec3(.34,.25,.128)*glint*.38;
       pool*=.72+.32*smoothstep(0.,1.55,stream.z);
       diffuseColor.rgb=mix(pool,vec3(.79,.99,.89),clamp(.28*glint+.87*shore+.82*foam,0.,1.));
     `,
@@ -84,11 +103,14 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
           '#include <normal_fragment_maps>',
           `
       // Distort the HDR environment with two independent ripple directions.
-      vec3 rippleN=vec3(.135*(wave+.39*ripple),1.,.096*ripple+.052*swell);
+
       normal=normalize(mix(normal,mat3(viewMatrix)*rippleN,.84));
     `,
         )
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=.112+wind*.16+.25*shore;')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor=(waterQuality<1.?.37:waterQuality<2.?.17:.096)+wind*.094+.25*shore;',
+        )
   }
   const mesh = new T.Mesh(geo, mat)
   mesh.receiveShadow = true
@@ -156,7 +178,9 @@ export function waterside(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
       const y = groundHeight(x, z)
       if (roadMargin(x, z) < 1 || y > waterLevel + 0.56 || y < waterLevel - 0.45) continue
       const r = 0.18 + bank() * 0.53
+      stones.tiles(10)
       stones.dome(i % 2 ? stone : 0x44483b, x - start, y + 0.04, z, r, 0.65 * r, r * 0.89)
+      stones.tiles(0)
       if (y < waterLevel - 0.14)
         for (let k = 0; k < 5; k++)
           stones.post(
