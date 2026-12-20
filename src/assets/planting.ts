@@ -1,3 +1,4 @@
+import { paved } from '../world/surfaces.ts'
 import { falls } from '../world/regions/uplandsPlan.ts'
 import * as T from 'three'
 import { modelLoader, propParts } from './models.ts'
@@ -35,6 +36,24 @@ export async function planting(scene: T.Scene, time: T.IUniform<number>) {
     for (let i = 0; i < 7; i++)
       place('fern_02', p, -p.w / 2 - 0.39, rand() * p.d - p.d / 2, 1.3 + rand() * 1.55)
   }
+  for (const [x, z] of [
+    [-41.925, 45.735],
+    [-47, 52],
+    [-67, 49],
+    [-65, 58],
+    [-58, 48],
+    [-61, 63],
+    [-57, 47],
+    [-50, 46],
+  ]) {
+    for (let k = 0; k < 5; k++) {
+      const px = x + Math.cos(k * 2.4) * (0.41 + rand() * 0.54),
+        pz = z + Math.sin(k * 2.4) * (0.41 + rand() * 0.54)
+      sites.fern_02.push([px, height(px, pz), pz, rand() * 6.28, 1.24 + rand() * 1.43])
+    }
+  }
+  // Keep the full planting sequence deterministic before masking the painted bends.
+  sites.fern_02 = sites.fern_02.filter(([x, , z]) => !paved(x, z))
   // Place ferns in damp crevices on both sides of the cascade.
   for (const side of [-1, 1])
     for (let i = 0; i < 35; i++) {

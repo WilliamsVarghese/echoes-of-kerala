@@ -71,6 +71,10 @@ export class Avatar {
   private actions: Record<string, T.AnimationAction> = {}
   private stride = 0
   private gesture = 0
+  private reachTime = 0
+  inspect() {
+    this.reachTime = 0.72
+  }
   private moving = 0
   private heading?: number
   private turn = 0
@@ -212,6 +216,14 @@ export class Avatar {
         pole.set(0.094 * s, 0, -1)
         reach(hip, knee, 0.413, 0.397, walking, foot)
       }
+    }
+    if (this.reachTime > 0) {
+      this.reachTime = Math.max(0, this.reachTime - dt)
+      const weight = Math.sin((Math.PI * this.reachTime) / 0.72) ** 2 * (1 - seat)
+      const hand = this.limbs[0]
+      this.head.rotation.x -= 0.21 * weight
+      hand.arm.rotation.x += 0.91 * weight
+      hand.elbow.rotation.x += 0.54 * weight
     }
     if (this.gesture > 0.001 && !seat) {
       this.head.rotation.x += 0.065 * this.gesture * Math.sin(this.elapsed * 4)

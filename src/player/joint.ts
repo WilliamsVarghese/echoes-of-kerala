@@ -72,12 +72,8 @@ export function joint(parent: T.Object3D, name: string, x: number, y: number, z:
     g.computeVertexNormals()
     paint(color, g.toNonIndexed())
   }
-  // Bedroll and retention bands share the spine weights and leather shader.
-  function roll(color: number, x: number, width: number, radius: number) {
-    const tube = new T.CylinderGeometry(radius, radius, width, 18)
-    tube.rotateZ(Math.PI / 2).translate(x, 0.532, 0.234)
-    paint(color, tube.toNonIndexed())
-    tube.dispose()
+  function addSurface(g: T.BufferGeometry) {
+    parts.push(g)
   }
-  return { pivot, piece, form, finish, roll }
+  return { pivot, piece, form, finish, paint, addSurface }
 }

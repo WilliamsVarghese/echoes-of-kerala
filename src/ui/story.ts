@@ -9,6 +9,7 @@ export function storyHud(
   input: Input,
   camera: PerspectiveCamera,
   hunt: TreasureHunt,
+  reachObject: () => void,
 ) {
   const hud = document.querySelector<HTMLElement>('#hud')!
   hud.insertAdjacentHTML(
@@ -54,6 +55,7 @@ export function storyHud(
   const point = new Vector3()
   function action() {
     if (input.paused || !story.interact()) return
+    if (story.stage === 'slide' || story.stage === 'opening') reachObject()
     input.storyScene(story.locked)
   }
   get('wake').onclick = inspect.onclick = get('continue').onclick = action

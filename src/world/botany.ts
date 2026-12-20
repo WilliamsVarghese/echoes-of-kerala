@@ -21,15 +21,15 @@ function bladeMap(kind: Kind) {
     for (const side of [-1, 1]) {
       c.save()
       c.scale(1, side)
-      const count = broad ? 175 : 66
+      const count = broad ? 175 : 81
       for (let i = 0; i < count; i++) {
         const t = i / count
         const x = 61 + t * 941,
           span = Math.sin(Math.PI * t) ** 0.63
         const length = (broad ? 212 : 219) * span * (broad ? 0.96 + rand() * 0.04 : 0.71 + rand() * 0.35)
-        const sweep = (broad ? 64 : 132) * span + rand() * (broad ? 4 : 33)
+        const sweep = (broad ? 71 : 115) * span + rand() * (broad ? 4 : 33)
         const split = broad && rand() < 0.117
-        const w = broad ? 6.5 : 10 + rand() * 12
+        const w = broad ? 6.5 : 7 + rand() * 10
         const shade = broad ? 49 + rand() * 7 : 37 + rand() * 24
         const gradient = c.createLinearGradient(x, 0, x + sweep, length)
         gradient.addColorStop(0, 'hsl(76,51%,' + (shade + 10) + '%)')
@@ -57,12 +57,12 @@ function bladeMap(kind: Kind) {
     c.fillRect(0, -256, 64, 64)
   } else {
     const rice = kind === 'rice'
-    for (let i = 0; i < (rice ? 74 : 105); i++) {
+    for (let i = 0; i < (rice ? 89 : 142); i++) {
       const x = 50 + 412 * rand()
       const h =
         (rice ? 164 + rand() * 91 : 56 + rand() * 171) * (1.02 - (0.49 * Math.abs(x - 256)) / 256)
       const dx = (rand() - 0.5) * (rice ? 91 : 141)
-      const w = 1.56 + rand() * 3.44,
+      const w = 1.27 + rand() * 2.55,
         bend = dx * (0.03 + rand() * 0.44)
       const shade = 66 + rand() * 34
       const gradient = c.createLinearGradient(x, 256, x + dx, 256 - h)
@@ -123,6 +123,7 @@ export function plantMaterial(kind: Kind, time: T.IUniform<number>) {
       #include <begin_vertex>
       plantPos=position;
       vec2 root=instanceMatrix[3].xz;
+      ${kind === 'meadow' ? 'transformed.y*=.945+.145*sin(root.x*2.3+root.y)*cos(root.y*1.7)+.10*sin(root.y*9.);' : ''}
       float wave=sin(dot(root,vec2(.68,.48))+windTime*1.53)+.35*sin(root.y*2.3+windTime*3.6+position.x);
       float flex=${tree ? 'uv.x*uv.x*.14' : 'max(0.,position.y)*.22'};
       vec3 delta=vec3(1.,${tree ? '.56' : '0.'},.34)*wave*flex;
@@ -152,8 +153,15 @@ export function plantMaterial(kind: Kind, time: T.IUniform<number>) {
       vec2 bark=vec2(atan(plantPos.z,plantPos.x-1.27*t*t)*.159155,-plantPos.y*.68);
       if(mapped && stem){
         vec3 fiber=sampleColor(bark,7.);
-        float ridge=fract(plantPos.y*6.7+fiber.r*.57+plantPos.x*.33);
-        diffuseColor.rgb*=fiber*vec3(2.72,2.72,2.57)*(.62+.38*smoothstep(0.,.18,ridge));
+        float ridge=fract(plantPos.y*5.1+fiber.r*1.19+plantPos.x*.37+.043*sin(plantPos.y*37.+bark.x*25.));
+        float fleck=sampleColor(bark*vec2(2.,1.45),10.).r;
+        float moss=sampleColor(bark*.7,5.).r;
+        diffuseColor.rgb*=fiber*vec3(3.24,3.07,2.8)*(.48+.62*smoothstep(.0,.21,ridge)+.22*smoothstep(.80,.99,ridge));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.41,.32),.48*smoothstep(.134,.218,fleck+.32*moss+fiber.r*.16));
+        diffuseColor.rgb*=mix(vec3(.65,.86,.53),vec3(1.),smoothstep(.2,.92,plantPos.y+moss));
+      }else if(!stem){
+        diffuseColor.rgb*=vec3(1.03,.83,.88)*(.75+.24*sin(vMapUv.x*53.+plantPos.y));
+        diffuseColor.rgb+=vec3(.018,.011,.004)*smoothstep(.06,.55,vMapUv.x);
       }`
           : `diffuseColor.rgb*=(.64+.6*smoothstep(.0,.46,plantPos.y))*mix(vec3(.69,.82,.62),vec3(1.),.56+sin(dot(plantPos.xz,vec2(3.,2.)))*.39);`
       }
@@ -246,10 +254,10 @@ export function fan(banana: boolean, distant = false, horizon = false) {
   const sections = horizon ? 3 : distant ? 5 : 9
   for (let i = 0; i < (banana ? 11 : horizon ? 12 : 19); i++) {
     const a = i * 2.4 + rand() * 0.27
-    const len = banana ? 2.42 - i * 0.136 + rand() * 0.24 : (3.18 + rand() * 0.95) * (1 - i * 0.023)
-    const arch = banana ? 1.37 + 0.21 * i : 0.85 + 0.224 * i
+    const len = banana ? 2.42 - i * 0.136 + rand() * 0.24 : (3.46 + rand() * 1.04) * (1 - i * 0.023)
+    const arch = banana ? 1.37 + 0.21 * i : 0.78 + 0.243 * i
     const bend = banana ? 2.09 - i * 0.057 : 2.98 + rand() * 0.71
-    const span = banana ? 0.437 : 0.74 + rand() * 0.19
+    const span = banana ? 0.437 : 0.81 + rand() * 0.24
     const tint =
       i < 2
         ? new T.Color(0x98743d)
@@ -260,7 +268,7 @@ export function fan(banana: boolean, distant = false, horizon = false) {
       const h = (banana ? 1.67 : 7.67) + arch * t - bend * t * t
       for (let j = -1; j <= 1; j++) {
         const w = j * span,
-          droop = Math.abs(w) * (0.38 + 0.24 * Math.sin(5 * t + a)) + w * 0.19 * Math.sin(a + 3 * t)
+          droop = Math.abs(w) * (0.55 + 0.32 * Math.sin(5 * t + a)) + w * 0.19 * Math.sin(a + 3 * t)
         const n = xyz.length / 3
         xyz.push(
           (banana ? 0 : 1.27) + r * Math.cos(a) + w * Math.sin(a),

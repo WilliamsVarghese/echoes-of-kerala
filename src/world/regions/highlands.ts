@@ -38,11 +38,11 @@ function tea(scene: T.Scene) {
         continue
       }
       if (!connected) cap(positions.length / 3, false)
-      const h = height(x, z) + 0.14 * random() - 0.09,
-        tint = new T.Color().setHSL(hue, 0.64, 0.28 + 0.043 * random())
+      const h = height(x, z) + 0.19 * random() - 0.11 + 0.086 * Math.sin(4.71 * x + row * 3.8),
+        tint = new T.Color().setHSL(hue, 0.54, 0.27 + 0.043 * random())
       for (const [j, [offset, y, shade]] of profile.entries()) {
         const p = positions.length / 3
-        const oz = z + offset + 0.21 * (random() - 0.5)
+        const oz = z + offset * (0.91 + 0.09 * Math.cos(x * 4 + row)) + 0.27 * (random() - 0.5)
         positions.push(x, y < 0 ? Math.min(h, height(x, oz)) - 0.12 : h + y + 0.084 * random(), oz)
         colors.push(tint.r * shade, tint.g * shade, tint.b * shade)
         if (j && connected) {
@@ -129,13 +129,43 @@ export function highlands(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
     b.dome(i % 3 ? 0x675d52 : 0x424437, dx, -0.12, dz, 1.91, 1.34 + random(), 2.02)
     b.collider(dx, 0.18, dz, 1.21, 1, 1.26)
   }
-  b.dome(0x347d73, 0, 0.02, 3.7, 11.6, 0.44, 8.1)
-  for (let j = 0; j < 95; j++) {
-    const x = random() * 7 - 3.5,
-      z = 3.83 + random() * 2
-    b.dome(j % 2 ? 0xbcdad0 : 0xe2f7ef, x, 0.22 + random() * 0.39, z, 0.85, 0.46 + random() * 0.68, 0.81)
-  }
   b.finish()
+  // Continuous churning plunge pool. Foam travels out from the impact zone.
+  const pool = new T.Mesh(
+    new T.CircleGeometry(1, 64).rotateX(-Math.PI / 2),
+    new T.MeshStandardMaterial({ roughness: 0.28, side: T.DoubleSide }),
+  )
+  pool.position.set(x, base + 0.19, z + 3.7)
+  pool.scale.set(5.77, 1, 4.01)
+  pool.material.onBeforeCompile = (s) => {
+    s.uniforms.foamTime = clock
+    s.uniforms.churn = { value: landscapeNoise }
+    s.vertexShader =
+      'varying vec2 basin; uniform float foamTime;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n basin=position.xz;')
+    s.fragmentShader =
+      'varying vec2 basin; uniform float foamTime;uniform sampler2D churn;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+    vec2 centre=basin-vec2(0.,.07);
+    float r=length(centre*vec2(.8,1.5));
+    vec2 direction=centre/max(.01,r);
+    vec2 q=vec2(atan(centre.y,centre.x)*.159155,r*.31-foamTime*.076);
+    float turbulence=texture2D(churn,basin*.087+vec2(.0,-.08)*foamTime).r;
+    float froth=texture2D(churn,q+vec2(.0,turbulence*.024)).r;
+    float veil=1.-smoothstep(.31,.96,r-.16*turbulence);
+    float bubbles=veil*smoothstep(.19,.64,.41*turbulence+froth*.65+.31*veil-.17*r);
+    diffuseColor.rgb=mix(vec3(.021,.115,.104),vec3(.83,.96,.93),bubbles);
+    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          'normal=normalize(normal+mat3(viewMatrix)*vec3(direction.x,0.,direction.y)*(.15*sin(r*64.-foamTime*8.)+.24*(froth-.5)));',
+        )
+  }
+  scene.add(pool)
   // Mist above the plunge pool. All droplets share one draw call.
   const mist = new T.BufferGeometry()
   const seeds = Float32Array.from({ length: 480 }, () => random())
@@ -198,7 +228,10 @@ export function highlands(scene: T.Scene, sim: Simulation, clock: T.IUniform<num
         float r=texture2D(noiseMap,uv).r;
         float fine=texture2D(noiseMap,uv*vec2(3.15,1.6)+.005*r).r;
         float froth=1.-smoothstep(0.,.24,flow.y);
-        float spray=smoothstep(.17,.89,.63*r+.32*fine+.18*froth);
+        float rim=min(flow.x,1.-flow.x);
+        float streak=texture2D(noiseMap,vec2(flow.x*.174,t*.009)).r;
+        if(rim<(.04+.19*(1.-flow.y))*(1.-.62*streak-.38*fine))discard;
+        float spray=smoothstep(.17,.89,.53*r+.38*fine+.47*froth);
         gl_FragColor=vec4(mix(vec3(.083,.295,.315),vec3(.74,.89,.92),spray),1.);
         #include <colorspace_fragment>
         #include <fog_fragment>

@@ -158,14 +158,24 @@
       </figure>
     </main>
     <script>
-      const views = {
-        lane: 'Vellara Hills · Home lane',
-        garden: 'Arjun’s Garden',
-        hills: 'Village crossroads',
-        paddy: 'Paddy path',
-        fields: 'Rice terraces',
-        forest: 'Canopy Trail',
-      }
+      const cinematic = new URLSearchParams(location.search).get('pass') === 'cinematic'
+      const directory = cinematic ? 'screenshots/cinematic/' : 'screenshots/landscape/'
+      const views = cinematic
+        ? {
+            concept: 'Vellara Hills · Home lane',
+            garden: 'Arjun’s Garden',
+            backwaters: 'Coir Bridge',
+            temple: 'Lotus Temple',
+            tea: 'Tea Hills',
+          }
+        : {
+            lane: 'Vellara Hills · Home lane',
+            garden: 'Arjun’s Garden',
+            hills: 'Village crossroads',
+            paddy: 'Paddy path',
+            fields: 'Rice terraces',
+            forest: 'Canopy Trail',
+          }
       const nav = document.querySelector('nav'),
         slider = document.querySelector('input')
       slider.oninput = () =>
@@ -175,8 +185,8 @@
         button.textContent = name
         button.onclick = () => {
           for (const el of nav.children) el.setAttribute('aria-pressed', String(button === el))
-          document.getElementById('old').src = 'screenshots/landscape/' + key + '-before.png'
-          document.getElementById('current').src = 'screenshots/landscape/' + key + '-after.png'
+          document.getElementById('old').src = directory + key + '-before.png'
+          document.getElementById('current').src = directory + key + '-after.png'
         }
         nav.append(button)
       }

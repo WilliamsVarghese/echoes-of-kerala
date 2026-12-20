@@ -1,3 +1,4 @@
+import { portrait } from './portrait.ts'
 import { residentRig } from '../src/life/VillagerView.ts'
 import { residents } from '../src/life/residents.ts'
 import { compressModel } from './compress.ts'
@@ -15,7 +16,7 @@ class BinaryReader {
   }
 }
 if (typeof FileReader === 'undefined') Object.assign(globalThis, { FileReader: BinaryReader })
-const { scene, animations } = createArjun()
+const { scene, animations } = createArjun(portrait)
 const binary = await new GLTFExporter().parseAsync(scene, { binary: true, animations })
 if (!(binary instanceof ArrayBuffer)) throw Error('Expected binary glTF')
 await writeFile(
@@ -29,7 +30,7 @@ console.log(
   animations.map((a) => a.name),
 )
 for (const [index, person] of residents.entries()) {
-  const model = residentRig({ person, index })
+  const model = residentRig({ person, index }, portrait)
   const bytes = await new GLTFExporter().parseAsync(model, { binary: true })
   if (!(bytes instanceof ArrayBuffer)) throw Error('Resident export failed')
   const optimized = await compressModel(new Uint8Array(bytes))

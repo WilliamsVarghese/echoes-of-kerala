@@ -47,6 +47,7 @@ export function fieldBook(
   hunt: TreasureHunt,
   feet: Vector3,
   bike: Bicycle,
+  reachObject: () => void,
 ) {
   const hud = document.querySelector<HTMLElement>('#hud')!
   const links = tabs.map((t) => `<button data-tab="${t}"><kbd>${t[0]}</kbd> ${t}</button>`).join('')
@@ -117,6 +118,7 @@ export function fieldBook(
   }
   function inspect() {
     if (!hunt.nearby()) return
+    reachObject()
     report(hunt.inspect())
   }
   function inventory() {

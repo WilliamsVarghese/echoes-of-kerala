@@ -1,9 +1,10 @@
+import { graphics, preferences } from './render/graphics.ts'
 import { groveModels } from './assets/grove.ts'
 import { presentation } from './render/finish.ts'
 import { prepareBranches } from './world/branches.ts'
 import { contactShadows } from './render/occlusion.ts'
 import { planting } from './assets/planting.ts'
-import { environment, palette } from './render/palette.ts'
+import { environment, palette, textureQuality } from './render/palette.ts'
 import { prepareLamps } from './assets/lamps.ts'
 import { Climate } from './world/Climate.ts'
 import { weather } from './render/Weather.ts'
@@ -78,17 +79,34 @@ async function start() {
   mark('navigation')
   const life = new VillageLife(sim, bakeLanes(sim, residents.length + 2))
   mark('residents')
-  const villagers = await Promise.all(life.walkers.map(villagerView))
+  // Load nearby residents before displaying the world. The rest start after
+  // first paint so parsing distant skins does not block the opening.
+  type View = Awaited<ReturnType<typeof villagerView>>
+  const villagers: (View | undefined)[] = Array(life.walkers.length)
+  const distant: number[] = []
+  const residentsInView = [avatar.root]
+  async function loadResident(i: number) {
+    const view = await villagerView(life.walkers[i])
+    view.root.visible = false
+    villagers[i] = view
+    scene.add(view.root)
+    residentsInView.push(view.root)
+  }
+  await Promise.all(
+    life.walkers.map((w, i) => {
+      if (i === 0 || w.position.distanceToSquared(sim.feet) < 42 ** 2) return loadResident(i)
+      distant.push(i)
+    }),
+  )
   mark('ui')
-  for (const v of villagers) scene.add(v.root)
-  const actors = [avatar.root, ...villagers.map((v) => v.root)]
-  const contact = contactShadows(scene, actors.length)
+  const contact = contactShadows(scene, life.walkers.length + 1)
   const bike = new Bicycle(sim)
   const story = new ChapterOne(sim, bike, life)
   const hunt = new TreasureHunt(sim, bike)
   const direct = storyView(rig.camera, avatar, animateBox)
   const model = new BikeView()
   scene.add(model.root)
+  let fixedSun = false
   let preview = false
   function returnHome() {
     story.reset()
@@ -108,6 +126,7 @@ async function start() {
     const views: Record<string, [number, number, number]> = {
       garden: [...spawn, spawnYaw],
       hills: [0, 29, 0.04],
+      concept: [-41.1, 43.1, -2.075],
       lane: [-42.5, 41, -2.25],
       paddy: [-17.765, 48.5, 0],
       home: [plots[0].x, plots[0].z, -plots[0].yaw],
@@ -138,6 +157,7 @@ async function start() {
     const key = new URLSearchParams(location.search).get('start')
     if (key && Object.hasOwn(views, key)) {
       preview = true
+      fixedSun = new URLSearchParams(location.search).has('fixedSun')
       story.stage = key === 'meeting' ? 'elder' : key === 'painting' ? 'return' : 'free'
       if (['chapter2', 'seals', 'vault'].includes(key)) {
         story.chapter = 2
@@ -161,6 +181,12 @@ async function start() {
       if (key === 'temple' || key === 'falls' || key === 'tea') rig.pitch = -0.14
       if (key === 'lighthouse') rig.pitch = -0.26
       sim.facing = -yaw + (key === 'lane' ? Math.PI : 0)
+      if (key === 'concept') {
+        sky.restore(8 + 37 / 60, 0, 'Clear')
+        rig.zoom = 4.05
+        rig.pitch = 0.095
+        sim.facing -= 0.42
+      }
     }
   }
   const input = new Input(canvas, rig)
@@ -179,7 +205,9 @@ async function start() {
   function resize() {
     titleDrawn = false
     renderer.setPixelRatio(
-      Math.min(quality, devicePixelRatio * (quality > 2 ? 1.26 : quality === 2 ? 1.16 : 1)),
+      preferences.resolution
+        ? Math.min(2, devicePixelRatio * preferences.resolution)
+        : Math.min(quality, devicePixelRatio * graphics(quality).resolution),
     )
     renderer.setSize(innerWidth, innerHeight)
     rig.camera.aspect = innerWidth / innerHeight
@@ -206,12 +234,14 @@ async function start() {
     },
     (value) => {
       palette.fidelity.value = quality = value
+      void textureQuality(graphics(quality).textureSize)
       resize()
     },
   )
   const dialogue = createDialogue(input, life, bike, story, hunt)
-  const showStory = storyHud(story, input, rig.camera, hunt)
-  const updateBook = fieldBook(input, story, hunt, sim.feet, bike)
+  const reachObject = () => avatar.inspect()
+  const showStory = storyHud(story, input, rig.camera, hunt, reachObject)
+  const updateBook = fieldBook(input, story, hunt, sim.feet, bike, reachObject)
   const updateSession = sessionMenu(input, story, hunt, saves, sky, audio, (record) => {
     dialogue.close()
     saves.restore(record, updateSites)
@@ -260,7 +290,8 @@ async function start() {
       life.tick(bike)
       story.tick(step)
       if (story.chapter === 2 && !hunt.started) hunt.start()
-      sky.tick(step, hunt.started && !hunt.solvedLotus)
+      if (!(import.meta.env.DEV && preview && fixedSun))
+        sky.tick(step, hunt.started && !hunt.solvedLotus)
       hunt.tick(step)
       updateSites(hunt)
       if (sim.recovered) {
@@ -278,12 +309,12 @@ async function start() {
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker)
     direct(story)
     model.update(bike, pos, facing)
-    villagers.forEach((v, i) => v.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
-    focusLight(pos, sky, quality < 1)
+    villagers.forEach((v, i) => v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
+    focusLight(pos, sky, graphics(quality).shadows === 0)
     precipitation(pos, sky, quality)
-    updateTerrain(pos, quality)
+    updateTerrain(pos, graphics(quality).vegetation)
     updateLamps(pos)
-    contact(actors, sim.grounded)
+    contact(residentsInView, sim.grounded)
     updatePlanting(pos, rig.camera)
     if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt)
     updateSession()
@@ -299,6 +330,13 @@ async function start() {
   document.querySelector('#loading')!.setAttribute('hidden', '')
   mark('ready')
   renderer.setAnimationLoop(frame)
+  async function streamResidents() {
+    while (distant.length) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      await Promise.all(distant.splice(0, 3).map(loadResident))
+    }
+  }
+  void streamResidents().catch((error) => console.warn('Resident streaming failed', error))
 }
 
 start().catch((error) => {

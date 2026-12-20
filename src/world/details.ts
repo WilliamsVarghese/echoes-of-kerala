@@ -1,3 +1,4 @@
+import { buttress, hibiscus, litter } from './verge.ts'
 import { paved } from './surfaces.ts'
 import { palette, surfaceShader } from '../render/palette.ts'
 import { paddyBed } from './paddy.ts'
@@ -285,12 +286,16 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       if (Number.isFinite(range)) patches.push({ mesh, range })
     }
   }
+  // The tree by the lane keeps its solid root. Its leaning crown is clear
+  // of the road, and the centre of the fork stays open for walkers.
+  const laneTree = (x: number, z: number) => Math.hypot(x + 41.925, z - 45.735) < 0.15
+  const lanePalm: Instance = [-41.925, 45.735, 1.08, white, 4.12]
   const firstPalm = scene.children.length
   const fullPalm = palm(),
     farPalm = palm(true),
     horizonPalm = palm(true, true)
   const palmMat = plantMaterial('palm', time)
-  scatter(fullPalm, trunks, Infinity, true, palmMat)
+  scatter(fullPalm, [...trunks, lanePalm], Infinity, true, palmMat)
   const palmCells = scene.children.slice(firstPalm) as T.InstancedMesh[]
   // Keep one conservative envelope when switching silhouettes.
   for (const mesh of palmCells) mesh.boundingSphere!.radius += 2
@@ -378,10 +383,10 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   for (const [x, z, h] of [
     [-66, 49, 1.58],
     [-67, 58, 1.39],
-    [-58, 48, 1.31],
+    [-61, 47, 1.06],
     [-61, 63, 1.26],
-    [-53, 49, 1.15],
-    [-50, 52, 0.93],
+    [-64, 49, 0.95],
+    [-67, 54, 1.04],
     [-60, 61, 0.71],
     [-6, 21, 1.4],
     [8, 20, 1.5],
@@ -403,6 +408,27 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       v = Math.sin(home.yaw) * dx + Math.cos(home.yaw) * dz
     if (original(x, z) > 0.46 && (Math.abs(u) > 5.23 || v < -4.3) && Math.hypot(x + 54, z - 56.9) > 2.8)
       bushes.push([x, z, 0.62 + nursery() * 0.73, 0x78983d, nursery() * 6])
+  }
+  // Underplant the existing west grove, leaving the walking lanes open.
+  const groveSeed = randomSource(2221)
+  for (const [cx, cz] of [
+    [-54, 67],
+    [-58, 70],
+    [-63, 68],
+    [-49, 62],
+    [-52, 59],
+    [-69, 45],
+    [-72, 49],
+    [-73, 54],
+    [-68, 63],
+  ]) {
+    for (let i = 0; i < 17; i++) {
+      const x = cx + groveSeed() * 7 - 3.5,
+        z = cz + groveSeed() * 6 - 3
+      if (original(x, z) < 1.1 || reserved(x, z, 0.68) || onLink(x, z, 0.86)) continue
+      if (i < 2) bananas.push([x, z, 0.84 + groveSeed() * 0.8, 0xc1d5ad, groveSeed() * 6.28])
+      else bushes.push([x, z, 1.03 + groveSeed() * 0.9, 0x65843f, groveSeed() * 6.28])
+    }
   }
   scatter(
     bamboo(),
@@ -439,6 +465,12 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     [-50, 39],
     [48, 6],
     [35, 5],
+    [-57, 69],
+    [-53, 67],
+    [-61, 71],
+    [-67, 70],
+    [-72, 52],
+    [-72, 48],
   ]) {
     plant(x, z, 1.02 + 0.47 * nursery(), true)
   }
@@ -471,7 +503,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         a,
       ])
     }
-    if (onLink(x, z, 1.92 * 0.9)) crowns.length = before
+    if (laneTree(x, z) || onLink(x, z, 1.92 * 0.9)) crowns.length = before
   }
   const canopyMat = canopyMaterial()
   const forestRange = 100,
@@ -484,12 +516,12 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     const tea: Instance[] = []
     const crop = randomSource(641)
     for (let row = 0; row < 17; row++) {
-      for (let x = -25.9; x < 34; x += 0.46 + crop() * 0.19) {
+      for (let x = -25.9; x < 34; x += 0.39 + crop() * 0.14) {
         const z = teaRow(row, x)
         for (const side of [-1, 1]) {
-          const edge = z + side * (0.39 + crop() * 0.31)
+          const edge = z + side * (0.28 + crop() * 0.52)
           if (Math.abs(x - teaLine(edge)) < 2.65) continue
-          tea.push([x, edge, 0.163 + crop() * 0.045, crop() < 0.6 ? 0x74a959 : 0x669444, crop() * 6.28])
+          tea.push([x, edge, 0.147 + crop() * 0.081, crop() < 0.6 ? 0x74a959 : 0x669444, crop() * 6.28])
         }
       }
     }
@@ -498,7 +530,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   // Use the original tree placements and collision anchors. Keep the cheaper
   // branch clusters for the distant tree line and as an offline fallback.
   const woodland = branch && models?.tree
-  const liveTrees = trees.filter(([x, z]) => !onLink(x, z, 1.92 * 0.9))
+  const liveTrees = trees.filter(([x, z]) => !laneTree(x, z) && !onLink(x, z, 1.92 * 0.9))
   if (branch) {
     const understory = (farBranches ?? branch).geometry
       .clone()
@@ -525,6 +557,88 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   }
   const sparse = woodland?.canopy.clone()
   sparse?.setDrawRange(0, 48 * 6)
+  const hedgeFlowers: Instance[] = [],
+    fallen: Instance[] = []
+  const scatterSeed = randomSource(441)
+  for (const [x, z] of [
+    [-42, 46.7],
+    [-45, 41],
+    [-39, 44.7],
+    [-58, 46],
+    [-55, 49],
+    [-64, 58],
+    [-59, 64],
+    [-57, 51],
+    [-59, 61],
+    [-47, 50],
+    [-51, 46],
+    [-4, 24],
+    [5, 26],
+  ]) {
+    for (let k = 0; k < 3; k++)
+      hedgeFlowers.push([
+        x + scatterSeed() * 0.95,
+        z + scatterSeed() * 0.97,
+        0.64 + scatterSeed() * 0.63,
+        white,
+        scatterSeed() * 6.28,
+      ])
+  }
+  for (const [x, z] of [...trees, ...trunks]) {
+    if (scatterSeed() < 0.21 && !reserved(x, z))
+      hedgeFlowers.push([x + 0.32, z - 0.15, 0.78 + scatterSeed() * 0.44, white, scatterSeed() * 6])
+    for (let j = 0; j < 3; j++) {
+      const u = x + scatterSeed() * 6 - 3,
+        v = z + scatterSeed() * 6 - 3
+      if (original(u, v) < 2.4)
+        fallen.push([u, v, 0.67 + scatterSeed() * 0.57, white, scatterSeed() * 6])
+    }
+  }
+  for (let j = 0; j < 27; j++)
+    fallen.push([
+      -47 + scatterSeed() * 11,
+      40 + scatterSeed() * 8,
+      0.59 + scatterSeed() * 0.54,
+      white,
+      scatterSeed() * 6,
+    ])
+  const roots = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide })
+  // These three small details have a short viewing range. A whole 32 m
+  // batch can otherwise submit hundreds of unseen leaves behind the camera.
+  function localDetail(g: T.BufferGeometry, material: T.Material, items: Instance[], range: number) {
+    const entries = items.filter(([x, z]) => !onLink(x, z, 0.36))
+    const mesh = batch(scene, g, material, entries)
+    mesh.instanceColor = null // These meshes use per-vertex colours only.
+    const buffer = mesh.instanceMatrix.array
+    const transforms = buffer.slice()
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    return (scale: number) => {
+      const radius2 = (range * scale) ** 2
+      let count = 0
+      for (let i = 0; i < entries.length; i++) {
+        if (distance(entries[i]) > radius2) continue
+        for (let j = 0; j < 16; j++) buffer[count * 16 + j] = transforms[i * 16 + j]
+        count++
+      }
+      mesh.visible = count > 0
+      mesh.count = count
+      if (!count) return
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, count * 16)
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.computeBoundingSphere()
+    }
+  }
+  const details = [
+    localDetail(buttress(), roots, [...trunks, lanePalm, ...liveTrees], 12),
+    localDetail(
+      hibiscus(),
+      foliage,
+      hedgeFlowers.filter(([x, z]) => roadMargin(x, z) > 0.11 && !paved(x, z)),
+      19,
+    ),
+    localDetail(litter(), roots, fallen, 11),
+  ]
   const firstCrown = patches.length
   if (woodland && branch) {
     const sunlit = liveTrees.map(([x, z, s, , yaw]): Instance => [
@@ -584,7 +698,8 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
             rice.push([
               fx + cx + (a - 12.5) * 0.29 + (grow() - 0.5) * 0.12,
               fz + cz + (k - 12.5) * 0.307 + (grow() - 0.5) * 0.13,
-              (i === 0 ? 1.73 : 1.44) * (0.89 + rng() * 0.22),
+              (i === 0 ? 1.73 : 1.44) *
+                (0.88 + rng() * 0.21 + 0.075 * Math.sin(0.38 * a + 0.27 * k + i)),
               i === j ? 0xada348 : pick([0x89a241, 0x90a444, 0x9da347]),
               spin(),
             ])
@@ -609,7 +724,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         if (dist < -0.57 * rng()) continue
         const patch = 0.94 + 0.12 * Math.sin(px * 1.5 + pz * 0.85) + 0.12 * Math.cos(pz * 2.1)
         const scale = (0.82 + rng() * 0.54) * patch * T.MathUtils.smoothstep(dist, -0.65, 0.52)
-        list.push([px, pz, scale, pick([0x97aa5b, 0x89a449, 0xb4b65d, 0x6c8a44, 0x819c4c]), spin()])
+        list.push([px, pz, scale, pick([0x98a860, 0x859948, 0xabb560, 0x647945, 0x798b48]), spin()])
       }
       if (!list.length) continue
       const tile = batch(
@@ -636,10 +751,11 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   return (center: T.Vector3, quality = 1.4) => {
     if (last.distanceToSquared(center) < 0.25 ** 2 && quality === previousQuality) return
     previousQuality = quality
-    const rangeScale = quality < 1 ? 0.7 : quality >= 2 ? 1.22 : 0.94
+    const rangeScale = quality < 1 ? 0.7 : quality > 2 ? 1.31 : quality >= 2 ? 1.14 : 0.94
     trunkRange.value = forestRange * rangeScale
     const radius = 26 * rangeScale
     last.copy(center)
+    for (const update of details) update(rangeScale)
     for (const g of buildings)
       g.setDrawRange(
         0,
@@ -696,7 +812,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       const d = Math.sqrt(squared)
       tile.count = Math.floor(
         tile.instanceMatrix.count *
-          (quality < 1 ? 0.46 : quality < 2 ? 0.78 : 1) *
+          (quality < 1 ? 0.46 : quality < 2 ? 0.78 : quality > 2 ? 1 : 0.92) *
           (1 - T.MathUtils.smoothstep(d, 14 * rangeScale, radius)),
       )
     }

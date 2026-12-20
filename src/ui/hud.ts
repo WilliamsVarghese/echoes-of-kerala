@@ -1,3 +1,4 @@
+import { preferences, defaults, type Overrides } from '../render/graphics.ts'
 import { groundOcclusion } from '../render/occlusion.ts'
 import { Vector3 } from 'three'
 import { edge, northEdge } from '../world/terrain.ts'
@@ -65,6 +66,14 @@ export function createHud(
         <select><option value="0.75">Low</option><option value="1.4" selected>Medium</option><option value="2">High</option><option value="2.5">Ultra</option></select>
       </label>
       <label class="row">Ground ambient occlusion <input type="checkbox" id="groundAO" checked></label>
+      <details class="advanced"><summary>Advanced graphics</summary>
+      <label class="row">Resolution<select data-render="resolution"><option value="0">Preset</option><option value="0.65">65%</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option></select></label>
+      <label class="row">Shadows<select data-render="shadows"><option value="-1">Preset</option><option value="0">Off</option><option value="768">Low</option><option value="1280">Medium</option><option value="2048">High</option><option value="3072">Ultra</option></select></label>
+      <label class="row">Surface textures<select data-render="textures"><option value="0">Preset</option><option value="256">256 px</option><option value="512">512 px</option></select></label>
+      <label class="row">Vegetation<select data-render="vegetation"><option value="0">Preset</option><option value="0.75">Sparse</option><option value="1.4">Normal</option><option value="2">Dense</option><option value="2.5">Maximum</option></select></label>
+      <label class="row">Anti-aliasing<select data-render="antialias"><option value="-1">Preset</option><option value="0">Off</option><option value="1">MSAA</option></select></label>
+      <label class="row">Screen-space AO<select data-render="occlusion"><option value="-1">Preset</option><option value="0">Off</option><option value="1">SSAO</option></select></label>
+      </details>
       <h4>Audio</h4>
       <label class="row">Music <input id="music" type="range" min="0" max="100" value="28"></label>
       <label class="row">Sound effects <input id="effects" type="range" min="0" max="100" value="62"></label>
@@ -109,14 +118,24 @@ export function createHud(
   let hideAt = Infinity,
     messageUntil = 0
 
+  const controls = Array.from(menu.querySelectorAll<HTMLSelectElement>('[data-render]'))
+  function restoreOptions(options: Partial<Overrides> = {}) {
+    for (const control of controls) {
+      const key = control.dataset.render as keyof Overrides
+      const choice = Array.from(control.options).find((opt) => Number(opt.value) === options[key])
+      control.value = choice?.value ?? String(defaults[key])
+    }
+  }
   function settings() {
+    for (const control of controls)
+      preferences[control.dataset.render as keyof Overrides] = Number(control.value)
     camera.sensitivity = Number(sensitivity.value)
     groundOcclusion.value = ao.checked
     quality(Number(level.value))
     try {
       localStorage.setItem(
         'kerala.camera.v1',
-        JSON.stringify([sensitivity.value, level.value, ao.checked]),
+        JSON.stringify([sensitivity.value, level.value, ao.checked, preferences]),
       )
     } catch {
       /* Session only. */
@@ -128,13 +147,19 @@ export function createHud(
       sensitivity.value = stored[0]
       level.value = stored[1]
       ao.checked = stored[2] !== false
+      restoreOptions(stored[3] ?? {})
       settings()
     }
   } catch {
     /* Use defaults if browser storage is unavailable. */
   }
   sensitivity.oninput = () => (camera.sensitivity = Number(sensitivity.value))
-  sensitivity.onchange = level.onchange = ao.onchange = settings
+  sensitivity.onchange = ao.onchange = settings
+  for (const c of controls) c.onchange = settings
+  level.onchange = () => {
+    restoreOptions()
+    settings()
+  }
   input.onPause = (paused) => {
     if (paused && !menu.open) menu.showModal()
     if (!paused && menu.open) {
