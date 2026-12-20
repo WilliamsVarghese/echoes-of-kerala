@@ -46,7 +46,13 @@ export function bindActor(root: T.Group) {
 export function fabric(part: T.Mesh) {
   part.castShadow = part.receiveShadow = true
   const mat = part.material
+  // The player atlas already carries the shirt, face and pack detail.
+  // The procedural weave shader classifies untextured actors by vertex colour.
   if (!(mat instanceof T.MeshStandardMaterial)) return
+  if (mat.map) {
+    mat.map.anisotropy = 4
+    return
+  }
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, palette)
     s.vertexShader =

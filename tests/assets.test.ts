@@ -1,16 +1,40 @@
+import { modelLoader } from '../src/assets/models.ts'
+import { NodeIO } from '@gltf-transform/core'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Mesh, Texture, NoColorSpace, SRGBColorSpace } from 'three'
 import { compressModel } from '../scripts/compress.ts'
-import { modelLoader } from '../src/assets/models.ts'
+import { faceAngle, faceU } from '../scripts/explorer.ts'
+import { actorLoader } from './actorLoader.ts'
 import { surfaceMaterial } from '../src/assets/materials.ts'
 import { Avatar } from '../src/player/Avatar.ts'
 
+test('face texture projection stays centered and invertible through both profiles', () => {
+  assert.equal(faceU(0), 0.5)
+  let last = -1
+  for (let i = 0; i <= 192; i++) {
+    const a = (i / 96 - 1) * Math.PI
+    const u = faceU(a)
+    assert.ok(u > last && u >= 0 && u <= 1)
+    assert.ok(Math.abs(faceAngle(u) - a) < 1e-7)
+    last = u
+  }
+})
+
 test('offline Meshopt output loads in the game with the character hierarchy and clips intact', async () => {
   const source = await readFile(new URL('../public/assets/characters/arjun.glb', import.meta.url))
+  const doc = await new NodeIO().readBinary(source)
+  const primitive = doc.getRoot().listMeshes()[0].listPrimitives()[0]
+  const atlas = primitive.getMaterial()?.getBaseColorTexture()
+  assert.equal(atlas?.getMimeType(), 'image/jpeg')
+  assert.deepEqual(atlas?.getSize(), [1024, 1024])
+  assert.equal(
+    primitive.getAttribute('TEXCOORD_0')?.getCount(),
+    primitive.getAttribute('POSITION')?.getCount(),
+  )
   const packed = await compressModel(source)
-  const loader = modelLoader()
+  const loader = actorLoader()
   const original = await loader.parseAsync(Uint8Array.from(source).buffer, '')
   const asset = await loader.parseAsync(Uint8Array.from(packed).buffer, '')
   assert.ok(asset.parser.json.extensionsRequired.includes('EXT_meshopt_compression'))

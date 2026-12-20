@@ -1,5 +1,15 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Arjun · Olive explorer
+
+[Before](docs/screenshots/explorer/face-before.png) | [Corrected face from six angles](docs/screenshots/explorer/face-after.png) | [In-game front view](docs/screenshots/explorer/arjun.png) · [Walking](docs/screenshots/explorer/pack.png) · [Cycling](docs/screenshots/explorer/cycling.png) · [Rebuild the asset](public/assets/README.md)
+
+Arjun now wears the olive overshirt, cream tee, cargo trousers, watch, hiking boots and brown backpack seen in the supplied Tripo turntable. Tripo requested a paid upgrade for the original GLB export. The playable character is a new fitted mesh with a 1024-square atlas projected from four views of the MP4 and the matching olive explorer portrait. The original three-quarter projection displaced the eyes and mouth. The corrected head aligns both eyes, nose and lips to the portrait, blends at the temples and models each ear on the same continuous surface. The facial expression remains fixed. Fine facial details, finger poses, lighting in the fabric and surfaces hidden by the backpack are approximate. See the [manifest](public/assets/MANIFEST.md) for usage limitations.
+
+- The 19,968-triangle model uses one skinned mesh, 13 existing bones and the four existing motion clips. Meshopt packaging reduces 986,168 bytes to 508,256. The procedural fallback has a matching colour palette. Villagers and saved progress are unchanged.
+- The production build and 90 tests passed, including face projection, skin weights, atlas metadata, source and compressed rig animation, grip positions and pedal contact. Node tests substitute a texture object for browser-only JPEG decoding. Chrome playtests covered the real embedded texture, walking, jumping, cycling, dismounting, Madhavan, box discovery and a production save reload.
+- Use `?start=lane` for a front view or `?start=concept` for the rear view in development. Scroll in for a closer look. These previews disable saves. Earlier phase notes show previous versions of Arjun.
+
 ## Phase 8 · Vellara cinematic pass · 20 December 2026
 
 [Five before-and-after comparisons](docs/visual-comparison.html?pass=cinematic) · [Measurements, test method and remaining issues](docs/CINEMATIC.md) · [Asset manifest](public/assets/MANIFEST.md)
