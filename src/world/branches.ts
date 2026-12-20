@@ -20,7 +20,7 @@ export async function prepareBranches() {
     [106, 283, 77, 225],
     [210, 300, 83, 202],
   ]
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 17; i++) {
     const a = i * 2.4,
       r = 52 + Math.sqrt(rng()) * 142
     const x = 256 + r * Math.cos(a),
@@ -31,9 +31,9 @@ export async function prepareBranches() {
     ctx.strokeStyle = '#503e1b'
     ctx.lineWidth = 3
     ctx.stroke()
-    for (let j = 0; j < 17; j++) {
+    for (let j = 0; j < 13; j++) {
       const [u, v, w, h] = cuts[Math.floor(rng() * cuts.length)],
-        len = 34 + rng() * 46
+        len = 28 + rng() * 45
       ctx.save()
       ctx.translate(x + range(), y + range())
       ctx.rotate(a + 1.57 + range() * 0.07)
@@ -43,7 +43,7 @@ export async function prepareBranches() {
     }
   }
   function range() {
-    return (rng() - 0.5) * 81
+    return (rng() - 0.5) * 114
   }
   spray = new T.CanvasTexture(canvas)
   spray.colorSpace = T.SRGBColorSpace
@@ -56,7 +56,7 @@ export function branchCards(time: T.IUniform<number>, distant = false) {
     colors: number[] = [],
     indices: number[] = []
   const rng = randomSource(879)
-  const count = distant ? 5 : 15
+  const count = distant ? 6 : 14
   for (let i = 0; i < count; i++) {
     const a = i * 2.4,
       dx = Math.cos(a),
@@ -89,7 +89,8 @@ export function branchCards(time: T.IUniform<number>, distant = false) {
   geometry.setIndex(indices)
   const material = new T.MeshLambertMaterial({
     map: spray,
-    alphaTest: distant ? 0.21 : 0.31,
+    alphaToCoverage: true,
+    alphaTest: distant ? 0.17 : 0.26,
     side: T.DoubleSide,
     vertexColors: true,
   })
@@ -105,6 +106,10 @@ export function branchCards(time: T.IUniform<number>, distant = false) {
    `,
       )
     s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        'vec4 cover=texture2D(map,vMapUv);diffuseColor*=vec4(cover.rgb/max(.36,cover.a),cover.a);',
+      )
       .replace(
         '#include <alphatest_fragment>',
         `

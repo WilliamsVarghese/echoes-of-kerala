@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Echoes of Kerala · Phase 8 comparisons</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0a1916;
+        color: #f8f2d9;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1226px;
+        margin: auto;
+        padding: clamp(12px, 3vw, 32px);
+      }
+      header,
+      nav,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        flex-wrap: wrap;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      h1 {
+        font:
+          normal clamp(25px, 4vw, 42px) Georgia,
+          serif;
+        margin: 0;
+      }
+      small,
+      figcaption {
+        color: #becfc2;
+      }
+      nav {
+        margin: 20px 0 12px;
+      }
+      button {
+        background: #112723;
+        color: inherit;
+        border: 1px solid #416455;
+        padding: 9px 14px;
+        border-radius: 2px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 14px;
+      }
+      button[aria-pressed='true'],
+      button:hover {
+        background: #e8c778;
+        color: #132019;
+        border-color: transparent;
+      }
+      figure {
+        margin: 0;
+      }
+      #scene {
+        position: relative;
+        aspect-ratio: 1162/644;
+        --split: 50%;
+        overflow: hidden;
+      }
+      img,
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+      #old {
+        clip-path: inset(0 calc(100% - var(--split)) 0 0);
+      }
+      input {
+        cursor: ew-resize;
+        opacity: 0;
+      }
+      #scene:focus-within {
+        outline: 2px solid #e8c778;
+      }
+      #bar {
+        position: absolute;
+        left: var(--split);
+        height: 100%;
+        border-left: 2px solid white;
+        filter: drop-shadow(0 1px 3px #000);
+      }
+      #bar:after {
+        content: '↔';
+        position: absolute;
+        top: 50%;
+        left: 0;
+        transform: translate(-50%, -50%);
+        background: #f8f2d9;
+        color: #14241a;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 36px;
+        width: 36px;
+      }
+      figcaption {
+        margin-top: 10px;
+        font-size: 14px;
+      }
+      footer {
+        margin-top: 12px;
+      }
+      strong {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        color: #e8c778;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <strong>Echoes of Kerala · Phase 8</strong>
+          <h1>Same camera, changing landscape</h1>
+        </div>
+        <small>Medium · Morning · 1162 × 644</small>
+      </header>
+      <nav aria-label="Location"></nav>
+      <figure>
+        <div id="scene">
+          <img id="current" alt="After the upgrade" />
+          <img id="old" alt="Before the upgrade" />
+          <div id="bar"></div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="Percentage of the earlier view visible"
+          />
+        </div>
+        <footer>
+          <strong>Before</strong><small>Drag the divider or use the arrow keys</small
+          ><strong>After</strong>
+        </footer>
+        <figcaption>
+          Game captures from the same player position, heading, pitch and zoom. Wind and villagers
+          continue moving during each capture.
+        </figcaption>
+      </figure>
+    </main>
+    <script>
+      const views = {
+        lane: 'Vellara Hills · Home lane',
+        garden: 'Arjun’s Garden',
+        hills: 'Village crossroads',
+        paddy: 'Paddy path',
+        fields: 'Rice terraces',
+        forest: 'Canopy Trail',
+      }
+      const nav = document.querySelector('nav'),
+        slider = document.querySelector('input')
+      slider.oninput = () =>
+        document.getElementById('scene').style.setProperty('--split', slider.value + '%')
+      for (const [key, name] of Object.entries(views)) {
+        const button = document.createElement('button')
+        button.textContent = name
+        button.onclick = () => {
+          for (const el of nav.children) el.setAttribute('aria-pressed', String(button === el))
+          document.getElementById('old').src = 'screenshots/landscape/' + key + '-before.png'
+          document.getElementById('current').src = 'screenshots/landscape/' + key + '-after.png'
+        }
+        nav.append(button)
+      }
+      nav.firstChild.click()
+    </script>
+  </body>
+</html>

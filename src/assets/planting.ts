@@ -83,6 +83,7 @@ export async function planting(scene: T.Scene, time: T.IUniform<number>) {
               }
           }
           const mesh = new T.InstancedMesh(geometry, mat, list.length)
+          geometry.computeBoundingSphere()
           mesh.name = type
           mesh.receiveShadow = true
           mesh.frustumCulled = false
@@ -99,10 +100,18 @@ export async function planting(scene: T.Scene, time: T.IUniform<number>) {
   const instances = batches.flat()
   const v = new T.Vector3(),
     last = new T.Vector3(Infinity, 0, 0)
+  const previous = new T.Matrix4(),
+    clip = new T.Matrix4(),
+    frustum = new T.Frustum(),
+    sphere = new T.Sphere()
   let lastQuality = 0
-  return (player: T.Vector3) => {
+  return (player: T.Vector3, camera: T.Camera) => {
     const quality = palette.fidelity.value
-    if (last.distanceToSquared(player) < 1 && quality === lastQuality) return
+    camera.updateMatrixWorld()
+    const next = clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (last.distanceToSquared(player) < 0.04 && quality === lastQuality && previous.equals(next)) return
+    previous.copy(next)
+    frustum.setFromProjectionMatrix(next)
     last.copy(player)
     lastQuality = quality
     for (const batch of instances)
@@ -110,7 +119,11 @@ export async function planting(scene: T.Scene, time: T.IUniform<number>) {
         const { list, mesh } = batch
         mesh.count = 0
         for (const pose of list)
-          if (v.setFromMatrixPosition(pose).distanceToSquared(player) < (quality < 1 ? 14 : 26) ** 2)
+          if (
+            v.setFromMatrixPosition(pose).distanceToSquared(player) <
+              (quality < 1 ? 11 : quality < 2 ? 18 : 26) ** 2 &&
+            frustum.intersectsSphere(sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(pose))
+          )
             mesh.setMatrixAt(mesh.count++, pose)
         mesh.visible = mesh.count > 0
         mesh.instanceMatrix.needsUpdate = true

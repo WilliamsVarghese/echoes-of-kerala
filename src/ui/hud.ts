@@ -1,3 +1,4 @@
+import { groundOcclusion } from '../render/occlusion.ts'
 import { Vector3 } from 'three'
 import { edge, northEdge } from '../world/terrain.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
@@ -63,6 +64,7 @@ export function createHud(
       <label class="row">Render quality
         <select><option value="0.75">Low</option><option value="1.4" selected>Medium</option><option value="2">High</option><option value="2.5">Ultra</option></select>
       </label>
+      <label class="row">Ground ambient occlusion <input type="checkbox" id="groundAO" checked></label>
       <h4>Audio</h4>
       <label class="row">Music <input id="music" type="range" min="0" max="100" value="28"></label>
       <label class="row">Sound effects <input id="effects" type="range" min="0" max="100" value="62"></label>
@@ -70,6 +72,11 @@ export function createHud(
       <label class="row">Weather <select id="weather"><option>Auto</option><option>Clear</option><option>Mist</option><option>Rain</option></select></label>
       <label class="row">Time of day <select id="hour"><option value="">Current</option><option value="6.3">Sunrise</option><option value="12">Noon</option><option value="17.7">Sunset</option><option value="22">Night</option></select></label>
       <h4>Progress</h4><div class="saveActions"><button id="saveGame">Save game</button><button id="loadGame">Load save</button></div>
+      <div class="saveActions">
+        <button id="exportSave">Export save</button><button id="importSave">Import save</button>
+        <button id="backupSave" hidden>Restore backup</button>
+        <input hidden type="file" id="saveFile" accept=".json,application/json">
+      </div>
       <small id="saveInfo" role="status"></small>
       </div></section>
       <details><summary>How to play</summary>
@@ -95,6 +102,7 @@ export function createHud(
   const projection = new Vector3()
   let lastMode = 'parked'
   const sensitivity = get<HTMLInputElement>('input')
+  const ao = get<HTMLInputElement>('#groundAO')
   const level = get<HTMLSelectElement>('select')
   const notice = get('#notice')
   const update = instruments(get('#dial'), get('#tape'))
@@ -103,9 +111,13 @@ export function createHud(
 
   function settings() {
     camera.sensitivity = Number(sensitivity.value)
+    groundOcclusion.value = ao.checked
     quality(Number(level.value))
     try {
-      localStorage.setItem('kerala.camera.v1', JSON.stringify([sensitivity.value, level.value]))
+      localStorage.setItem(
+        'kerala.camera.v1',
+        JSON.stringify([sensitivity.value, level.value, ao.checked]),
+      )
     } catch {
       /* Session only. */
     }
@@ -115,13 +127,14 @@ export function createHud(
     if (Array.isArray(stored) && Array.from(level.options).some((o) => o.value === stored[1])) {
       sensitivity.value = stored[0]
       level.value = stored[1]
+      ao.checked = stored[2] !== false
       settings()
     }
   } catch {
     /* Use defaults if browser storage is unavailable. */
   }
   sensitivity.oninput = () => (camera.sensitivity = Number(sensitivity.value))
-  sensitivity.onchange = level.onchange = settings
+  sensitivity.onchange = level.onchange = ao.onchange = settings
   input.onPause = (paused) => {
     if (paused && !menu.open) menu.showModal()
     if (!paused && menu.open) {

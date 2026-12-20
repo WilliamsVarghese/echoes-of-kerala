@@ -1,3 +1,5 @@
+import { tuft, fan } from '../src/world/botany.ts'
+import { NodeIO } from '@gltf-transform/core'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -75,4 +77,32 @@ test('contact falloff and the three palm detail levels are bounded', () => {
   assert.ok(contactMap.image.data[index] < contactMap.image.data[index + 3])
   assert.ok(palm(true, true).attributes.position.count < palm(true).attributes.position.count)
   assert.ok(palm(true).attributes.position.count < palm().attributes.position.count)
+})
+
+test('vegetation has valid indexed cutouts and stable root positions at every detail', () => {
+  for (const geo of [tuft(), fan(true), palm(), palm(true), palm(true, true)]) {
+    const { position, uv, normal, color } = geo.attributes
+    for (const a of [position, uv, normal, color]) {
+      assert.equal(a.count, position.count)
+      assert.ok(a.array.every(Number.isFinite))
+    }
+    assert.ok(uv.array.every((v) => v >= 0 && v <= 1))
+    assert.ok(geo.index!.array.every((i) => i < position.count))
+    geo.computeBoundingBox()
+    assert.ok(geo.boundingBox!.min.y <= 0 && geo.boundingBox!.max.y > 0)
+  }
+})
+test('tree and shrub GLBs carry local textures and stay within the instancing budget', async () => {
+  for (const name of ['island_tree_02', 'shrub_01']) {
+    const data = await readFile(new URL('../public/assets/props/' + name + '.glb', import.meta.url))
+    const { json } = await new NodeIO().binaryToJSON(data)
+    assert.ok(json.extensionsRequired?.includes('EXT_meshopt_compression'))
+    assert.ok(json.images?.length && json.images.every((image) => image.bufferView !== undefined))
+    let triangles = 0
+    for (const mesh of json.meshes!)
+      for (const p of mesh.primitives) triangles += json.accessors![p.indices!].count / 3
+    assert.ok(triangles > 0 && triangles < 1600)
+    if (name === 'island_tree_02') assert.ok(json.materials?.some((m) => m.name === 'Sprays'))
+    else assert.equal(json.materials![0].alphaMode, 'MASK')
+  }
 })

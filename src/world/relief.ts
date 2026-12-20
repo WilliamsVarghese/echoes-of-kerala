@@ -66,6 +66,7 @@ function allowance(x: number, z: number, margin: number) {
 export function createRelief(seed = terrainSeed) {
   const rolling = layer(seed, 0.032, 4, 'FBm')
   const ridges = layer(seed + 1, 0.019, 3, 'Ridged')
+  const erosion = layer(seed + 3, 0.083, 4, 'Ridged')
   const detail = layer(seed + 2, 0.115, 2, 'FBm')
   return (x: number, z: number, margin: number) => {
     const blend = allowance(x, z, margin)
@@ -82,6 +83,8 @@ export function createRelief(seed = terrainSeed) {
     const peak = escarpment * (11 + 10 * ridges.GetNoise(x * 1.14, z * 0.74))
     const foothill =
       smooth(-z, 87, 134) * smooth(x, 16, 72) * (1.6 + 1.3 * Math.cos(x * 0.077 + z * 0.13))
-    return blend * (low + rock + small + peak + foothill)
+    // Carve secondary gullies on the northern outcrops, outside protected routes.
+    const gullies = escarpment * (erosion.GetNoise(x + small, z * 0.73) - 0.18) * 3.2
+    return blend * (low + rock + small + peak + foothill + gullies)
   }
 }

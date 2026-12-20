@@ -79,6 +79,7 @@
 }
 .saveActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 13px 0;
 }

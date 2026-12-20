@@ -1,4 +1,4 @@
-import { contactMap } from './occlusion.ts'
+import { contactMap, groundOcclusion } from './occlusion.ts'
 import { palette, surfaceShader } from './palette.ts'
 import { laneMask } from '../world/surfaces.ts'
 import type { Climate } from '../world/Climate.ts'
@@ -100,20 +100,32 @@ function backdrop(scene: T.Scene, air: T.FogExp2) {
   const haze = { value: 0 }
   tintMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.ridgeHaze = haze
+    shader.uniforms.grain = { value: landscapeNoise }
+    shader.vertexShader =
+      'varying vec3 peak;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n peak=position;')
     shader.uniforms.airTint = { value: air.color }
     shader.fragmentShader =
-      'uniform vec3 airTint; uniform float ridgeHaze;\n' +
+      functions +
+      'varying vec3 peak; uniform vec3 airTint; uniform float ridgeHaze;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        vec2 uv=vec2(peak.x+peak.z*.37,peak.y-peak.z*.32);
+        float striation=fbm(uv*vec2(.29,.089));
+        float crest=fbm(uv*.064+striation*.46);
+        float fold=smoothstep(.29,.7,crest*.58+striation*.42);
+        float valley=1.-smoothstep(.0,28.,peak.y+14.*crest);
+        diffuseColor.rgb*=.64+.55*fold+.19*n(uv*.81);
+        diffuseColor.rgb=mix(diffuseColor.rgb,airTint,.12+.24*valley+.21*smoothstep(215.,410.,length(peak.xz)));
         diffuseColor.rgb=mix(diffuseColor.rgb,airTint,ridgeHaze);`,
       )
   }
   const rng = randomSource(21)
   const bands = [
-    [405, 80, 0xb4cdd0, 0x87b0c7],
-    [308, 48, 0x91b8b2, 0x6194aa],
-    [212, 26, 0x729e78, 0x467c83],
+    [405, 80, 0x9eb3c0, 0x65849d],
+    [308, 48, 0x85a1ab, 0x446476],
+    [212, 26, 0x719189, 0x354e51],
   ]
   for (const [i, [radius, rise, low, high]] of bands.entries()) {
     const points: number[] = [],
@@ -161,7 +173,7 @@ function backdrop(scene: T.Scene, air: T.FogExp2) {
         )
         tint.lerp(
           new T.Color(0xc7dbcf),
-          0.46 * Math.exp(-(((v - 0.59) * 7 + Math.sin(a * 17) * 0.38) ** 2)),
+          0.16 * Math.exp(-(((v - 0.59) * 7 + Math.sin(a * 17) * 0.38) ** 2)),
         )
         colors.push(tint.r, tint.g, tint.b)
         const p = k * (layers + 1) + j
@@ -183,7 +195,7 @@ function backdrop(scene: T.Scene, air: T.FogExp2) {
 }
 
 export function landscape(scene: T.Scene, time: T.IUniform<number>) {
-  scene.fog = new T.FogExp2(0xc5dece, 0.0079)
+  scene.fog = new T.FogExp2(0xbecfdb, 0.0079)
   const sky = addSky(scene, time)
   const ridges = backdrop(scene, scene.fog)
   const wet = { value: 0 }
@@ -196,6 +208,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     shader.uniforms.wet = wet
     shader.uniforms.traveller = traveller
     shader.uniforms.roadAtlas = roadAtlas
+    shader.uniforms.useAO = groundOcclusion
     shader.uniforms.groundAO = { value: contactMap }
     shader.vertexShader =
       'varying float vWorldY; varying float incline; attribute float road; attribute float beach; varying float sand; varying float margin; varying vec2 field;\n' +
@@ -206,7 +219,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     shader.fragmentShader =
       surfaceShader +
       functions +
-      'uniform sampler2D groundAO; varying float incline; uniform float wet; uniform vec3 traveller; uniform sampler2D roadAtlas; varying float vWorldY;\nvarying float sand; varying float margin; varying vec2 field;\n' +
+      'uniform bool useAO; uniform sampler2D groundAO; varying float incline; uniform float wet; uniform vec3 traveller; uniform sampler2D roadAtlas; varying float vWorldY;\nvarying float sand; varying float margin; varying vec2 field;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -215,7 +228,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         float patchiness = fbm(p*.53);
         float detail=fbm(p*6.);
         float lane = margin+(patchiness-.5)*1.2+(detail-.5)*.7;
-        float border = smoothstep(-.55,.46,lane);
+        float border = smoothstep(-.56,.39,lane+.29*(n(p*14.)-.5));
         vec3 soil = mix(vec3(.34,.143,.056),vec3(.83,.485,.217),patchiness);
         soil += .078 * smoothstep(.54,.72,detail);
         soil *= .83+.25*n(p*2.)+.12*n(p*53.);
@@ -225,14 +238,17 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         vec3 beachTone=mix(vec3(.36,.213,.11),vec3(.94,.69,.397),smoothstep(1.,4.,sand+detail));
         beachTone*=.75+.25*detail+.13*n(p*67.);
         diffuseColor.rgb=mix(beachTone,diffuseColor.rgb,smoothstep(6.,10.,sand+2.*patchiness));
-        vec2 uvSoil=p*.34+.032*vec2(patchiness,detail);
+        vec2 uvSoil=p*.48+.049*vec2(patchiness,detail);
         vec3 soilNormal=vec3(.5,.5,.84);
         if(mapped){
           float grit=smoothstep(.51,.64,patchiness+wet*.11);
           float slope=smoothstep(.08,.29,incline+.08*(patchiness-.5));
-          vec3 turf=sampleColor(uvSoil,0.)*vec3(1.49,1.76,1.16);
+          vec3 turf=sampleColor(uvSoil,0.)*vec3(1.36,1.51,1.16);
           vec3 trail=mix(sampleColor(uvSoil,1.)*1.65,sampleColor(uvSoil,2.)*1.52,grit);
           vec3 stone=sampleColor(uvSoil*.64,10.)*vec3(1.3,1.34,1.38);
+          float rut=1.-smoothstep(.095,.26,abs(lane+.79+.06*(detail-.5)));
+          trail*=.91+.22*detail-.19*rut+.24*(sampleColor(uvSoil*2.8,3.).r-.15);
+          turf*=.78+.44*smoothstep(.24,.74,fbm(p*.17));
           vec3 bed=mix(trail,turf,border);
           bed=mix(bed,stone,slope);
           // A second, oblique projection breaks up the regular repeats.
@@ -278,13 +294,21 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         float puddle=smoothstep(.57,.7,patchiness+.04*detail)*(1.-border);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.27,.30),wet*puddle*.57);
         vec2 offset=p-traveller.xz;
-        diffuseColor.rgb*=texture2D(groundAO,(p+vec2(128.,192.))/vec2(256.,320.)).r;
+        if(useAO) diffuseColor.rgb*=texture2D(groundAO,(p+vec2(128.,192.))/vec2(256.,320.)).r;
         diffuseColor.rgb*=1.-.48*exp(-dot(offset,offset)*5.)*(1.-smoothstep(.18,1.1,abs(traveller.y-vWorldY)));
       `,
         )
         .replace(
           '#include <normal_fragment_maps>',
-          'if(mapped && fidelity>=1.)normal=surfaceNormal(normal,-vViewPosition,uvSoil,soilNormal.rg,.68);',
+          'if(mapped && fidelity>=1.)normal=surfaceNormal(normal,-vViewPosition,uvSoil,soilNormal.rg,.92);',
+        )
+        .replace(
+          '#include <fog_fragment>',
+          `#ifdef USE_FOG
+          float airPath=vFogDepth*(1.-.29*smoothstep(9.,41.,vWorldY));
+          float mist=1.-exp(-fogDensity*fogDensity*airPath*airPath);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,mist);
+          #endif`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -336,7 +360,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
   sun.shadow.bias = -0.00022
   scene.add(sun, sun.target)
   const moon = new T.Color(0x9abefa),
-    day = new T.Color(0xffebbb),
+    day = new T.Color(0xffe1b1),
     gold = new T.Color(0xffa462)
   const night = new T.Color(0x233858),
     mist = scene.fog.color.clone(),
@@ -358,16 +382,16 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     ridges.color
       .setRGB(0.08 + 0.92 * daylight, 0.13 + 0.87 * daylight, 0.23 + 0.77 * daylight)
       .lerp(haze, warm * 0.45)
-    scene.environmentIntensity = (0.03 + daylight * 0.31) * (1 - 0.44 * overcast)
+    scene.environmentIntensity = (0.03 + daylight * 0.39) * (1 - 0.44 * overcast)
     wet.value = rain
     traveller.value.copy(center)
     sun.color
       .copy(day)
       .lerp(gold, warm)
       .lerp(moon, 1 - daylight)
-    sun.intensity = (0.31 + 2.48 * daylight) * (1 - 0.72 * overcast)
-    ambient.intensity = (0.41 + 0.76 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
-    ambient.color.setRGB(0.49 + 0.51 * daylight, 0.65 + 0.35 * daylight, 1 - 0.12 * warm)
+    sun.intensity = (0.31 + 3.12 * daylight) * (1 - 0.72 * overcast)
+    ambient.intensity = (0.41 + 0.59 * daylight - 0.32 * warm) * (1 - 0.16 * overcast)
+    ambient.color.setRGB(0.49 + 0.27 * daylight, 0.65 + 0.25 * daylight, 1 - 0.12 * warm)
     lantern.position.copy(center)
     lantern.position.y += 2.35
     lantern.position.z += 0.45
@@ -378,8 +402,8 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
       .lerp(haze, warm)
       .lerp(storm, overcast)
       .lerp(night, 1 - daylight)
-    air.density = 0.009 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
-    const shadowSize = palette.fidelity.value >= 2 ? 2048 : 1536
+    air.density = 0.0076 + 0.017 * fog + 0.007 * rain + 0.003 * (1 - daylight)
+    const shadowSize = palette.fidelity.value >= 2 ? 2048 : 1280
     if (sun.shadow.mapSize.width !== shadowSize) {
       sun.shadow.mapSize.setScalar(shadowSize)
       sun.shadow.map?.dispose()

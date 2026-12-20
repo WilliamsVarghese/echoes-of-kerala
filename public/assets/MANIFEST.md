@@ -24,18 +24,21 @@ The game serves these files locally. Original project work retains the project's
 
 ## Imported objects and foliage
 
-The static props use selected meshes from the 1K glTF releases, metre units and embedded textures. Colour maps were resized to 512 px, normals and ARM maps to 256 px. The plant masks are packed into the alpha channel. Meshoptimizer reduces the two denser objects and glTF Transform writes the Meshopt-compressed GLBs.
+The static props use selected meshes from the 1K glTF releases, metre units and embedded textures. Colour maps were resized to 512 px, normals and ARM maps to 256 px. The plant masks are packed into the alpha channel. Meshoptimizer reduces dense objects and glTF Transform writes the Meshopt-compressed GLBs.
 
 | File | CC0 source | Adaptation |
 | --- | --- | --- |
 | `props/fern_02.glb` | [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers | fern_02_a, 784 triangles |
 | `props/periwinkle_plant.glb` | [Periwinkle Plant](https://polyhaven.com/a/periwinkle_plant) by Amal Kumar | Variant 05, 1,569 triangles |
 | `props/bananas.glb` | [Bananas](https://polyhaven.com/a/bananas) by Alexander Shulha | Fruit bunch, 3,362 triangles |
+| `props/island_tree_02.glb` | [Island Tree 02](https://polyhaven.com/a/island_tree_02) by Rob Tuytel and Rico Cilliers | Simplified and reshaped 1,269-triangle trunk. The 116 replacement leaf sprays use positions sampled from the original crown and the shared leaf sheet below. |
+| `props/shrub_01.glb` | [Shrub 01](https://polyhaven.com/a/shrub_01) by Rico Cilliers | One bush isolated from the group, simplified to 899 triangles with leaf alpha, normal and ARM maps. |
 | `surfaces/leaves.webp` | [Island Tree 02](https://polyhaven.com/a/island_tree_02) by Rob Tuytel and Rico Cilliers | Leaf colour and alpha only. The game assembles its own branch clusters. |
 
 ## Original game assets
 
-- `characters/arjun.glb` is the project's 13-bone skinned character, with 30,972 triangles and four motion clips. The production packaging step compresses it. The runtime layers waking, stance correction, conversational gestures and bicycle contact onto the rig.
+- `characters/arjun.glb` is the project's 13-bone skinned character, with 30,984 triangles and four motion clips. The production packaging step compresses it. The runtime layers waking, stance correction, conversational gestures and bicycle contact onto the rig.
 - `characters/{Anju,Biju,Devika,Fathima,Jose,Leela,Madhavan,Mary,Nikhil,Rajan,Suma,Unni}.glb` are the project's 11-bone resident skins. Runtime animation follows each Recast walker. Regenerate all actors with `npm.cmd run model`.
 - `props/nilavilakku.glb` is an original standing lamp. See [rebuilding and importing assets](README.md).
-- Houses, palm and banana plants, bamboo, canopy geometry, tea rows, terrain, boats, bicycle, water and weather are code-built. The game uses no third-party character designs or Tripo-generated models in this release. The static GLB loader accepts compatible Tripo exports.
+- Houses, palm and banana plants, bamboo, fallback canopy geometry, tea rows, terrain, boats, bicycle, water and weather are code-built. The game uses no third-party character designs or Tripo-generated models in this release. The static GLB loader accepts compatible Tripo exports.
+- `src/world/botany.ts` generates cutouts for coconut and banana leaves, grass and rice from strokes at load time. These are original plant textures on wind-animated meshes. The supplied game and realism screenshots are visual references only.

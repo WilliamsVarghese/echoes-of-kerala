@@ -98,6 +98,11 @@ export function canopyMaterial(tea = false) {
      ${tea ? '' : 'if(length(cameraPosition-grove)<2.15)discard;'}
    `,
       )
+    if (tea)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <fog_fragment>',
+        '#ifdef USE_FOG\n float pathToTea=vFogDepth*(1.-.29*smoothstep(9.,41.,grove.y));gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-fogDensity*fogDensity*pathToTea*pathToTea));\n#endif',
+      )
   }
   return mat
 }

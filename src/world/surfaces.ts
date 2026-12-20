@@ -22,10 +22,21 @@ const routes: Point[][] = [
     [0, -59],
   ],
 ]
-export function laneMask() {
-  const unit = 8,
-    w = 76 * unit,
-    h = 130 * unit
+const unit = 8,
+  w = 76 * unit,
+  h = 130 * unit
+// The painted spline bends away from the straight collision corridors at
+// junctions. Reuse the rendered centreline distance when planting verges.
+let atlas: T.DataTexture | undefined
+export function paved(x: number, z: number) {
+  const col = Math.floor((x + 70) * unit),
+    row = Math.floor((z + 64) * unit)
+  if (col < 0 || row < 0 || col >= w || row >= h || z > 58 || z < -59 || Math.abs(z + 38) < 9)
+    return false
+  return laneMask().image.data[2 * (col + row * w)] < 197
+}
+export function laneMask(): T.DataTexture {
+  if (atlas) return atlas
   const data = new Uint8Array(w * h * 2).fill(255)
   for (const route of routes) {
     const line = new T.CatmullRomCurve3(route.map(([x, z]) => new T.Vector3(x, 0, z)))
@@ -58,5 +69,6 @@ export function laneMask() {
   const tex = new T.DataTexture(data, w, h, T.RGFormat)
   tex.minFilter = tex.magFilter = T.LinearFilter
   tex.needsUpdate = true
+  atlas = tex
   return tex
 }

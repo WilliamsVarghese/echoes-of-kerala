@@ -48,6 +48,7 @@ export function joint(parent: T.Object3D, name: string, x: number, y: number, z:
     mesh.castShadow = true
     mesh.receiveShadow = true
     pivot.add(mesh)
+    return mesh.geometry
     for (const g of parts) g.dispose()
   }
   // Elliptical cross sections give shoulders, calves and jaw their own silhouettes.
@@ -71,5 +72,12 @@ export function joint(parent: T.Object3D, name: string, x: number, y: number, z:
     g.computeVertexNormals()
     paint(color, g.toNonIndexed())
   }
-  return { pivot, piece, form, finish }
+  // Bedroll and retention bands share the spine weights and leather shader.
+  function roll(color: number, x: number, width: number, radius: number) {
+    const tube = new T.CylinderGeometry(radius, radius, width, 18)
+    tube.rotateZ(Math.PI / 2).translate(x, 0.532, 0.234)
+    paint(color, tube.toNonIndexed())
+    tube.dispose()
+  }
+  return { pivot, piece, form, finish, roll }
 }
