@@ -4,9 +4,9 @@ import { joint } from './joint.ts'
 import { randomSource } from '../world/terrain.ts'
 
 const skin = 0xa15b38,
-  shirt = 0x1a6667,
-  seam = 0x0e4a53,
-  pants = 0x25303f
+  shirt = 0x817b55,
+  seam = 0x58563d,
+  pants = 0x433f3d
 const hair = 0x241b1b,
   leather = 0x573422,
   hide = 0x79432b,
@@ -46,11 +46,11 @@ export function createArjun(detail?: typeof import('../../scripts/portrait.ts').
   b(skin, 0, 0.574, 0, 0.077, 0.113, 0.078, true)
   b(seam, 0, 0.541, 0, 0.213, 0.056, 0.211)
   for (const s of [-1, 1]) {
-    b(0x246f6b, 0.066 * s, 0.501, -0.112, 0.068, 0.113, 0.022, false, -s * 0.55)
+    b(0x847e59, 0.066 * s, 0.501, -0.112, 0.068, 0.113, 0.022, false, -s * 0.55)
     b(0x276964, s * 0.096, 0.363, -0.135, 0.118, 0.022, 0.017)
     b(brass, s * 0.096, 0.35, -0.15, 0.012, 0.012, 0.009, true)
   }
-  for (let j = 0; j < 4; j++) b(0xffd48c, 0, 0.197 + 0.073 * j, -0.147, 0.012, 0.012, 0.009, true)
+  b(0xf3e9d6,0,.296,-.141,.103,.434,.02)
   // Soft leather field pack. A draped flap, close-fitted straps and brass sliders.
   torso.form(
     leather,
@@ -205,7 +205,7 @@ export function createArjun(detail?: typeof import('../../scripts/portrait.ts').
       [0.047, 0.058, 0.072],
       [0.062, 0.014, 0.035],
     )
-    arm.form(0x276965, [-0.228, 0.074, 0.082], [-0.206, 0.08, 0.084], [-0.178, 0.081, 0.089])
+    arm.form(0x6f694a, [-0.228, 0.074, 0.082], [-0.206, 0.08, 0.084], [-0.178, 0.081, 0.089])
     arm.form(skin, [-0.326, 0.048, 0.051], [-0.267, 0.056, 0.059], [-0.181, 0.061, 0.065])
     arm.finish()
     const elbow = joint(arm.pivot, 'elbow' + id, 0, -0.309, 0)

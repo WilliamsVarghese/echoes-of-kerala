@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Scene, Vector3 } from 'three'
 import { readFile } from 'node:fs/promises'
 import { compressModel } from '../scripts/compress.ts'
-import { modelLoader } from '../src/assets/models.ts'
+import { actorLoader } from './actorLoader.ts'
 import { Avatar } from '../src/player/Avatar.ts'
 import { FollowCamera } from '../src/render/FollowCamera.ts'
 import { BikeView } from '../src/vehicles/BikeView.ts'
@@ -215,7 +215,7 @@ for (const variant of ['source', 'Meshopt']) {
   test(`the ${variant} GLB follows the moving pedals and steering grips on both sides`, async () => {
     const source = await readFile(new URL('../public/assets/characters/arjun.glb', import.meta.url))
     const file = variant === 'source' ? source : await compressModel(source)
-    const gltf = await modelLoader().parseAsync(Uint8Array.from(file).buffer, '')
+    const gltf = await actorLoader().parseAsync(Uint8Array.from(file).buffer, '')
     const avatar = new Avatar(gltf)
     const view = new BikeView()
     mount()

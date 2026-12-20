@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three'
-import { modelLoader, propParts } from '../src/assets/models.ts'
+import { actorLoader } from './actorLoader.ts'
+import { propParts } from '../src/assets/models.ts'
 import { residents } from '../src/life/residents.ts'
 import { Avatar } from '../src/player/Avatar.ts'
 import { contact, contactMap } from '../src/render/occlusion.ts'
@@ -15,7 +16,7 @@ test('all 13 locally shipped actors contain weighted skins and the expected cont
     const bytes = await readFile(
       new URL('../public/assets/characters/' + name + '.glb', import.meta.url),
     )
-    const asset = await modelLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    const asset = await actorLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
     const mesh = asset.scene.getObjectByName('Costume')
     assert.ok(mesh instanceof SkinnedMesh, name)
     assert.equal(mesh.skeleton.bones.length, name === 'arjun' ? 13 : 11)

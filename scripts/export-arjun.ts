@@ -2,9 +2,10 @@ import { portrait } from './portrait.ts'
 import { residentRig } from '../src/life/VillagerView.ts'
 import { residents } from '../src/life/residents.ts'
 import { compressModel } from './compress.ts'
-import { writeFile } from 'node:fs/promises'
+import { NodeIO } from '@gltf-transform/core'
+import { readFile, writeFile } from 'node:fs/promises'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import { createArjun } from '../src/player/arjunRig.ts'
+import { explorer } from './explorer.ts'
 
 // Three's binary exporter reads Blob results through FileReader in browsers.
 class BinaryReader {
@@ -16,16 +17,21 @@ class BinaryReader {
   }
 }
 if (typeof FileReader === 'undefined') Object.assign(globalThis, { FileReader: BinaryReader })
-const { scene, animations } = createArjun(portrait)
+const { scene, animations } = explorer()
 const binary = await new GLTFExporter().parseAsync(scene, { binary: true, animations })
 if (!(binary instanceof ArrayBuffer)) throw Error('Expected binary glTF')
-await writeFile(
-  new URL('../public/assets/characters/arjun.glb', import.meta.url),
-  new Uint8Array(binary),
-)
+const io = new NodeIO()
+const player = await io.readBinary(new Uint8Array(binary))
+const atlas = player
+  .createTexture('Olive explorer')
+  .setMimeType('image/jpeg')
+  .setImage(await readFile(new URL('./explorer.jpg', import.meta.url)))
+player.getRoot().listMaterials()[0].setBaseColorTexture(atlas)
+const glb = await io.writeBinary(player)
+await writeFile(new URL('../public/assets/characters/arjun.glb', import.meta.url), glb)
 console.log(
   'Exported Arjun',
-  binary.byteLength,
+  glb.byteLength,
   'bytes',
   animations.map((a) => a.name),
 )
