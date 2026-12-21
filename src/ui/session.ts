@@ -64,7 +64,13 @@ export function sessionMenu(
     if (hour.value !== '') sky.hour = Number(hour.value)
   }
   const stamp = (s: Save) =>
-    (s.hunt.bag.includes('chart') ? 'Chart restored' : s.hunt.bag.length ? 'Chapter II' : 'Chapter I') +
+    (s.journey
+      ? 'Chapter ' + s.journey.chapter + ' · ₹' + s.journey.money
+      : s.hunt.bag.includes('chart')
+        ? 'Chart restored'
+        : s.hunt.bag.length
+          ? 'Chapter II'
+          : 'Chapter I') +
     ' · ' +
     new Date(s.date).toLocaleString(undefined, {
       month: 'short',
@@ -72,12 +78,29 @@ export function sessionMenu(
       hour: '2-digit',
       minute: '2-digit',
     })
+  const legacy = document.createElement('button')
+  wake.after(legacy)
+  legacy.textContent = 'Classic journey'
   function title() {
+    const original = saves.classic('auto') ?? saves.classic('manual')
+    legacy.hidden = !original
+    legacy.onclick = () => {
+      if (
+        !original ||
+        !confirm(
+          'Play the classic grandfather story? Your original checkpoint stays intact. The current autosave becomes a backup.',
+        )
+      )
+        return
+      if (saves.replaceAuto(original)) load(original)
+    }
     const recent = saves.read('auto') ?? saves.read('manual')
     resume.hidden = !recent
     resume.innerHTML = '<kbd>Enter</kbd> Continue game'
-    wake.innerHTML = recent ? 'New game' : '<kbd>Enter</kbd> New game · Wake up'
-    progress.textContent = recent ? stamp(recent) : saves.error
+    wake.innerHTML = recent ? 'New game · A Forgotten Morning' : '<kbd>Enter</kbd> New game · Wake up'
+    progress.textContent = recent
+      ? (recent.version === 1 ? 'Classic · ' : '') + stamp(recent)
+      : saves.error
     resume.onclick = () => {
       if (recent) {
         resume.blur()

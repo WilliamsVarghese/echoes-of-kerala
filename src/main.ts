@@ -1,3 +1,11 @@
+import { underfall } from './world/regions/underfall.ts'
+import { camps } from './world/regions/camps.ts'
+import { storySites } from './world/regions/storySites.ts'
+import { recollections } from './story/Memories.ts'
+import { errands } from './world/regions/errands.ts'
+import { Journey } from './story/Journey.ts'
+import { QuestRuntime } from './story/QuestRuntime.ts'
+import { journeyPages } from './ui/journey.ts'
 import { graphics, preferences } from './render/graphics.ts'
 import { groveModels } from './assets/grove.ts'
 import { presentation } from './render/finish.ts'
@@ -52,6 +60,10 @@ async function start() {
   const rig = new FollowCamera()
   const draw = presentation(renderer, scene, rig.camera)
   const clock = { value: 0 }
+  const dark = new Climate()
+  dark.restore(22, 0, 'Clear')
+  const storm = new Climate()
+  storm.restore(21, 0, 'Rain')
   const sky = new Climate()
   const audio = new Soundscape()
   const focusLight = landscape(scene, clock)
@@ -74,6 +86,10 @@ async function start() {
   waterside(scene, sim, clock)
   const updateSites = landmarks(scene, sim, clock)
   const updateTerrain = dressTerrain(scene, sim, clock, grove)
+  const showErrands = errands(scene, sim)
+  const landing = camps(scene, sim)
+  const caveView = underfall(scene, sim)
+  const sites = storySites(scene, sim)
   sim.structures.build()
   sim.world.step()
   mark('navigation')
@@ -94,7 +110,7 @@ async function start() {
   }
   await Promise.all(
     life.walkers.map((w, i) => {
-      if (i === 0 || w.position.distanceToSquared(sim.feet) < 42 ** 2) return loadResident(i)
+      if (i === 0 || i === 8 || w.position.distanceToSquared(sim.feet) < 42 ** 2) return loadResident(i)
       distant.push(i)
     }),
   )
@@ -102,7 +118,14 @@ async function start() {
   const contact = contactShadows(scene, life.walkers.length + 1)
   const bike = new Bicycle(sim)
   const story = new ChapterOne(sim, bike, life)
+  const route = new QuestRuntime(story, sim, bike, life)
+  route.facePassage = () => {
+    rig.yaw = 0
+    rig.pitch = 0.43
+  }
+  route.cue = (ok) => audio.mechanism(ok)
   const hunt = new TreasureHunt(sim, bike)
+  const recall = recollections(scene, sim, rig.camera, avatar.root, villagers[8]!.root)
   const direct = storyView(rig.camera, avatar, animateBox)
   const model = new BikeView()
   scene.add(model.root)
@@ -110,6 +133,8 @@ async function start() {
   let preview = false
   function returnHome() {
     story.reset()
+    story.journey = new Journey()
+    route.start()
     sky.restore(8, 0, sky.mode)
     hunt.reset()
     updateSites(hunt)
@@ -157,6 +182,10 @@ async function start() {
     const key = new URLSearchParams(location.search).get('start')
     if (key && Object.hasOwn(views, key)) {
       preview = true
+      life.reset()
+      bike.reset()
+      story.journey = undefined
+      route.start()
       fixedSun = new URLSearchParams(location.search).has('fixedSun')
       story.stage = key === 'meeting' ? 'elder' : key === 'painting' ? 'return' : 'free'
       if (['chapter2', 'seals', 'vault'].includes(key)) {
@@ -239,12 +268,18 @@ async function start() {
     },
   )
   const dialogue = createDialogue(input, life, bike, story, hunt)
+  const talkPrompt = document.querySelector<HTMLButtonElement>('#talk')!
   const reachObject = () => avatar.inspect()
-  const showStory = storyHud(story, input, rig.camera, hunt, reachObject)
+  const showStory = storyHud(story, input, rig.camera, hunt, reachObject, route)
   const updateBook = fieldBook(input, story, hunt, sim.feet, bike, reachObject)
+  const pages = journeyPages(input, route, hunt, reachObject, (ok) => audio.mechanism(ok))
   const updateSession = sessionMenu(input, story, hunt, saves, sky, audio, (record) => {
     dialogue.close()
-    saves.restore(record, updateSites)
+    saves.restore(record, (state) => {
+      updateSites(state)
+      sites(story.journey, 0, true)
+    })
+    route.start()
     previous.copy(sim.feet)
     angle = sim.facing
     rig.update(sim, previous, 1, bike)
@@ -289,6 +324,8 @@ async function start() {
         )
       life.tick(bike)
       story.tick(step)
+      route.tick(step)
+      sites(story.journey, step)
       if (story.chapter === 2 && !hunt.started) hunt.start()
       if (!(import.meta.env.DEV && preview && fixedSun))
         sky.tick(step, hunt.started && !hunt.solvedLotus)
@@ -308,10 +345,18 @@ async function start() {
     const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker)
     direct(story)
+    showErrands(story.journey)
+    recall(story.journey, landing(story.journey))
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
-    focusLight(pos, sky, graphics(quality).shadows === 0)
-    precipitation(pos, sky, quality)
+    caveView(route, rig.camera)
+    const raining = story.journey?.scene === 4
+    const below =
+      story.journey &&
+      (story.journey.scene === 5 || (route.underground && story.journey.scene === undefined))
+    const lightFocus = raining ? rig.camera.position : pos
+    focusLight(lightFocus, raining ? storm : below ? dark : sky, graphics(quality).shadows === 0)
+    precipitation(lightFocus, raining ? storm : sky, quality)
     updateTerrain(pos, graphics(quality).vegetation)
     updateLamps(pos)
     contact(residentsInView, sim.grounded)
@@ -320,9 +365,11 @@ async function start() {
     updateSession()
     saves.autosave()
     hud(pos, rig.yaw, sim.recoveryTime, bike, life.walkers)
-    dialogue.update()
+    if (story.journey) talkPrompt.hidden = true
+    else dialogue.update()
     showStory(pos)
-    updateBook()
+    if (story.stage === 'journey') pages()
+    else updateBook()
     draw(quality)
   }
   mark('draw')

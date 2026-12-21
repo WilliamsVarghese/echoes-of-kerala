@@ -1,3 +1,4 @@
+import type { Journey } from './Journey.ts'
 import { MathUtils, Vector3 } from 'three'
 import type { VillageLife } from '../life/VillageLife.ts'
 import type { Simulation } from '../physics/Simulation.ts'
@@ -21,6 +22,7 @@ const along = (p: Vector3) => (p.x - home.x) * s + (p.z - home.z) * c
 const smooth = MathUtils.smoothstep
 
 type Stage =
+  | 'journey'
   | 'free'
   | 'wake'
   | 'rise'
@@ -40,6 +42,7 @@ type Stage =
 // Only observed events and world positions advance a chapter. The view can be
 // recreated from this state, including after cancelling an inspection.
 export class ChapterOne {
+  journey?: Journey
   stage: Stage = 'wake'
   elapsed = 0
   chapter = 1
@@ -77,15 +80,17 @@ export class ChapterOne {
     return ['slide', 'box', 'opening', 'letter'].includes(this.stage)
   }
   get locked() {
-    return this.intro || this.inspecting
+    return this.intro || this.inspecting || this.journey?.scene !== undefined
   }
   get rise() {
     return this.stage === 'wake' ? 0 : this.stage === 'rise' ? this.elapsed / 1.95 : 1
   }
   get slide() {
+    if (this.journey) return this.journey.slide
     return this.stage === 'slide' ? smooth(this.elapsed, 0, 0.95) : Number(this.revealed)
   }
   get lid() {
+    if (this.journey) return this.journey.lid
     return this.stage === 'opening'
       ? smooth(this.elapsed, 0, 0.86)
       : Number(this.chapter === 2 || this.stage === 'letter')
@@ -132,7 +137,10 @@ export class ChapterOne {
     const { sim, bike } = this
     switch (this.stage) {
       case 'rise':
-        if (this.rise >= 1) this.enter('move')
+        if (this.rise >= 1) {
+          this.enter(this.journey ? 'journey' : 'move')
+          this.journey?.play('intro')
+        }
         break
       case 'move':
         if (sim.speed > 0.1 && sim.feet.distanceToSquared(bedside) > 0.85 ** 2) this.enter('leave')

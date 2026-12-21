@@ -731,7 +731,13 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         scene,
         blades,
         grass,
-        list.filter(([x, z]) => !onLink(x, z, 0.1) && !paved(x, z)),
+        // Mask only the new research room after sampling so the rest of the grass stays identical.
+        list.filter(
+          ([x, z]) =>
+            (Math.abs(x - 13) > 2.8 || Math.abs(z + 105.55) > 2.48) &&
+            !onLink(x, z, 0.1) &&
+            !paved(x, z),
+        ),
       )
       // Render cutouts after opaque scenery to reject hidden fragments early.
       tile.renderOrder = 2

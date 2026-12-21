@@ -141,6 +141,15 @@ export class Soundscape {
     g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + duration)
     this.hiss(freq, g, duration)
   }
+  private drip = 0
+  mechanism(open: boolean) {
+    if (!this.ctx) return
+    this.tone(195, 76, 0.15, 0.08)
+    if (open) {
+      this.tone(440, 440, 0.51, 0.08, 0.17)
+      this.tone(660, 660, 0.72, 0.07, 0.35)
+    }
+  }
   private tone(start: number, end: number, duration: number, level: number, delay = 0, music = false) {
     const c = this.ctx!,
       t = c.currentTime + delay,
@@ -177,6 +186,18 @@ export class Soundscape {
     this.phrase(t)
     const riding = bike.mode !== 'parked'
     if (t >= this.mixAt) {
+      if (
+        story.journey &&
+        Math.abs(sim.feet.x - 52) < 4 &&
+        sim.feet.z < -78 &&
+        sim.feet.z > -96 &&
+        t >= this.drip
+      ) {
+        this.drip = t + 1.7 + Math.sin(t) * 0.63
+        this.tone(554, 227, 0.28, 0.033)
+        this.tone(440, 182, 0.64, 0.017, 0.28)
+        this.tone(68, 53, 2.8, 0.04)
+      }
       this.mixAt = t + 0.18
       const { water, village } = ambience(sim.feet.x, sim.feet.z)
       const indoors = sim.structures.pick(this.ear.copy(sim.feet).addScaledVector(up, 1.35), up, 11)

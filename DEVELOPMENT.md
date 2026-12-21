@@ -1,5 +1,60 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Chapters I–VI · The Forgotten Past
+
+Choose **New game · A Forgotten Morning** on the title screen. Enter continues an existing save if one is present. The special Vite `?start=...` URLs are still classic development previews with saving disabled. Use the root URL to play the expansion.
+
+### Playing
+
+| Input | Action |
+| --- | --- |
+| WASD, Shift, Space | Walk, run, jump. Dismount to talk or inspect. |
+| F | Interact, advance the first dialogue choice or skip a cinematic. Use 1 or 2 to choose, or click the buttons. |
+| J | Field notes, English or Malayalam story subtitles, village work and memory replays. Track story removes a job guide and custom pin. |
+| I | Quest items and supplies. Use Find the shop to mark Nikhil at the spice market. |
+| M | World map, manual markers and fragment assembly. Use Reset to try a different seal order. |
+| E | Mount or park the bicycle after purchase. |
+| L, R | Toggle a light. Inside Stone Hollow, R returns to the current safe point or exits after the fifth find. |
+| Esc | Close the current page or pause for manual saves, backup recovery, import and export. |
+
+The story is playable with an empty purse. A selected job shows beneath the main objective and temporarily redirects the waypoint. Jobs pay once. Coconuts and firewood pay ₹150 each, groceries ₹100, the harvest and fishing net ₹200 each. The total is ₹800. The bicycle costs ₹650, flashlight ₹150, lantern ₹100 and fritters ₹40. Each is sold once. Spending more than ₹150 on other goods leaves too little for the bicycle. The lamp by the waterfall is free if you have no light.
+
+### Route and puzzle checks
+
+<details>
+<summary>Show locations, answers and ending spoilers</summary>
+
+1. **A Forgotten Morning** — Wake, cross the rug, talk to Leela, take the bag at the wardrobe and the journal at the desk, then leave via the veranda. Walk up the village lane.
+2. **Father’s Secret** — Visit Madhavan at the fork. Return to Krishnan’s desk, examine the photograph and note, and slide the sunset painting. The photograph gives two palms, three boats and seven birds. Enter **237** and take the house fragment.
+3. **The Forgotten Temple** — Read the inscription and trace the marks around the courtyard. Dawn opens the flower and the river carries the petals. Set **Sun → Lotus → Wave**. Enter the east archive for the second piece.
+4. **Secrets Beneath the Water** — Find Ravi, gather coir and resin, repair the canoe and board on foot. Examine the register inside the fishing hut. Hook, Float and Net give **143**. Read the letter and collect the third piece. Return from the jetty. If you leave early, Ravi’s landing still offers passage.
+5. **Beyond the Mist** — Speak to Anju and Jose on the tea path. Enter the bungalow from the south. Read the register, both shelves and the last page. The three diary days give **629**. Take the fourth piece.
+6. **The Hidden Cave** — Stand between the cairn and the rock ring at Upper Falls. Press F to cross the rocks, then wade into the spray. If you have no light, climb back at the rocks and collect the lamp on the cairn. Return through the spray. Read the threshold. Step on **Moon → Lotus → Wave**. Walk around the middle plate between Moon and Lotus. Turn the next seals in order of ray count, **Lotus → Wave → Moon**. Search the pack for the compass and final piece.
+7. **Map assembly** — In M, assemble **House → Wave → Lotus → Lantern → Tea leaf**. Join the map. The eastern forest location appears on the atlas. Skipping the closing shot still leaves the world and outstanding jobs available. The story stops here.
+
+</details>
+
+### Implementation and save compatibility
+
+- `src/story/chapters.ts` defines the ordered objectives, inscriptions, lock answers, subtitles and memories. `Journey.ts` enforces the sequence. `VillageTrade.ts` calculates the purse from paid jobs and purchases. `QuestRuntime.ts` resolves nearby interactions, transit, checkpoints and plates. `Memories.ts` directs the existing camera and scene doubles.
+- `src/world/regions/{errands,storySites,camps,underfall}.ts` add props, doors with movable Rapier colliders, a canoe using the existing hull, the island hut, estate and cave equipment. Only the bungalow footprint is masked from existing grass after sampling. The renderer and character assets are unchanged by this expansion.
+- `src/main.ts`, `ChapterOne.ts`, `VillageLife.ts`, `Bicycle.ts` and `Soundscape.ts` integrate the journey with movement, Recast residents, purchasing and audio. `src/ui/journey.ts`, `fragments.ts`, `journey.css` and existing story, HUD, session and atlas views reuse the field book and instruments.
+- `src/story/Saves.ts` writes to `kerala.progress.v2.*`. Original `kerala.progress.v1.*` slots are read-only. The grandfather story starts with bicycle access and has different quest flags, so it resumes as **Classic journey** instead of guessing a point in the new story. Use a new game for Krishnan’s story. Export a checkpoint before replacing a newer autosave or backup.
+- Completed step IDs determine permanent inventory, solved puzzles, discovered map entries and memories. Checkpoints include work, purchases, tracked job, light, language, island, plate sequence and failed attempts. Save validation checks the ordered prefix, wallet arithmetic, purchases and required tools. The portable JSON wrapper remains version 2. Loading resumes after a completed beat. Scene playback, half-entered dials and unconfirmed map layouts are transient.
+
+### Checks and limitations
+
+- Before implementation, 93 tests passed. Chrome checks covered the existing opening, free movement, jumping, cycling, elder, box and save/reload. The 107-test suite now includes `tests/journey.test.ts` and `tests/journey-world.test.ts`. Run `npm.cmd test` and `npm.cmd run build`. Both passed. The existing Three.js, physics and navigation chunks still trigger Vite’s size warning.
+- A Chrome development run used test-only positioning between objectives and real keyboard and page interactions. The run reached all five memories and the ending at ₹0 with no jobs or purchases, reloaded, replayed a memory, completed the five jobs, bought and rode the bicycle and restored its parked coordinates and ₹150. The test also returned early from the island, reboarded, tried a wrong plate and used recovery. No QA hooks ship in the game.
+- Separate checks against Vite’s production preview loaded all 19 GLBs, watched the opening through to player control, walked to Leela, saved and reloaded, and checked subtitle selection. A test checkpoint at the last puzzle verified map assembly, the unskipped ending and reopening the atlas.
+- Rapier tests drive movement through the new doors, hut and bungalow, over the falls crossing in both directions and through the actual plate sequence. The first walking test caught a blocked approach at the boulder ring. The F crossing now connects the two accessible sides. Checkpoint and portable-file tests cover each objective boundary, rejected invalid progress and retention of the original v1 save. A continuous manual walk over every metre of the six chapters has not been performed.
+- One short stationary sample after the ending in headless Chrome on Intel Iris Xe, 842 × 528 viewport, measured 16.6 ms median and 16.9 ms p95 across 25 animation-frame intervals. The renderer reported 46 calls, 327,010 triangles, 189 geometries and 49 textures. The browser reported about 160 MiB of JS heap. These are single-view diagnostics. GPU memory, other browsers, mobile performance and long-session stability remain unverified.
+- The crossing follows a short fixed canoe animation. The waterfall passage connects to the existing Stone Hollow by a cinematic transition. Flashbacks reuse a villager for Krishnan and a scaled Arjun for the childhood shot. The equipped backpack remains part of the preserved character mesh before the pickup unlocks the quest item. Story and job dialogue have English and Malayalam subtitles. Menus, written clues and older incidental conversations are in English. Audio uses the existing synthesized sound system, with no new voice recordings.
+
+### Gameplay captures
+
+[A Forgotten Morning](docs/screenshots/journey/opening.png) · [Leela](docs/screenshots/journey/leela.png) · [Market shop](docs/screenshots/journey/market.png) · [Temple memory](docs/screenshots/journey/mem2.png) · [Canoe crossing](docs/screenshots/journey/boat.png) · [Stone Hollow](docs/screenshots/journey/plates.png) · [Map assembly](docs/screenshots/journey/map.png) · [Ending](docs/screenshots/journey/ending.png) · [Final atlas](docs/screenshots/journey/discovery.png)
+
 ## Arjun · Facial inspection
 
 Run `npm.cmd run dev` and open `/inspect.html` on the Vite server. [Preview the inspector](docs/screenshots/explorer/inspection.png). Drag to orbit, scroll or pinch to zoom and right-drag to pan. Switch between face and full-body framing. Still, idle, walk, run, jump and cycle show the actual player mesh. Jump shows the airborne pose and cycle drives the leg and arm targets without spawning the bike. Clay, normals and wireframe isolate geometry from the painted details. The page is separate from the game and excluded from production.

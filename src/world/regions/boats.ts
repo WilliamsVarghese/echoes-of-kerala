@@ -5,7 +5,14 @@ import { waterLevel } from '../plan.ts'
 import { height } from '../terrain.ts'
 
 // Keel, paired strakes and a painted gunwale follow the same raised prow.
-function hull(b: Build, length: number, width: number, paint: number, large: boolean) {
+export function hull(
+  b: Build,
+  length: number,
+  width: number,
+  paint: number,
+  large: boolean,
+  solid = true,
+) {
   const at = (u: number, s: number, t: number): XYZ => [
     s * width * 0.5 * (0.18 + 0.82 * t) * (1 - Math.pow(Math.abs(u), large ? 3 : 2)),
     (large ? 1.15 : 0.65) * (t - 0.47) + Math.pow(u, 4) * (large ? 0.77 : 0.43),
@@ -32,7 +39,7 @@ function hull(b: Build, length: number, width: number, paint: number, large: boo
     for (const j of [-1, 0, 1]) b.box(wood, 0, 0.218, j * 1.35, 1.02, 0.084, 0.29)
     b.beam(0xe0ad63, [-0.45, 0.3, -1.6], [0.55, 0.4, 1.93], 0.053)
     b.box(paint, 0.55, 0.4, 1.92, 0.19, 0.048, 0.62, false, 0.28)
-    for (const s of [-1, 1]) b.collider(0, 0.08, s * 1.17, 1.09, 0.69, 2.34)
+    if (solid) for (const s of [-1, 1]) b.collider(0, 0.08, s * 1.17, 1.09, 0.69, 2.34)
   }
 }
 
