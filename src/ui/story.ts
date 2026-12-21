@@ -1,3 +1,5 @@
+import type { QuestRuntime } from '../story/QuestRuntime.ts'
+import { names, numerals, memories, seals } from '../story/chapters.ts'
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { ChapterOne } from '../story/ChapterOne.ts'
 import type { Input } from '../input.ts'
@@ -10,6 +12,7 @@ export function storyHud(
   camera: PerspectiveCamera,
   hunt: TreasureHunt,
   reachObject: () => void,
+  route: QuestRuntime,
 ) {
   const hud = document.querySelector<HTMLElement>('#hud')!
   hud.insertAdjacentHTML(
@@ -18,14 +21,14 @@ export function storyHud(
   <section id="opening" hidden>
     <div class="chapterLabel">The Hidden Treasure</div>
     <h2>Echoes of<br>Kerala</h2>
-    <p>Morning in Vellara. Somewhere down the lane, a bicycle bell rings twice.</p>
+    <p>A forgotten morning in Vellara Hills. A familiar voice calls your name.</p>
     <div class="startActions">
     <button id="loadAuto" hidden></button>
     <button id="wake"><kbd>Enter</kbd> New game · Wake up</button>
     <button id="options">Settings</button>
     </div><small id="progressInfo" role="status"></small>
   </section>
-  <aside id="objective" aria-live="polite" hidden><div class="chapterLabel"></div><strong></strong><small></small></aside>
+  <div id="chapterNotice" role="status"></div><aside id="objective" aria-live="polite" hidden><div class="chapterLabel"></div><strong></strong><small></small><div class="purse"></div></aside><section id="recollection" hidden><strong class="pieceMark" hidden></strong><div class="chapterLabel"></div><p></p><button id="skip">Skip · F</button></section>
   <div id="waypoint" hidden><i></i><span></span></div>
   <button id="inspect" hidden><kbd>F</kbd> <span></span></button>
   <section id="discovery" hidden aria-label="Grandfather’s letter and map">
@@ -52,6 +55,11 @@ export function storyHud(
     chapter = objective.querySelector('div')!
   const distance = marker.querySelector('span')!,
     label = inspect.querySelector('span')!
+  const reel = get('recollection'),
+    notice = get('chapterNotice')
+  let lastChapter = 0
+  get('skip').onclick = () => route.skip()
+  const purse = objective.querySelector<HTMLElement>('.purse')!
   const point = new Vector3()
   function action() {
     if (input.paused || !story.interact()) return
@@ -60,6 +68,10 @@ export function storyHud(
   }
   get('wake').onclick = inspect.onclick = get('continue').onclick = action
   input.storyKey = (code) => {
+    if (story.journey?.scene !== undefined) {
+      if (['Escape', 'KeyF', 'Space', 'Enter'].includes(code)) route.skip()
+      return true
+    }
     if (story.locked) {
       if (code === 'Tab') return false
       if (code === 'Escape' && story.intro) {
@@ -92,11 +104,80 @@ export function storyHud(
     opening.hidden = story.stage !== 'wake'
     letter.hidden = story.stage !== 'letter'
     const quest = hunt.objective
-    const text = quest ? [quest.title, quest.help] : hunt.started ? undefined : story.objective
+    const q = story.journey
+    const scene = q?.scene
+    reel.hidden = scene === undefined
+    if (q && scene !== undefined) {
+      const memory = typeof scene === 'number' ? memories[scene - 1] : undefined
+      const seal = reel.querySelector<HTMLElement>('.pieceMark')!
+      seal.hidden = typeof scene !== 'number'
+      if (typeof scene === 'number' && seal.textContent !== seals[scene - 1])
+        seal.textContent = seals[scene - 1]
+      const lines = memory?.lines ?? route.lines
+      if (scene === 'ending') {
+        seal.hidden = false
+        const reveal = q.line(['Lost kingdom · Eastern forest', 'നഷ്ടരാജ്യം · കിഴക്കൻ കാട്'])
+        if (seal.textContent !== reveal) seal.textContent = reveal
+      }
+      const title = memory ? 'Map fragment ' + scene + ' / 5 · ' + memory.title : route.caption
+      const subtitle = lines[Math.min(lines.length - 1, Math.floor(q.elapsed / 3.7))][q.language]
+      const h = reel.querySelector('div')!,
+        p = reel.querySelector('p')!
+      if (h.textContent !== title) h.textContent = title
+      if (p.textContent !== subtitle) p.textContent = subtitle
+    }
+    if (!q || story.intro) {
+      lastChapter = 0
+      if (notice.textContent) {
+        notice.getAnimations().forEach((a) => a.cancel())
+        notice.textContent = ''
+      }
+    } else if (scene === undefined) {
+      if (lastChapter && q.chapter === lastChapter + 1) {
+        notice.textContent = 'Chapter ' + numerals[lastChapter] + ' complete · ' + names[q.chapter]
+        notice.animate(
+          [{ opacity: 0 }, { opacity: 1, offset: 0.14 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+          3200,
+        )
+      }
+      lastChapter = q.chapter
+    }
+    const ferry =
+      q?.island && q.done.has('third')
+        ? ['Return to the riverbank', 'F at the island landing']
+        : q && !q.island && q.done.has('sail') && !q.done.has('third')
+          ? ['Return to the island', 'Board the canoe at Ravi’s landing']
+          : undefined
+    const text =
+      ferry ??
+      (q
+        ? [q.current.title, q.current.help]
+        : quest
+          ? [quest.title, quest.help]
+          : hunt.started
+            ? undefined
+            : story.objective)
     objective.hidden = !text
     if (text && name.textContent !== text[0]) name.textContent = text[0]
     if (text && help.textContent !== text[1]) help.textContent = text[1]
-    const tag = hunt.started ? 'II  ·  ' + chapterTitle : 'I  ·  An Ordinary Day'
+    const extra = q
+      ? (route.underground && q.done.has('enter')
+          ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
+          : '') +
+        (q.current.id === 'plates' ? q.plate + '/3 plates · ' : '') +
+        '₹' +
+        q.trade.money +
+        ' · ' +
+        q.fragments +
+        '/5 · J Journal' +
+        (q.tracked ? ' · ' + (typeof q.side === 'string' ? 'Meet ' + q.side : q.tracked.task) : '')
+      : ''
+    if (purse.textContent !== extra) purse.textContent = extra
+    const tag = q
+      ? numerals[q.chapter] + ' · ' + names[q.chapter]
+      : hunt.started
+        ? 'II  ·  ' + chapterTitle
+        : 'I  ·  An Ordinary Day'
     if (chapter.textContent !== tag) chapter.textContent = tag
     const inReach = story.canInspect
     inspect.hidden = !inReach && story.stage !== 'box'
@@ -111,7 +192,7 @@ export function storyHud(
               : 'Slide the painting'
       if (label.textContent !== prompt) label.textContent = prompt
     }
-    const target = hunt.pin ?? quest?.target ?? story.target
+    const target = hunt.pin ?? route.side ?? route.target ?? quest?.target ?? story.target
     marker.classList.toggle('custom', !!hunt.pin)
     marker.hidden =
       !hunt.pin &&

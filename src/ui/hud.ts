@@ -90,9 +90,9 @@ export function createHud(
       </div></section>
       <details><summary>How to play</summary>
       <p>Move with WASD, hold Shift to run and press Space to jump. Drag or use the arrow keys to look. Press C to centre the camera behind Arjun. Click to capture the mouse, scroll to zoom and press Esc to release and pause.</p>
-      <p>Look for the bicycle outside Arjun’s house. Press E to mount or dismount. W pedals, A and D steer, Shift sprints and Space brakes. Hold S to brake and back up.</p>
+      <p>In The Forgotten Past, buy the optional bicycle from Nikhil at the spice market. Press E to mount or dismount. W pedals, A and D steer, Shift sprints and Space brakes. Hold S to brake and back up.</p>
       <p>Mint dots on the map mark villagers. Walk close and press F to talk. Use 1 or 2 to ask a question and F or Esc to leave.</p>
-      <p>Follow the gold diamond for the chapter objective. Press 3 to ask Madhavan about Grandfather when prompted. Use F to inspect the painting and open the box. Return to the title screen to continue or start a new game.</p>
+      <p>Follow the gold diamond for the chapter objective. Press F to talk or investigate, J for jobs and memories, I for inventory and M for the map. Use L for light. Return to the title screen to continue or start a new game.</p>
       <p>I opens the inventory, J the journal and M the world map. Press F at a clue. Use Esc to put away your notes.</p>
       </details><button id="resume" autofocus>Resume</button>
       <button id="reset">Return to title</button>
@@ -213,7 +213,7 @@ export function createHud(
       if (number.textContent !== n) number.textContent = n
     }
     mount.hidden = !bike.canMount
-    marker.hidden = !mount.hidden || bike.mode !== 'parked' || bike.distance > 32
+    marker.hidden = !bike.owned || !mount.hidden || bike.mode !== 'parked' || bike.distance > 32
     if (!marker.hidden) {
       camera.camera.updateMatrixWorld()
       projection.copy(bike.position)

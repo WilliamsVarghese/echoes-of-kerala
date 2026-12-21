@@ -30,6 +30,7 @@ export function drawAtlas(
   bike: Bicycle,
   objective: string,
   goal?: Vector3,
+  progress?: number,
 ) {
   const width = edge * 2,
     depth = edge + northEdge
@@ -92,7 +93,22 @@ export function drawAtlas(
     }
     ctx.font = 'bold 6px Georgia'
     ctx.textBaseline = 'middle'
-    for (const [name, x, z] of landmarks) {
+    const visible = landmarks.filter(([name]) => progress === undefined || name !== 'Market')
+    if (progress !== undefined) {
+      visible.push(['Market shop', 6, -21])
+      if (progress >= 2) visible.push(['Fishing island', -85, -38])
+      if (progress >= 3) visible.push(['Bungalow', 13, -106])
+      if (progress >= 6) visible.push(['Lost kingdom', 64, -65])
+    }
+    for (const [name, x, z] of visible) {
+      if (
+        progress !== undefined &&
+        (['Old Courtyard', 'Stone Hollow'].includes(name) ||
+          (progress < 1 && name === 'Lotus Temple') ||
+          (progress < 3 && name === 'Tea Hills') ||
+          (progress < 4 && name === 'Upper Falls'))
+      )
+        continue
       const tx = Math.max(-width / 2 + ctx.measureText(name).width / 2 + 3, x)
       ctx.textAlign = 'center'
       ctx.strokeStyle = '#10251d'
@@ -119,7 +135,8 @@ export function drawAtlas(
       ctx.fill(path)
       ctx.restore()
     }
-    if (bike.mode === 'parked') symbol(bike.position, '#ffa384', 'M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0')
+    if (bike.owned && bike.mode === 'parked')
+      symbol(bike.position, '#ffa384', 'M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0')
     if (goal) symbol(goal, '#ffcc5c', 'M0 -4L4 0 0 4 -4 0Z')
     symbol(feet, '#fffce0', 'M0 -4L3 3 0 2 -3 3Z')
     if (hunt.pin) symbol(hunt.pin, '#65ffda', 'M0 0Q-8 -9 0 -9Q8 -9 0 0')

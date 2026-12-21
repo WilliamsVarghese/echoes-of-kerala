@@ -107,7 +107,9 @@ export class Bicycle {
     this.target.copy(this.position).addScaledVector(up, 1.05)
     return !this.sim.structures.occluded(camera, this.target)
   }
+  owned = true
   get canMount() {
+    if (!this.owned) return false
     return (
       this.mode === 'parked' &&
       this.distance < 2 &&
@@ -309,7 +311,13 @@ export class Bicycle {
       if (interact && this.canMount) this.mount()
       else {
         if (interact)
-          this.hint(this.distance > 2 ? 'Move closer to the bicycle' : 'Stand beside the bicycle')
+          this.hint(
+            !this.owned
+              ? 'Bicycle available at the spice market · ₹650'
+              : this.distance > 2
+                ? 'Move closer to the bicycle'
+                : 'Stand beside the bicycle',
+          )
         this.sim.tick(right, forward, cameraYaw, fast, jumpOrBrake)
         return
       }

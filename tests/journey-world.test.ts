@@ -1,0 +1,176 @@
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { Scene } from 'three'
+import { Simulation, step } from '../src/physics/Simulation.ts'
+import { village } from '../src/world/village.ts'
+import { landmarks } from '../src/world/landmarks.ts'
+import { dressTerrain } from '../src/world/details.ts'
+import { waterside } from '../src/world/water.ts'
+import { camps } from '../src/world/regions/camps.ts'
+import { storySites } from '../src/world/regions/storySites.ts'
+import { QuestRuntime } from '../src/story/QuestRuntime.ts'
+import { Journey } from '../src/story/Journey.ts'
+import { Bicycle } from '../src/vehicles/Bicycle.ts'
+import { ChapterOne } from '../src/story/ChapterOne.ts'
+import { Saves, decode } from '../src/story/Saves.ts'
+import { importSave, exportSave } from '../src/story/portable.ts'
+import { Climate } from '../src/world/Climate.ts'
+import { TreasureHunt } from '../src/story/TreasureHunt.ts'
+import { FollowCamera } from '../src/render/FollowCamera.ts'
+import type { VillageLife } from '../src/life/VillageLife.ts'
+import { jobs } from '../src/story/VillageTrade.ts'
+import { chapters } from '../src/story/chapters.ts'
+await RAPIER.init()
+const sim = new Simulation(),
+  scene = new Scene(),
+  clock = { value: 0 }
+village(scene, sim)
+waterside(scene, sim, clock)
+landmarks(scene, sim, clock)
+dressTerrain(scene, sim, clock)
+camps(scene, sim)
+const move = storySites(scene, sim)
+sim.structures.build()
+const q = new Journey()
+const tick = (dx = 0, dz = 0) => {
+  move(q, step)
+  sim.tick(dx, -dz, 0, false, false)
+}
+function start(x: number, z: number, y?: number) {
+  sim.reset(x, z, y)
+  for (let i = 0; i < 15; i++) tick()
+}
+let activeRoute: QuestRuntime | undefined
+function walk(...targets: [number, number][]) {
+  for (const [x, z] of targets) {
+    let n = 0
+    while (Math.hypot(sim.feet.x - x, sim.feet.z - z) > 0.24) {
+      const a = Math.atan2(z - sim.feet.z, x - sim.feet.x)
+      tick(Math.cos(a), Math.sin(a))
+      activeRoute?.tick(step)
+      assert.ok(++n < 420, 'blocked ' + sim.feet.toArray() + ' heading to ' + [x, z])
+    }
+  }
+}
+after(() => sim.world.free())
+test('walk from the temple flower to the east chamber after opening', () => {
+  start(0, -72)
+  walk([6.8, -72], [8.42, -76.5])
+  for (let i = 0; i < 40; i++) tick(0, -1)
+  assert.ok(sim.feet.z > -77.4)
+  q.done.add('discs')
+  for (let i = 0; i < 70; i++) tick()
+  walk([8.44, -79], [8.44, -75])
+})
+test('walk from the ferry into the fishing hut and back', () => {
+  start(-85, -34.8, 0.88)
+  walk([-86, -35.55], [-86, -39], [-87.25, -39], [-84.74, -39], [-86, -38.4], [-86, -35.1], [-85, -35])
+})
+test('the tea path leads past the veranda to both shelves and the safe', () => {
+  start(12, -101.8)
+  walk([13, -102.5], [13, -105.4], [11.53, -105.5], [14.45, -105.5], [14, -106], [13, -105], [13, -102])
+})
+test('walk from the cairn through the spray', () => {
+  const story = { journey: new Journey(), stage: 'journey' } as ChapterOne
+  const route = new QuestRuntime(story, sim, { mode: 'parked' } as Bicycle, {} as VillageLife)
+  const game = story.journey!
+  for (const s of chapters) {
+    game.done.add(s.id)
+    if (s.id === 'falls') break
+  }
+  start(70, -106)
+  walk([69.6, -109], [71, -109.93])
+  assert.equal(route.nearby?.id, 'wade')
+  route.crossRocks()
+  walk([71, -116.6])
+  assert.equal(route.nearby?.id, 'story')
+  game.finish('spray')
+  walk([71, -113.3])
+  assert.equal(route.nearby?.id, 'climb')
+  route.crossRocks()
+  assert.equal(route.nearby?.id, 'story')
+  walk([69.6, -109], [70, -106])
+})
+test('walk around plates, through both open doors and back out', () => {
+  q.done.clear()
+  for (const s of chapters) {
+    q.done.add(s.id)
+    if (s.id === 'mural') break
+  }
+  const story = { journey: q, stage: 'journey' } as ChapterOne
+  activeRoute = new QuestRuntime(story, sim, { mode: 'parked' } as Bicycle, {} as VillageLife)
+  start(52, -80)
+  for (let i = 0; i < 180; i++) tick(0, -1)
+  assert.ok(sim.feet.z > -86.5)
+  activeRoute.recover()
+  walk([52, -82], [53.46, -83.7])
+  assert.equal(q.plate, 1)
+  walk([53.46, -85], [50.54, -85], [50.54, -83.7], [52, -83.7])
+  assert.equal(q.current.id, 'stone')
+  for (let i = 0; i < 70; i++) tick()
+  walk([52, -90.6])
+  assert.ok(q.finish('stone', [1, 2, 3]))
+  for (let i = 0; i < 70; i++) tick()
+  walk([52, -94], [52, -80])
+  activeRoute = undefined
+})
+test('versioned checkpoints preserve each story boundary, side work, purchased bicycle and legacy data', async () => {
+  const life = { walkers: [], elder: {}, reset() {} } as unknown as VillageLife
+  const bike = new Bicycle(sim)
+  const story = new ChapterOne(sim, bike, life)
+  const db = new Map<string, string>()
+  const storage = {
+    getItem: (k: string) => db.get(k) ?? null,
+    setItem: (k: string, v: string) => db.set(k, v),
+  }
+  const saves = new Saves(
+    sim,
+    bike,
+    story,
+    new TreasureHunt(sim, bike),
+    life,
+    new FollowCamera(),
+    new Climate(),
+    storage,
+  )
+  start(-50, 47)
+  story.restore('move', false)
+  const classic = JSON.stringify(saves.snapshot())
+  db.set('kerala.progress.v1.auto', classic)
+  assert.equal(saves.read('auto')?.version, 1)
+  const route = (story.journey = new Journey())
+  story.restore('journey', false)
+  assert.ok(saves.write('auto'))
+  for (const job of jobs) {
+    route.trade.accept(job)
+    route.trade.collect(job)
+    route.trade.deliver(job, job.deliver)
+  }
+  assert.ok(route.trade.buy('bicycle'))
+  bike.restore([-42, 1, 41], 0.4, 0, false)
+  for (const s of chapters) {
+    if (s.id === 'light') route.trade.borrowed = true
+    if (s.id === 'plates') route.plate = 3
+    assert.ok(route.finish(s.id, s.lock?.answer), s.id)
+    route.endScene()
+    route.island = route.done.has('sail') && !route.done.has('third')
+    if (route.island) start(-85, -35, 0.9)
+    else start(-50, 47)
+    saves.autosave()
+    const save = saves.read('auto')!
+    assert.equal(save.version, 2, s.id)
+    assert.deepEqual(save.journey, route.checkpoint())
+    assert.deepEqual((await importSave(new Blob([exportSave(save)]))).journey, route.checkpoint())
+  }
+  const save = saves.read('auto')!
+  assert.equal(db.get('kerala.progress.v1.auto'), classic)
+  assert.ok(!decode(JSON.stringify({ ...save, journey: { ...save.journey, money: 9999 } })))
+  assert.ok(!decode(JSON.stringify({ ...save, journey: { ...save.journey, done: ['assemble'] } })))
+  saves.restore(save, () => {})
+  assert.ok(story.journey?.complete)
+  assert.equal(story.journey?.trade.money, 150)
+  assert.equal(bike.position.x, -42)
+  saves.restore(saves.classic('auto')!, () => {})
+  assert.equal(story.journey, undefined)
+})

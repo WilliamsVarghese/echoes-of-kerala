@@ -1,0 +1,545 @@
+import { fragmentTable } from './fragments.ts'
+import { Vector3 } from 'three'
+import type { Input } from '../input.ts'
+import type { QuestRuntime } from '../story/QuestRuntime.ts'
+import { chapters, names, memories } from '../story/chapters.ts'
+import { goods, jobs, type Line } from '../story/VillageTrade.ts'
+import type { TreasureHunt } from '../story/TreasureHunt.ts'
+import { drawAtlas } from './atlas.ts'
+import './journey.css'
+
+export function journeyPages(
+  input: Input,
+  run: QuestRuntime,
+  hunt: TreasureHunt,
+  reach: () => void,
+  sound: (ok: boolean) => void,
+) {
+  const book = document.querySelector<HTMLDialogElement>('#fieldBook')!
+  const page = book.querySelector<HTMLElement>('#page')!
+  const prompt = document.querySelector<HTMLButtonElement>('#take')!
+  const get = () => run.game!
+  const active = () => run.story.stage === 'journey'
+  let tab = '',
+    index = 0
+  let choices: (() => void)[] = []
+  function close() {
+    book.close()
+    input.book(false)
+    tab = ''
+    choices = []
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    input.storyScene(run.story.locked)
+  }
+  function show(name: string, body: string) {
+    if (input.paused) return
+    tab = name
+    input.book(true)
+    if (!book.open) book.showModal()
+    choices = []
+    book
+      .querySelectorAll<HTMLButtonElement>('[data-tab]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)))
+    page.innerHTML = body
+    page.scrollTop = 0
+  }
+  function button(text: string, fn: () => void, disabled = false, where: HTMLElement = page) {
+    const b = document.createElement('button')
+    b.textContent = text
+    b.onclick = () => fn()
+    b.disabled = disabled
+    where.append(b)
+    return b
+  }
+  function choice(label: string, fn: () => void) {
+    choices.push(fn)
+    button(choices.length + ' · ' + label, fn)
+  }
+  function text(title: string, line: string) {
+    show(
+      'Action',
+      '<div class="chapterLabel">' +
+        names[get().chapter] +
+        '</div><h2>' +
+        title +
+        '</h2><p class="speech">' +
+        line +
+        '</p>',
+    )
+  }
+  function say(title: string, lines: Line[], finish: () => void = close) {
+    index = 0
+    function next() {
+      const q = get()
+      text(title, q.line(lines[index]))
+      choice(index === lines.length - 1 ? 'Continue' : 'Next', () => {
+        if (++index < lines.length) next()
+        else finish()
+      })
+      button(q.language ? 'English' : 'മലയാളം', () => {
+        q.language = q.language ? 0 : 1
+        next()
+      })
+    }
+    next()
+  }
+  function shop() {
+    const q = get(),
+      t = q.trade
+    show(
+      'Shop',
+      '<div class="chapterLabel">Nikhil · Spice Market</div><h2>Village store · ₹' +
+        t.money +
+        '</h2><p>' +
+        q.line([
+          'The bicycle is optional. There’s a spare lamp at the falls.',
+          'സൈക്കിൾ നിർബന്ധമല്ല. വെള്ളച്ചാട്ടത്തിനടുത്ത് വിളക്കുണ്ട്.',
+        ]) +
+        '</p>',
+    )
+    for (const [id, name, price, info] of goods) {
+      const owned = t.owns(id)
+      const row = document.createElement('div')
+      row.className = 'tradeRow'
+      row.innerHTML = '<span><strong>' + name + ' · ₹' + price + '</strong><br>' + info + '</span>'
+      page.append(row)
+      button(
+        owned ? 'Owned' : price > t.money ? 'Need ₹' + (price - t.money) : 'Buy',
+        () => {
+          if (t.buy(id)) {
+            run.bike.owned = t.owns('bicycle')
+            shop()
+          }
+        },
+        owned || price > t.money,
+        row,
+      )
+    }
+  }
+  function npc(name: string) {
+    const q = get(),
+      t = q.trade
+    if (name === 'Nikhil') {
+      hunt.pin = undefined
+      return shop()
+    }
+    const person = run.life.walkers.find((w) => run.name(w.person.name) === name)!
+    const delivery = jobs.find((j) => j.deliver === name && t.work[j.id] === 'carrying')
+    if (delivery) {
+      text(name, 'Deliver ' + delivery.item + ' · ₹' + delivery.reward)
+      choice('Hand over', () => {
+        if (t.deliver(delivery, name)) say(name + ' · +₹' + delivery.reward, [delivery.thanks])
+      })
+      choice('Later', close)
+      return
+    }
+    const j = jobs.find((j) => j.giver === name)
+    if (j && !t.work[j.id]) {
+      text(name + ' · ₹' + j.reward, q.line(j.offer))
+      choice('Accept', () => {
+        t.accept(j)
+        hunt.pin = undefined
+        close()
+      })
+      choice('Decline', close)
+      button(q.language ? 'English' : 'മലയാളം', () => {
+        q.language = q.language ? 0 : 1
+        npc(name)
+      })
+      return
+    }
+    const greeting =
+      name === 'Madhavan'
+        ? q.done.has('elder')
+          ? q.line([
+              'Follow the evidence, Arjun. Your father wrote down everything.',
+              'തെളിവുകൾ പിന്തുടരൂ അർജുൻ. അച്ഛൻ എല്ലാം എഴുതിവെച്ചിട്ടുണ്ട്.',
+            ])
+          : q.line(['Speak to Leela, then follow the village lane.', 'ലീലയോട് സംസാരിച്ചിട്ട് ഗ്രാമവഴി വരൂ.'])
+        : name === 'Ravi'
+          ? q.done.has('repair')
+            ? q.line(['The boat is yours to use.', 'വള്ളം ഉപയോഗിച്ചോളൂ.'])
+            : q.line(['Mind the tide at the landing.', 'കടവിൽ വേലിയേറ്റം ശ്രദ്ധിക്കണം.'])
+          : name === 'Leela'
+            ? q.line([
+                'Take your time. Your journal will keep the things you find.',
+                'ധൃതി വേണ്ട. കണ്ടെത്തുന്നതെല്ലാം ഡയറിയിൽ കുറിക്കാം.',
+              ])
+            : j && t.work[j.id] === 'paid'
+              ? q.line(j.thanks)
+              : j
+                ? t.work[j.id] === 'accepted'
+                  ? j.task
+                  : 'Take it to ' + j.deliver
+                : person.met
+                  ? person.person.again
+                  : person.person.greeting
+    text(name, greeting)
+    person.met = true
+    if (!['Ravi', 'Leela', 'Madhavan'].includes(name))
+      for (const [topic, response] of person.person.topics)
+        choice(topic, () => {
+          text(name, response)
+          choice('Back', () => npc(name))
+        })
+    choice('Leave', close)
+  }
+  function action() {
+    const q = get(),
+      a = run.nearby
+    if (!a || input.reading || input.paused) return
+    if (a.id === 'wade' || a.id === 'climb') {
+      run.crossRocks()
+      return
+    }
+    if (a.id === 'back') {
+      run.move(new Vector3(71, 4.88, -108))
+      return
+    }
+    if (a.id === 'tunnel') {
+      q.lit = true
+      q.play('passage')
+      close()
+      return
+    }
+    if (a.id === 'ferry') {
+      q.play(q.island ? 'inbound' : 'outbound')
+      hunt.pin = undefined
+      close()
+      return
+    }
+    const j = jobs.find((j) => j.id === a.id)
+    if (j) {
+      q.trade.collect(j)
+      reach()
+      text(j.item, 'Take this to ' + j.deliver + '.')
+      choice('Continue', close)
+      return
+    }
+    if (a.id !== 'story') return npc(a.id)
+    const s = q.current
+    if (s.id === 'light') {
+      q.trade.borrowed = true
+      q.lit = true
+    }
+    if (s.id === 'enter') {
+      q.lit = true
+      q.finish('enter')
+      q.play('passage')
+      close()
+      return
+    }
+    function done(answer?: number[]) {
+      if (!q.finish(s.id, answer)) return
+      hunt.pin = undefined
+      if (typeof s.at !== 'string') reach()
+      if (s.note && q.scene === undefined) {
+        text(s.item ?? s.title, s.note)
+        choice('Continue', close)
+      } else close()
+    }
+    if (s.lock) {
+      const { marks, answer, hint } = s.lock
+      const values = answer.map(() => 0)
+      show(
+        'Puzzle',
+        '<div class="chapterLabel">' +
+          names[q.chapter] +
+          '</div><h2>' +
+          s.title +
+          '</h2><p>' +
+          s.help +
+          '</p><div class="wheels"></div><p role="status">Turn each disc, then confirm.</p><div class="tasks"></div><details><summary>Read clues</summary>' +
+          chapters
+            .filter((x) => x.chapter === q.chapter && q.done.has(x.id) && x.note)
+            .map((x) => '<p>' + x.note + '</p>')
+            .join('') +
+          '</details>',
+      )
+      const wheels = page.querySelector<HTMLElement>('.wheels')!,
+        tools = page.querySelector<HTMLElement>('.tasks')!,
+        feedback = page.querySelector<HTMLElement>('[role=status]')!
+      const discs = values.map((v, i) => {
+        const b = button(
+          marks[v],
+          () => {
+            values[i] = (values[i] + 1) % marks.length
+            b.textContent = marks[values[i]]
+            b.animate([{ transform: 'rotate(-45deg)' }, { transform: 'rotate(0)' }], { duration: 240 })
+            sound(false)
+          },
+          false,
+          wheels,
+        )
+        b.setAttribute('aria-label', 'Rotate disc ' + (i + 1))
+        return b
+      })
+      button(
+        'Confirm',
+        () => {
+          done(values)
+          const ok = q.done.has(s.id)
+          sound(ok)
+          if (!ok) {
+            feedback.textContent = 'The latch holds. Check the clues.'
+            help.hidden = q.attempts < 2
+          }
+        },
+        false,
+        tools,
+      ).id = 'confirm'
+      button(
+        'Reset',
+        () => {
+          values.fill(0)
+          discs.forEach((b) => (b.textContent = marks[0]))
+          feedback.textContent = 'Reset.'
+        },
+        false,
+        tools,
+      )
+      const help = button('Hint', () => (feedback.textContent = hint), false, tools)
+      help.hidden = q.attempts < 2
+      return
+    }
+    if (s.lines && typeof s.at === 'string') {
+      const listener = run.life.walkers.find((w) => run.name(w.person.name) === s.at)
+      if (listener) listener.met = true
+    }
+    if (s.lines) say(typeof s.at === 'string' ? s.at : s.title, s.lines, done)
+    else done()
+  }
+  function open(name: string) {
+    const q = get(),
+      t = q.trade
+    const entries = chapters.filter((s) => q.done.has(s.id))
+    if (name === 'Map') {
+      show(name, '')
+      drawAtlas(
+        page,
+        hunt,
+        run.sim.feet,
+        run.bike,
+        q.current.title,
+        run.side ?? run.target,
+        q.fragments + Number(q.complete),
+      )
+      const sidebar = page.querySelector<HTMLElement>('aside')!
+      const link = button(
+        q.fragments === 5 && !q.complete ? 'Assemble fragments' : 'Treasure map · ' + q.fragments + '/5',
+        () => open('Fragments'),
+        false,
+        sidebar,
+      )
+      sidebar.prepend(link)
+    } else if (name === 'Fragments') {
+      const assembling = q.fragments === 5 && !q.complete
+      show(
+        name,
+        '<div class="chapterLabel">Treasure map · ' +
+          q.fragments +
+          '/5</div><h2>' +
+          (q.complete
+            ? 'The lost kingdom · Eastern forest'
+            : assembling
+              ? 'Join the five seals'
+              : 'Recovered fragments') +
+          '</h2><div class="joined"></div><div class="pieces"></div><p role="status">' +
+          (assembling
+            ? 'Select the seals in the order scratched on the compass. See your journal.'
+            : q.complete
+              ? 'The route ends at the ruined courtyard east of Stone Hollow.'
+              : 'Keep exploring to find the remaining pieces.') +
+          '</p>' +
+          (assembling
+            ? '<div class="tasks"><button id="resetSheets">Reset</button><button id="join">Join map</button></div>'
+            : ''),
+      )
+      fragmentTable(
+        page,
+        q,
+        () => {
+          hunt.pin = undefined
+          if (run.bike.mode === 'parked') {
+            q.island = false
+            run.move(new Vector3(71, 4.86, -107))
+          }
+          close()
+        },
+        sound,
+      )
+      button('World map', () => open('Map'))
+    } else if (name === 'Journal') {
+      show(
+        name,
+        '<div class="chapterLabel">' +
+          names[q.chapter] +
+          ' · ' +
+          q.fragments +
+          '/5</div><h2>' +
+          q.current.title +
+          '</h2><p>' +
+          q.current.help +
+          '</p><div class="tasks"></div><h3>Field notes</h3>' +
+          entries
+            .filter((s) => s.note)
+            .reverse()
+            .map((s) => '<p><b>' + s.title + '</b> · ' + s.note + '</p>')
+            .join(''),
+      )
+      const tasks = page.querySelector<HTMLElement>('.tasks')!
+      button('Memories · ' + q.fragments + '/5', () => open('Memories'), false, tasks)
+      button('Village jobs', () => open('Jobs'), false, tasks)
+      button(
+        'Subtitles · ' + (q.language ? 'മലയാളം' : 'English'),
+        () => {
+          q.language = q.language ? 0 : 1
+          open(name)
+        },
+        false,
+        tasks,
+      )
+      button(
+        'Track story',
+        () => {
+          hunt.pin = undefined
+          t.tracked = ''
+          close()
+        },
+        false,
+        tasks,
+      )
+    } else if (name === 'Jobs') {
+      show(
+        name,
+        '<div class="chapterLabel">Optional work · ₹' +
+          t.money +
+          '</div><p>Select a job to guide you. Talk to the villager to accept it.</p>',
+      )
+      for (const j of jobs) {
+        const status = t.work[j.id]
+        const line =
+          status === 'paid'
+            ? 'Paid'
+            : status === 'carrying'
+              ? 'Deliver to ' + j.deliver
+              : status === 'accepted'
+                ? j.task
+                : 'Meet ' + j.giver
+        const b = button(
+          j.item + ' · ₹' + j.reward + ' · ' + line,
+          () => {
+            hunt.pin = undefined
+            t.tracked = t.tracked === j.id ? '' : j.id
+            close()
+          },
+          status === 'paid',
+        )
+        b.className = 'job'
+        b.setAttribute('aria-pressed', String(t.tracked === j.id))
+      }
+    } else if (name === 'Memories') {
+      show(
+        name,
+        '<div class="chapterLabel">Memory journal</div><h2>' + q.fragments + ' of 5 recovered</h2>',
+      )
+      for (let i = 1; i <= 5; i++)
+        button(
+          i <= q.fragments ? 'Replay · ' + memories[i - 1].title : 'Locked · ' + i,
+          () => {
+            q.play(i)
+            close()
+          },
+          i > q.fragments,
+        ).className = 'job'
+    } else {
+      const list = entries.flatMap((s) => (s.item ? [s.item] : []))
+      const cargo = jobs.filter((j) => t.work[j.id] === 'carrying').map((j) => j.item)
+      show(
+        name,
+        '<div class="chapterLabel">Backpack · ₹' +
+          t.money +
+          '</div><h2>Journey items · ' +
+          q.fragments +
+          '/5</h2><p>' +
+          ([...list, ...cargo].join(' · ') || 'Nothing collected yet') +
+          '</p><h3>Supplies</h3><p>' +
+          (goods
+            .filter(([id]) => t.owns(id) && !(id === 'food' && t.eaten))
+            .map((g) => g[1])
+            .join(' · ') || 'No supplies') +
+          '</p>',
+      )
+      if (q.fragments) button('Treasure map · ' + q.fragments + '/5', () => open('Fragments'))
+      if (t.owns('food') && !t.eaten)
+        button('Eat banana fritters', () => {
+          t.eaten = true
+          open(name)
+        })
+      if (t.light)
+        button(q.lit ? 'Extinguish · L' : 'Light · L', () => {
+          q.lit = !q.lit
+          open(name)
+        })
+      button('Find the shop', () => {
+        t.tracked = ''
+        hunt.pin = run.locate('Nikhil')?.clone()
+        close()
+      })
+    }
+  }
+  const prior = input.bookKey
+  input.bookKey = (code) => {
+    if (!active()) return prior(code)
+    const name = ({ KeyI: 'Inventory', KeyM: 'Map', KeyJ: 'Journal' } as Record<string, string>)[code]
+    if (name) {
+      if (tab === name) close()
+      else open(name)
+      return true
+    }
+    if (book.open) {
+      if (code === 'Escape') close()
+      else if (code === 'KeyF') choices[0]?.()
+      else if (/^(Digit|Numpad)[1-9]$/.test(code)) choices[Number(code.at(-1)) - 1]?.()
+      else return false
+      return true
+    }
+    if (code === 'KeyR' && run.underground) {
+      run.recover()
+      return true
+    }
+    if (code === 'KeyL' && get().trade.light) {
+      get().lit = !get().lit
+      return true
+    }
+    if (code === 'KeyF') {
+      if (run.nearby) action()
+      return true
+    }
+    return false
+  }
+  function replace(b: HTMLButtonElement, handler: () => void) {
+    const old = b.onclick!
+    b.onclick = (e) => {
+      if (active()) {
+        if (!run.story.locked && !input.paused) handler()
+      } else old.call(b, e)
+    }
+  }
+  replace(prompt, action)
+  replace(document.querySelector('#notes')!, () => open('Journal'))
+  replace(book.querySelector('.close')!, close)
+  book
+    .querySelectorAll<HTMLButtonElement>('nav [data-tab]')
+    .forEach((b) => replace(b, () => open(b.dataset.tab!)))
+  book.addEventListener('cancel', () => {
+    tab = ''
+  })
+  return () => {
+    if (!active()) return
+    const a = run.nearby
+    prompt.hidden = !a
+    if (a && prompt.querySelector('span')!.textContent !== a.label)
+      prompt.querySelector('span')!.textContent = a.label
+  }
+}

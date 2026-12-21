@@ -1,3 +1,4 @@
+import { Journey } from './Journey.ts'
 import { Vector3 } from 'three'
 import type { ChapterOne } from './ChapterOne.ts'
 import { items, type TreasureHunt } from './TreasureHunt.ts'
@@ -9,7 +10,8 @@ import { weatherModes, type Climate } from '../world/Climate.ts'
 import { edge, northEdge, height } from '../world/terrain.ts'
 
 type Slot = 'auto' | 'manual' | 'backup'
-const key = (slot: Slot) => 'kerala.progress.v1.' + slot
+const key = (slot: Slot) => 'kerala.progress.v2.' + slot
+const classicKey = (slot: Slot) => 'kerala.progress.v1.' + slot
 const stages = ['move', 'leave', 'find', 'mount', 'ride', 'elder', 'return', 'box', 'letter', 'complete']
 const finite = (v: number) => Number.isFinite(v) && Math.abs(v) < 1e6
 const position = (p: number[]) =>
@@ -33,11 +35,11 @@ export function decode(raw: string | null): Save | undefined {
     const { stage, revealed } = s.story
     const { bag, entries, illuminated, unlocked } = s.hunt
     if (
-      s.version !== 1 ||
+      (s.version !== 1 && s.version !== 2) ||
       !Number.isSafeInteger(s.date) ||
       s.date <= 0 ||
       s.date > 8e15 ||
-      !stages.includes(stage)
+      (s.version === 1 ? !stages.includes(stage) || s.journey !== undefined : stage !== 'journey')
     )
       return
     if (!position(s.feet) || !position(s.bike.position) || (s.pin !== undefined && !position(s.pin)))
@@ -70,6 +72,11 @@ export function decode(raw: string | null): Save | undefined {
       new Set(bag).size !== bag.length
     )
       return
+    if (s.version === 2) {
+      if (!s.journey) return
+      const q = Journey.from(s.journey)
+      if (!q || (s.bike.riding && (!q.trade.owns('bicycle') || q.island)) || revealed) return
+    }
     const has = (i: keyof typeof items) => bag.includes(i)
     const second = stage === 'complete' || stage === 'letter'
     if (
@@ -112,7 +119,8 @@ export class Saves {
   snapshot() {
     const { sim, bike, story, hunt, life, rig, sky } = this
     return {
-      version: 1,
+      version: story.journey ? 2 : 1,
+      ...(story.journey ? { journey: story.journey.checkpoint() } : {}),
       date: Date.now(),
       feet: sim.feet.toArray(),
       facing: sim.facing,
@@ -139,6 +147,16 @@ export class Saves {
       elapsed: sky.elapsed,
     }
   }
+  // v1 contains an incompatible grandfather quest and an already-owned
+  // bicycle. Read those originals in place, never write over their slots.
+  classic(slot: Slot) {
+    if (this.preview) return
+    try {
+      return decode(this.storage?.getItem(classicKey(slot)) ?? null)
+    } catch {
+      return
+    }
+  }
   read(slot: Slot) {
     if (this.preview) return
     if (!this.storage) {
@@ -149,7 +167,7 @@ export class Saves {
       const raw = this.storage.getItem(key(slot))
       const save = decode(raw)
       if (raw && !save) this.error = 'Unable to read ' + slot + ' save'
-      return save
+      return save ?? this.classic(slot)
     } catch {
       this.error = 'Storage unavailable · Session only'
       return
@@ -166,9 +184,27 @@ export class Saves {
   }
   private signature() {
     const p = this.hunt.pin
-    return [this.story.stage, this.hunt.entries.length, this.bike.mode, p?.x, p?.z, this.sky.mode].join(
-      '/',
-    )
+    const q = this.story.journey,
+      t = q?.trade
+    return [
+      q?.done.size,
+      q?.scene,
+      q?.plate,
+      q?.island,
+      q?.lit,
+      q?.language,
+      q?.attempts,
+      t?.tracked,
+      t?.bought.length,
+      t?.eaten,
+      t && Object.values(t.work).join(','),
+      this.story.stage,
+      this.hunt.entries.length,
+      this.bike.mode,
+      p?.x,
+      p?.z,
+      this.sky.mode,
+    ].join('/')
   }
   // Keep a single recovery checkpoint. Selecting it swaps the two journeys.
   replaceAuto(record: Save) {
@@ -222,6 +258,8 @@ export class Saves {
     const { sim, bike, story, hunt, life, rig, sky } = this
     life.reset()
     life.walkers.forEach((w, i) => (w.met = !!s.met[i]))
+    story.journey = s.journey ? Journey.from(s.journey) : undefined
+    bike.owned = !story.journey || story.journey.trade.owns('bicycle')
     story.restore(s.story.stage, s.story.revealed)
     hunt.reset()
     for (const item of s.hunt.bag) hunt.bag.add(item)

@@ -124,7 +124,7 @@ export function instruments(dial: HTMLCanvasElement, tape: HTMLCanvasElement) {
       ctx.fill()
       ctx.stroke()
     }
-    if (parked && bike.distance > 2) {
+    if (bike.owned && parked && bike.distance > 2) {
       const scale = Math.min(300 / 54, 125 / bike.distance)
       ctx.save()
       ctx.translate((bike.position.x - pos.x) * scale, (bike.position.z - pos.z) * scale)

@@ -17,7 +17,8 @@ function turn(angle: number, dx: number, dz: number) {
 
 export class Walker {
   readonly route
-  readonly agent: CrowdAgent
+  private agent?: CrowdAgent
+  private post: Obstacle
   readonly body: RAPIER.Collider
   readonly position = new Vector3()
   readonly previous = new Vector3()
@@ -34,13 +35,18 @@ export class Walker {
     readonly person: Resident,
     readonly index: number,
     sim: Simulation,
-    lanes: Lanes,
+    private lanes: Lanes,
   ) {
     this.route = person.stops.map(lanes.waypoint)
-    this.agent = lanes.crowd.addAgent(this.route[0], {
+    this.body = sim.world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.285))
+    this.post = new Obstacle(lanes, 0.35)
+    this.reset()
+  }
+  private joinCrowd() {
+    return this.lanes.crowd.addAgent(this.route[0], {
       radius: 0.35,
       height: 1.8,
-      maxSpeed: person.pace,
+      maxSpeed: this.person.pace,
       maxAcceleration: 2.6,
       collisionQueryRange: 3,
       pathOptimizationRange: 10,
@@ -48,10 +54,25 @@ export class Walker {
       updateFlags: 31,
       obstacleAvoidanceType: 2,
     })
-    this.body = sim.world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.285))
-    this.reset()
+  }
+  stationAt(point: Vector3) {
+    // A resident at a fixed counter must not also occupy the original lane.
+    if (this.agent) this.lanes.crowd.removeAgent(this.agent)
+    this.agent = undefined
+    this.station = point
+    this.post.update(point)
+    this.previous.copy(point)
+    this.position.copy(point)
+    this.body.setTranslation({ x: point.x, y: point.y + 0.85, z: point.z })
+    this.speed = 0
+  }
+  stop() {
+    this.agent?.resetMoveTarget()
   }
   reset() {
+    this.post.update()
+    this.agent ??= this.joinCrowd()
+    this.station = undefined
     this.waitForStory = false
     this.agent.resetMoveTarget()
     this.agent.teleport(this.route[0])
@@ -67,7 +88,7 @@ export class Walker {
     this.met = false
   }
   private place() {
-    const { x, z } = this.agent.position()
+    const { x, z } = this.agent!.position()
     // At the east end of Canal Bridge the bank rises through the decking.
     const ground = groundHeight(x, z)
     const y = onBridge(x, z) ? Math.max(deck, ground) : ground
@@ -76,10 +97,15 @@ export class Walker {
     this.body.setTranslation({ x, y: y + 0.85, z })
   }
   resume() {
-    if (this.wait <= 0) this.agent.requestMoveTarget(this.route[this.destination])
+    if (this.wait <= 0) this.agent?.requestMoveTarget(this.route[this.destination])
   }
+  private station?: Vector3
   advance(player: Vector3, talking: boolean) {
     this.previous.copy(this.position)
+    if (this.station) {
+      this.yaw = turn(this.yaw, player.x - this.position.x, player.z - this.position.z)
+      return
+    }
     this.place()
     const dx = this.position.x - this.previous.x,
       dz = this.position.z - this.previous.z
@@ -104,7 +130,7 @@ export class Walker {
     const target = this.route[this.destination]
     if (Math.hypot(target.x - this.position.x, target.z - this.position.z) < 0.38) {
       this.visits++
-      this.agent.resetMoveTarget()
+      this.stop()
       this.wait = 2.2 + (((this.index + this.visits) * 2.51) % 5)
       this.stalled = 0
     } else {
@@ -206,7 +232,7 @@ export class VillageLife {
     const speaker = this.nearby(bike)
     if (!speaker) return false
     this.speaker = speaker
-    speaker.agent.resetMoveTarget()
+    speaker.stop()
     this.topic = undefined
     return true
   }
