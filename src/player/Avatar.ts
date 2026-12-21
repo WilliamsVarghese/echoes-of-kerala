@@ -2,6 +2,7 @@ import { fabric } from './skin.ts'
 import * as T from 'three'
 import { modelLoader } from '../assets/models.ts'
 import { createArjun } from './arjunRig.ts'
+import { fitExplorer, restPitch } from './fitExplorer.ts'
 import {
   axle,
   barY,
@@ -24,6 +25,7 @@ const upper = new T.Quaternion(),
   lower = new T.Quaternion(),
   inverse = new T.Quaternion()
 const clamp = T.MathUtils.clamp
+type RidingPose = Pick<Bicycle, 'blend' | 'lean' | 'pitch' | 'speed' | 'steer' | 'crank' | 'side'>
 
 // Analytic two-link IK in the joint parent's coordinates. The knee bends forward,
 // the elbow back. Blend out into the sampled GLB pose as Arjun steps off.
@@ -59,6 +61,8 @@ export class Avatar {
   private hips: T.Object3D
   private body: T.Object3D
   private head: T.Object3D
+  private neutralPitch = 0
+  private neckZ: number
   private limbs: {
     s: number
     hip: T.Object3D
@@ -67,7 +71,7 @@ export class Avatar {
     arm: T.Object3D
     elbow: T.Object3D
   }[] = []
-  private materials = new Set<T.Material>()
+  private materials = new Map<T.Material, { opacity: number; transparent: boolean }>()
   private actions: Record<string, T.AnimationAction> = {}
   private stride = 0
   private gesture = 0
@@ -102,6 +106,7 @@ export class Avatar {
     this.hips = node('pelvis')
     this.body = node('spine')
     this.head = node('head')
+    this.neckZ = this.head.position.z
     for (const s of [-1, 1]) {
       const id = s === 1 ? 'L' : 'R'
       const joints = {
@@ -116,8 +121,16 @@ export class Avatar {
     }
     asset.scene.traverse((obj) => {
       if (obj instanceof T.Mesh) {
+        if (obj instanceof T.SkinnedMesh && fitExplorer(obj)) {
+          this.neutralPitch = restPitch
+          // The profile in the footage carries the jaw forward of the
+          // collar. Pose the existing joint, keeping its bind matrix intact.
+          this.neckZ -= 0.016
+        }
         fabric(obj)
-        this.materials.add(obj.material)
+        for (const material of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+          this.materials.set(material, { opacity: material.opacity, transparent: material.transparent })
+        }
       }
     })
     for (const name of ['Idle', 'Walk', 'Run', 'Jump']) {
@@ -125,6 +138,12 @@ export class Avatar {
       if (!clip) throw Error('Missing clip ' + name)
       this.actions[name] = this.mixer.clipAction(clip).play()
     }
+    this.restHead()
+  }
+
+  restHead() {
+    this.head.position.z = this.neckZ
+    this.head.rotation.set(this.neutralPitch, 0, 0)
   }
 
   update(
@@ -134,7 +153,7 @@ export class Avatar {
     grounded: boolean,
     dt: number,
     visibility: number,
-    bike?: Bicycle,
+    bike?: RidingPose,
     speaking = false,
   ) {
     this.elapsed += dt
@@ -195,7 +214,9 @@ export class Avatar {
       'YXZ',
     )
     this.head.rotation.set(
-      0.014 * Math.cos(this.elapsed * 2.3) + lean * 0.86 * seat,
+      this.neutralPitch * Idle.weight * (1 - seat) +
+        0.014 * Math.cos(this.elapsed * 2.3) +
+        lean * 0.86 * seat,
       0.093 * Math.sin(this.elapsed * 1.17) * Idle.weight * (1 - seat) -
         0.53 * (bike?.steer ?? 0) * seat +
         0.053 * this.turn * (1 - seat),
@@ -233,9 +254,13 @@ export class Avatar {
     }
     if (bike && seat > 0) this.ride(bike, seat, swing)
     this.root.visible = visibility > 0.03
-    for (const m of this.materials) {
-      m.transparent = visibility < 1
-      m.opacity = visibility
+    for (const [m, source] of this.materials) {
+      const transparent = source.transparent || visibility < 1
+      if (m.transparent !== transparent) {
+        m.transparent = transparent
+        m.needsUpdate = true
+      }
+      m.opacity = source.opacity * visibility
     }
   }
   // Pose over the idle clip. Sit up first, swing both legs over the edge,
@@ -257,7 +282,7 @@ export class Avatar {
       elbow.rotation.x = (0.22 + 0.14 * sit) * (1 - stand)
     }
   }
-  private ride(bike: Bicycle, seat: number, swing: number) {
+  private ride(bike: RidingPose, seat: number, swing: number) {
     for (const { s, hip, knee, foot, arm, elbow } of this.limbs) {
       // Keep the sole over the pedal through the full crank revolution.
       target

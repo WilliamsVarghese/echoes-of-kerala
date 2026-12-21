@@ -1,5 +1,22 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Arjun · Facial inspection
+
+Run `npm.cmd run dev` and open `/inspect.html` on the Vite server. [Preview the inspector](docs/screenshots/explorer/inspection.png). Drag to orbit, scroll or pinch to zoom and right-drag to pan. Switch between face and full-body framing. Still, idle, walk, run, jump and cycle show the actual player mesh. Jump shows the airborne pose and cycle drives the leg and arm targets without spawning the bike. Clay, normals and wireframe isolate geometry from the painted details. The page is separate from the game and excluded from production.
+
+**Compare Tripo video** opens the four-second, 1080-square showcase from a local file. It stays in a separate video element. The five camera presets seek to approximate matching angles. The head turns about 24° relative to the torso, so full-body comparison uses a different offset. Zoom and elevation are free on the model side. The MP4 cannot supply depth, a bind pose, texture maps or information about the source mesh's normals.
+
+| View | Video frame | Observation |
+| --- | --- | --- |
+| Front | 112 | The in-game brow and beard are heavier and the eyes more open. |
+| Three-quarter | 7 | The cheek and jaw are squarer. Most eyelid and beard detail vanishes in clay mode. |
+| Profiles | 22 and 82 | The hair and ear outlines differ, and a hard edge remains under the jaw. |
+| Rear | 52 | The nape and hair silhouette are more angular in the game. |
+
+The project's fitted GLB uses a 414 × 201 head region in a shared 1024² atlas. The original Tripo GLB was unavailable, so the comparison cannot diagnose a defect in that source. No new face was generated. The original project GLB, vertex positions, UVs, material maps and clips are unchanged. Only the tagged olive explorer receives angle-weighted head normals, a slight resting chin lift and forward neck pose, a spine-to-head weight transition, and linear colour corrections confined to the neck and hands. The neck and head remain separate surfaces. The in-game lighting, weather and camera settings are unchanged.
+
+The regression tests in `tests/explorer.test.ts` check the source and Meshopt builds for unchanged vertex coordinates, UVs, texture binding, unit normals, continuity at duplicate vertices, and neck attachment throughout the five poses. They also check that a different model retains its material opacity through camera fades.
+
 ## Arjun · Olive explorer
 
 [Before](docs/screenshots/explorer/face-before.png) | [Corrected face from six angles](docs/screenshots/explorer/face-after.png) | [In-game front view](docs/screenshots/explorer/arjun.png) · [Walking](docs/screenshots/explorer/pack.png) · [Cycling](docs/screenshots/explorer/cycling.png) · [Rebuild the asset](public/assets/README.md)
