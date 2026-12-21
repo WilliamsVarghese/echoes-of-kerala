@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Arjun · Character inspection</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: #101d1b;
+        color: #eeeadd;
+        font:
+          15px 'DM Sans',
+          sans-serif;
+      }
+      header,
+      footer,
+      nav,
+      .group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header,
+      footer,
+      nav {
+        padding: 14px 3vw;
+        justify-content: space-between;
+      }
+      header {
+        border-bottom: 1px solid #ffffff24;
+      }
+      h1 {
+        font:
+          500 24px Cinzel,
+          serif;
+        margin: 0;
+      }
+      small,
+      figcaption {
+        font:
+          bold 11px 'DM Sans',
+          sans-serif;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #e6c680;
+      }
+      button,
+      select,
+      .pick,
+      a {
+        background: #1b2e29;
+        color: inherit;
+        cursor: pointer;
+        text-decoration: none;
+        font: inherit;
+        border-radius: 6px;
+        border: 1px solid #ffffff33;
+        padding: 8px 13px;
+      }
+      button:hover,
+      .pick:hover,
+      a:hover,
+      select:hover {
+        border-color: #e6c680;
+      }
+      button[aria-pressed='true'],
+      .pick {
+        background: #e6c680;
+        color: #19241e;
+      }
+      .pick:focus-within {
+        outline: 2px solid white;
+      }
+      .pick input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      main {
+        flex: 1;
+        display: flex;
+        min-height: 340px;
+      }
+      figure {
+        flex: 1;
+        margin: 0;
+        position: relative;
+        overflow: hidden;
+        border-block: 1px solid #ffffff24;
+        background: radial-gradient(ellipse at center, #86908b, #414f4e 85%);
+      }
+      #reference {
+        background: #1c1c1c;
+      }
+      canvas,
+      video {
+        position: absolute;
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      video {
+        object-fit: contain;
+        transform-origin: 0 0;
+      }
+      figcaption {
+        position: absolute;
+        top: 14px;
+        left: 18px;
+        padding: 6px 10px;
+        border-radius: 4px;
+        background: #101d1bee;
+        pointer-events: none;
+      }
+      footer {
+        color: #ccd4cf;
+        font-size: 13px;
+      }
+      output {
+        color: #e6c680;
+        font-variant-numeric: tabular-nums;
+      }
+      @media (max-width: 700px) {
+        .group {
+          gap: 5px;
+        }
+        button,
+        select,
+        a,
+        .pick {
+          font-size: 13px;
+          padding: 7px;
+        }
+        main:has(#reference:not([hidden])) {
+          flex-direction: column;
+          min-height: 640px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>Echoes of Kerala &nbsp; / &nbsp; Character inspection</small>
+        <h1>Arjun</h1>
+      </div>
+      <div class="group">
+        <label class="pick">Compare Tripo video<input type="file" accept="video/mp4" /></label>
+        <button id="remove" hidden>Remove video</button>
+        <a href="/">Back to game</a>
+      </div>
+    </header>
+    <nav>
+      <div class="group">
+        <button data-angle="0">Front</button>
+        <button data-angle="45">Three-quarter</button>
+        <button data-angle="90">Side</button>
+        <button data-angle="180">Rear</button>
+        <button data-angle="270">Other side</button>
+      </div>
+      <div class="group">
+        <button id="frame">Full body</button>
+        <select id="pose" aria-label="Pose">
+          <option>Still</option>
+          <option>Idle</option>
+          <option>Walk</option>
+          <option>Run</option>
+          <option>Jump</option>
+          <option>Cycle</option>
+        </select>
+        <select id="surface" aria-label="Surface">
+          <option>Original material</option>
+          <option>Clay</option>
+          <option>Normals</option>
+          <option>Wireframe</option>
+        </select>
+      </div>
+    </nav>
+    <main>
+      <figure>
+        <canvas aria-label="Playable Arjun"></canvas>
+        <figcaption>Game model</figcaption>
+      </figure>
+      <figure hidden id="reference">
+        <video muted playsinline preload="auto"></video>
+        <figcaption>Video &nbsp; / &nbsp; <span id="time"></span></figcaption>
+      </figure>
+    </main>
+    <footer>
+      <span
+        >Drag to orbit &nbsp; · &nbsp; Scroll or pinch to zoom &nbsp; · &nbsp; Right-drag to pan</span
+      >
+      <output>Loading Arjun…</output>
+    </footer>
+    <script type="module" src="/src/inspect.ts"></script>
+  </body>
+</html>
