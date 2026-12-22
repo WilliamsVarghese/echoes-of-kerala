@@ -14,6 +14,7 @@ export function journeyPages(
   hunt: TreasureHunt,
   reach: () => void,
   sound: (ok: boolean) => void,
+  converse: () => void,
 ) {
   const book = document.querySelector<HTMLDialogElement>('#fieldBook')!
   const page = book.querySelector<HTMLElement>('#page')!
@@ -119,6 +120,7 @@ export function journeyPages(
   function npc(name: string) {
     const q = get(),
       t = q.trade
+    if (name === 'Meera') return converse()
     if (name === 'Nikhil') {
       hunt.pin = undefined
       return shop()
@@ -522,7 +524,7 @@ export function journeyPages(
     const old = b.onclick!
     b.onclick = (e) => {
       if (active()) {
-        if (!run.story.locked && !input.paused) handler()
+        if (!run.story.locked && !input.paused && !input.talking) handler()
       } else old.call(b, e)
     }
   }
@@ -537,7 +539,7 @@ export function journeyPages(
   })
   return () => {
     if (!active()) return
-    const a = run.nearby
+    const a = input.talking ? undefined : run.nearby
     prompt.hidden = !a
     if (a && prompt.querySelector('span')!.textContent !== a.label)
       prompt.querySelector('span')!.textContent = a.label

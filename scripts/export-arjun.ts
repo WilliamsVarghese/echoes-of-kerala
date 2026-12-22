@@ -1,6 +1,6 @@
 import { portrait } from './portrait.ts'
 import { residentRig } from '../src/life/VillagerView.ts'
-import { residents } from '../src/life/residents.ts'
+import { villageResidents } from '../src/life/residents.ts'
 import { compressModel } from './compress.ts'
 import { NodeIO } from '@gltf-transform/core'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -35,7 +35,7 @@ console.log(
   'bytes',
   animations.map((a) => a.name),
 )
-for (const [index, person] of residents.entries()) {
+for (const [index, person] of villageResidents.entries()) {
   const model = residentRig({ person, index }, portrait)
   const bytes = await new GLTFExporter().parseAsync(model, { binary: true })
   if (!(bytes instanceof ArrayBuffer)) throw Error('Resident export failed')

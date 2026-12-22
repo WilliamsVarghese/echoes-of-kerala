@@ -1,5 +1,30 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Supplied models · Meera and the spice market
+
+- **Meera** wears a red sari and a darker red blouse. She walks between the garden lane and the village fork near the first village objective. Approach on foot and press F. Choose 1 or 2 to talk about childhood, then F or Esc to leave. Her recollections change after the second map fragment and the ending. J → Subtitles selects English or Malayalam in the six-chapter journey. Meeting her is optional. It never advances the main objective or changes the inventory.
+- **Indian post box** stands at the roadside corner of Nikhil’s spice stall. It is decorative only. Its original eight parts are drawn as one 1.32 m prop, seated just below the terrain surface with contact shading and the existing shadow settings. It loads within 52 m of the player. It has no interaction, quest or collision registration.
+- **Arjun** has a more rounded chin, a smoother jawline from the ears to the chin and adjusted cheek, brow, nose and lip contours. The existing face atlas, outfit, backpack and skeleton are unchanged. The supplied male FBX is a static base mesh with separate eyebrows. Its archives lack a matching skin and eye texture set, rig and explicit licence. Neither the FBX nor those textures were added to the game. The head and neck are separate surfaces. The join is still visible in close profile. This is a revision of the fitted game mesh, as the original Tripo GLB was unavailable.
+
+### Asset handling
+
+The [asset manifest](public/assets/MANIFEST.md) lists authors, originals, adaptations and licensing. Both GLBs specify CC BY 4.0. The female model depicts a real person. Separate likeness rights have not been verified for public release.
+
+| Asset | Supplied bytes | Shipped bytes | Adaptation |
+| --- | ---: | ---: | --- |
+| Indian post box | 11,316,092 | 858,996 | Converted the previous specular/glossiness material to painted metal with roughness derived from gloss alpha. Retained albedo and normal detail at reduced resolutions. |
+| Meera | 7,313,032 | 3,113,596 | Preserved the 74-joint skin, ten meshes, UVs and 1K head maps. Recoloured only the fabric atlas, reduced secondary textures and encoded the geometry with Meshopt. |
+
+Meera loads after the first frame. The supplied model has a T-pose with no animation clips or facial blend shapes. The game drives the actual bones with breathing, weight shifts, short steps linked to distance travelled and conversation gestures. The sari follows the exported skin weights without cloth simulation. No lip-sync or substitute model is used. A missing model is logged, and its interaction and collision are disabled. Her meeting flag follows the twelve original flags, keeping existing save indices intact.
+
+The optimized files ship with the project. Only re-importing requires Python with Pillow and the existing glTF Transform and Meshoptimizer tooling. Use `npx tsx scripts/import-village.ts postbox "path/to/indian_post_box_old__free.glb"` or `npx tsx scripts/import-village.ts meera "path/to/anushka_shetty_3d_model.glb"`. The original actor export command skips Meera.
+
+### Validation
+
+The production build and 111 automated tests passed. Vite still warns about large Three.js, navigation and physics chunks. Separate Chrome checks covered the box, first and repeat conversations, both subtitle languages, and Meera’s walking and speaking poses. Arjun’s inspector was checked in 45° increments around the full head. The source and compressed actor tests cover neck attachment, pose changes, normals, UVs and texture retention. The existing six-chapter quest tests ran without adding Meera as a prerequisite. In the production build a test save with the original twelve meeting flags loaded successfully, and talking to Meera saved her new flag. The post box loaded on approach to the market.
+
+[Arjun, front](docs/screenshots/explorer/rounded-front.png) · [Three-quarter](docs/screenshots/explorer/rounded-angle.png) · [Profile](docs/screenshots/explorer/rounded-profile.png) · [Meera in red](docs/screenshots/meera/red-sari.png) · [Meeting Meera](docs/screenshots/meera/meeting.png) · [Malayalam dialogue](docs/screenshots/meera/malayalam.png) · [Market placement](docs/screenshots/meera/market.png) · [Post box detail](docs/screenshots/meera/post-box.png)
+
 ## Chapters I–VI · The Forgotten Past
 
 Choose **New game · A Forgotten Morning** on the title screen. Enter continues an existing save if one is present. The special Vite `?start=...` URLs are still classic development previews with saving disabled. Use the root URL to play the expansion.
@@ -68,7 +93,7 @@ Run `npm.cmd run dev` and open `/inspect.html` on the Vite server. [Preview the 
 | Profiles | 22 and 82 | The hair and ear outlines differ, and a hard edge remains under the jaw. |
 | Rear | 52 | The nape and hair silhouette are more angular in the game. |
 
-The project's fitted GLB uses a 414 × 201 head region in a shared 1024² atlas. The original Tripo GLB was unavailable, so the comparison cannot diagnose a defect in that source. No new face was generated. The original project GLB, vertex positions, UVs, material maps and clips are unchanged. Only the tagged olive explorer receives angle-weighted head normals, a slight resting chin lift and forward neck pose, a spine-to-head weight transition, and linear colour corrections confined to the neck and hands. The neck and head remain separate surfaces. The in-game lighting, weather and camera settings are unchanged.
+The project's fitted GLB uses a 414 × 201 head region in a shared 1024² atlas. The original Tripo GLB was unavailable, so the comparison cannot diagnose a defect in that source. No new face was generated. At the time of this inspection the project GLB was unchanged. The subsequent jaw and profile adjustments are described above. Only the tagged olive explorer receives angle-weighted head normals, a slight resting chin lift and forward neck pose, a spine-to-head weight transition, and linear colour corrections confined to the neck and hands. The neck and head remain separate surfaces. The in-game lighting, weather and camera settings are unchanged.
 
 The regression tests in `tests/explorer.test.ts` check the source and Meshopt builds for unchanged vertex coordinates, UVs, texture binding, unit normals, continuity at duplicate vertices, and neck attachment throughout the five poses. They also check that a different model retains its material opacity through camera fades.
 
@@ -78,7 +103,7 @@ The regression tests in `tests/explorer.test.ts` check the source and Meshopt bu
 
 Arjun now wears the olive overshirt, cream tee, cargo trousers, watch, hiking boots and brown backpack seen in the supplied Tripo turntable. Tripo requested a paid upgrade for the original GLB export. The playable character is a new fitted mesh with a 1024-square atlas projected from four views of the MP4 and the matching olive explorer portrait. The original three-quarter projection displaced the eyes and mouth. The corrected head aligns both eyes, nose and lips to the portrait, blends at the temples and models each ear on the same continuous surface. The facial expression remains fixed. Fine facial details, finger poses, lighting in the fabric and surfaces hidden by the backpack are approximate. See the [manifest](public/assets/MANIFEST.md) for usage limitations.
 
-- The 19,968-triangle model uses one skinned mesh, 13 existing bones and the four existing motion clips. Meshopt packaging reduces 986,168 bytes to 508,256. The procedural fallback has a matching colour palette. Villagers and saved progress are unchanged.
+- The 21,120-triangle model uses one skinned mesh, 13 existing bones and the four existing motion clips. Meshopt packaging reduces 1,025,676 bytes to 525,332. The procedural fallback has a matching colour palette. Villagers and saved progress are unchanged.
 - The production build and 90 tests passed, including face projection, skin weights, atlas metadata, source and compressed rig animation, grip positions and pedal contact. Node tests substitute a texture object for browser-only JPEG decoding. Chrome playtests covered the real embedded texture, walking, jumping, cycling, dismounting, Madhavan, box discovery and a production save reload.
 - Use `?start=lane` for a front view or `?start=concept` for the rear view in development. Scroll in for a closer look. These previews disable saves. Earlier phase notes show previous versions of Arjun.
 

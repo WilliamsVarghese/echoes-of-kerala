@@ -1,3 +1,5 @@
+import { meeraConversation } from '../story/meera.ts'
+import { meera } from '../life/residents.ts'
 import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import type { VillageLife } from '../life/VillageLife.ts'
 import type { Input } from '../input.ts'
@@ -44,7 +46,9 @@ export function createDialogue(
   }
   question.onclick = askStory
   const topics = panel.querySelectorAll<HTMLButtonElement>('.topics button')
+  let friend: ReturnType<typeof meeraConversation> | undefined
   function close() {
+    friend = undefined
     life.end()
     input.dialogue(false)
     panel.hidden = true
@@ -54,25 +58,27 @@ export function createDialogue(
   }
   function ask(index: 0 | 1) {
     life.topic = index
-    line.textContent = life.line
+    line.textContent = friend?.topics[index][1] ?? life.line
     topics.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
   }
   function open() {
     if (!life.begin(bike)) return
     const person = life.speaker!.person
+    friend =
+      person === meera && story.journey ? meeraConversation(story.journey, life.speaker!.met) : undefined
     question.hidden = !story.canAsk
     input.dialogue(true)
     talk.hidden = true
     panel.hidden = false
     hud.classList.add('speaking')
     panel.querySelector('#speaker')!.textContent = person.name
-    panel.querySelector('#occupation')!.textContent = person.role
-    line.textContent = hunt.greeting(person.name) ?? life.line
+    panel.querySelector('#occupation')!.textContent = friend?.role ?? person.role
+    line.innerText = friend?.greeting ?? hunt.greeting(person.name) ?? life.line
     if (story.canAsk)
       line.textContent =
         'Arjun! Seeing you on that bicycle takes me back. Your grandfather made me promise to tell you something when you rode out here.'
     topics.forEach((button, i) => {
-      button.querySelector('span')!.textContent = person.topics[i][0]
+      button.querySelector('span')!.textContent = friend?.topics[i][0] ?? person.topics[i][0]
       button.setAttribute('aria-pressed', 'false')
     })
   }
@@ -93,5 +99,5 @@ export function createDialogue(
     talk.hidden = !near
     if (near && who.textContent !== near.person.name) who.textContent = near.person.name
   }
-  return { close, update }
+  return { close, update, open }
 }

@@ -1,3 +1,5 @@
+import { meeraView } from './MeeraView.ts'
+import { meera } from './residents.ts'
 import { bindActor, fabric } from '../player/skin.ts'
 import { modelLoader } from '../assets/models.ts'
 import type { Resident } from './residents.ts'
@@ -197,6 +199,8 @@ export function residentRig(
 }
 
 export async function villagerView(w: Walker) {
+  if (w.person === meera)
+    return meeraView(w, (await modelLoader().loadAsync('/assets/characters/Meera.glb')).scene)
   const root = new Group(),
     elder = w.index === 0,
     sari = w.person.style === 'sari'
