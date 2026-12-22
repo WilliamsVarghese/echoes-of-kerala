@@ -188,6 +188,7 @@ export class Saves {
       t = q?.trade
     return [
       q?.done.size,
+      this.life.walkers.reduce((count, w) => count + Number(w.met), 0),
       q?.scene,
       q?.plate,
       q?.island,

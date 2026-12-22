@@ -14,7 +14,7 @@ export interface Resident {
 }
 
 // Stops are errands, not sampled movement. Detour finds the path between them.
-export const residents: Resident[] = [
+export const villageResidents: Resident[] = [
   {
     name: 'Madhavan',
     role: 'Village elder',
@@ -334,3 +334,32 @@ export const residents: Resident[] = [
     ],
   },
 ]
+
+// Keep Meera last. Older checkpoints store met flags by resident index.
+export const meera: Resident = {
+  name: 'Meera',
+  role: 'Childhood friend',
+  style: 'sari',
+  shirt: 0x306742,
+  cloth: 0x306742,
+  pace: 0.94,
+  stops: [
+    [-50, 47],
+    [-50.6, 50],
+    [-50, 47],
+    [-43, 42],
+  ],
+  greeting: 'Arjun! It’s Meera. We used to race paper boats in the rain.',
+  again: 'I’ve saved a sheet of paper for you. First boat to the bridge wins.',
+  topics: [
+    [
+      'I’m sorry. Do I know you?',
+      'We grew up together. You always folded the bow twice. I can show you again, if you like.',
+    ],
+    [
+      'Where did we play?',
+      'By the bend near the village fork. We would run all the way to the bridge to see whose boat came first.',
+    ],
+  ],
+}
+export const residents = [...villageResidents, meera]

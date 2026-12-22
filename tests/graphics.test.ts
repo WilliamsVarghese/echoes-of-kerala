@@ -6,13 +6,13 @@ import test from 'node:test'
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three'
 import { actorLoader } from './actorLoader.ts'
 import { propParts } from '../src/assets/models.ts'
-import { residents } from '../src/life/residents.ts'
+import { villageResidents } from '../src/life/residents.ts'
 import { Avatar } from '../src/player/Avatar.ts'
 import { contact, contactMap } from '../src/render/occlusion.ts'
 import { palm } from '../src/world/foliage.ts'
 
-test('all 13 locally shipped actors contain weighted skins and the expected controls', async () => {
-  for (const name of ['arjun', ...residents.map((p) => p.name)]) {
+test('the 13 original actors contain weighted skins and the expected controls', async () => {
+  for (const name of ['arjun', ...villageResidents.map((p) => p.name)]) {
     const bytes = await readFile(
       new URL('../public/assets/characters/' + name + '.glb', import.meta.url),
     )

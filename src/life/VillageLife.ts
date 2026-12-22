@@ -212,6 +212,7 @@ export class VillageLife {
       range = 2.8
     const eye = this.a.copy(this.sim.feet).addScaledVector(up, 1.35)
     for (const walker of this.walkers) {
+      if (!walker.body.isEnabled()) continue
       const d = walker.position.distanceTo(this.sim.feet)
       if (d >= range) continue
       const target = this.b.copy(walker.position).addScaledVector(up, 1.3)

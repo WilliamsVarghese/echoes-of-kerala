@@ -113,6 +113,7 @@ export function instruments(dial: HTMLCanvasElement, tape: HTMLCanvasElement) {
     ctx.save()
     ctx.translate(150, 150)
     for (const w of walkers) {
+      if (!w.body.isEnabled()) continue
       const x = ((w.position.x - pos.x) * 300) / 54,
         z = ((w.position.z - pos.z) * 300) / 54
       if (x * x + z * z > 136 ** 2) continue

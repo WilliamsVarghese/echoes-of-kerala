@@ -1,3 +1,4 @@
+import { marketPostBox } from './world/regions/postBox.ts'
 import { underfall } from './world/regions/underfall.ts'
 import { camps } from './world/regions/camps.ts'
 import { storySites } from './world/regions/storySites.ts'
@@ -42,7 +43,7 @@ import { BikeView } from './vehicles/BikeView.ts'
 import { initializeNavigation, bakeLanes } from './navigation/lanes.ts'
 import { VillageLife } from './life/VillageLife.ts'
 import { villagerView } from './life/VillagerView.ts'
-import { residents } from './life/residents.ts'
+import { meera, residents } from './life/residents.ts'
 import { createDialogue } from './ui/dialogue.ts'
 
 async function start() {
@@ -87,6 +88,7 @@ async function start() {
   const updateSites = landmarks(scene, sim, clock)
   const updateTerrain = dressTerrain(scene, sim, clock, grove)
   const showErrands = errands(scene, sim)
+  const showPostBox = marketPostBox(scene)
   const landing = camps(scene, sim)
   const caveView = underfall(scene, sim)
   const sites = storySites(scene, sim)
@@ -102,7 +104,16 @@ async function start() {
   const distant: number[] = []
   const residentsInView = [avatar.root]
   async function loadResident(i: number) {
-    const view = await villagerView(life.walkers[i])
+    const walker = life.walkers[i]
+    let view: View
+    try {
+      view = await villagerView(walker)
+    } catch (error) {
+      if (walker.person !== meera) throw error
+      console.warn('Meera unavailable. Check the supplied GLB and skeleton.', error)
+      return
+    }
+    walker.body.setEnabled(true)
     view.root.visible = false
     villagers[i] = view
     scene.add(view.root)
@@ -110,6 +121,13 @@ async function start() {
   }
   await Promise.all(
     life.walkers.map((w, i) => {
+      if (w.person === meera) {
+        // Stream the larger guest model after first paint. Never leave an
+        // invisible collision body or conversation if loading fails.
+        w.body.setEnabled(false)
+        distant.unshift(i)
+        return
+      }
       if (i === 0 || i === 8 || w.position.distanceToSquared(sim.feet) < 42 ** 2) return loadResident(i)
       distant.push(i)
     }),
@@ -272,7 +290,7 @@ async function start() {
   const reachObject = () => avatar.inspect()
   const showStory = storyHud(story, input, rig.camera, hunt, reachObject, route)
   const updateBook = fieldBook(input, story, hunt, sim.feet, bike, reachObject)
-  const pages = journeyPages(input, route, hunt, reachObject, (ok) => audio.mechanism(ok))
+  const pages = journeyPages(input, route, hunt, reachObject, (ok) => audio.mechanism(ok), dialogue.open)
   const updateSession = sessionMenu(input, story, hunt, saves, sky, audio, (record) => {
     dialogue.close()
     saves.restore(record, (state) => {
@@ -346,6 +364,7 @@ async function start() {
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker)
     direct(story)
     showErrands(story.journey)
+    showPostBox(pos)
     recall(story.journey, landing(story.journey))
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
