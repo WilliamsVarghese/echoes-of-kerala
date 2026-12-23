@@ -9,6 +9,7 @@ import { Scene, Vector3 } from 'three'
 import { Simulation, step } from '../src/physics/Simulation.ts'
 import { Bicycle } from '../src/vehicles/Bicycle.ts'
 import { village } from '../src/world/village.ts'
+import { houseShell } from './actorLoader.ts'
 import { waterside } from '../src/world/water.ts'
 import { landmarks } from '../src/world/landmarks.ts'
 import { dressTerrain } from '../src/world/details.ts'
@@ -24,7 +25,7 @@ await Promise.all([RAPIER.init(), initializeNavigation()])
 const sim = new Simulation(),
   scene = new Scene(),
   clock = { value: 0 }
-const box = village(scene, sim)
+const box = village(scene, sim, await houseShell())
 waterside(scene, sim, clock)
 const updateSites = landmarks(scene, sim, clock)
 dressTerrain(scene, sim, clock)

@@ -1,12 +1,21 @@
 import { Bone, Euler, Group, MathUtils, Quaternion, SkinnedMesh, Sphere, Vector3 } from 'three'
 import type { Walker } from './VillageLife.ts'
 
-// This GLB has a weighted T-pose, no clips. Store deltas in the model's
-// anatomical axes. The imported joint axes are different on each limb.
+// Imported characters have weighted bind poses but no animation clips.
+// Apply motion in anatomical axes, accounting for each joint's parent.
 export function meeraView(w: Walker, model: Group) {
+  return importedView(w, model, 1.65 / 1.4435, true)
+}
+
+export function importedView(w: Walker, model: Group, scale: number, meera = false) {
+  const joints = new Map<string, Bone>()
+  model.traverse((part) => {
+    if (part instanceof Bone)
+      joints.set(part.name.replace(/^mixamorig:?/, '').replace(/_\d+$/, ''), part)
+  })
   const bone = (name: string) => {
-    const b = model.getObjectByName(name)
-    if (!(b instanceof Bone)) throw Error('Missing Meera joint ' + name)
+    const b = joints.get(name)
+    if (!b) throw Error('Missing ' + w.person.name + ' joint ' + name)
     return b
   }
   const angles = new Euler(),
@@ -27,42 +36,44 @@ export function meeraView(w: Walker, model: Group) {
       .applyQuaternion(b.parent!.getWorldQuaternion(new Quaternion()).invert())
     b.quaternion.premultiply(new Quaternion().setFromUnitVectors(base, local))
   }
-  const hips = bone('Hips_01'),
+  const hips = bone('Hips'),
     base = hips.position.y
-  const torso = control(bone('Spine2_04')),
-    head = control(bone('Head_08'))
+  const torso = control(bone('Spine2')),
+    head = control(bone('Head'))
+  const skirt = w.person.name === 'Leela'
+  const carrying = skirt || w.person.name === 'Nikhil'
   const sides = [1, -1].map((s) => {
-    const left = s === 1
-    const arm = bone(left ? 'LeftArm_013' : 'RightArm_039')
-    const forearm = bone(left ? 'LeftForeArm_014' : 'RightForeArm_040')
-    lower(arm, forearm, new Vector3(0.27 * s, -1, -0.04))
-    lower(forearm, bone(left ? 'LeftHand_017' : 'RightHand_043'), new Vector3(0.06 * s, -1, 0.24))
+    const side = s === 1 ? 'Left' : 'Right'
+    const arm = bone(side + 'Arm')
+    const forearm = bone(side + 'ForeArm')
+    lower(arm, forearm, new Vector3((skirt ? 0.33 : meera ? 0.27 : 0.21) * s, -1, -0.04))
+    lower(forearm, bone(side + 'Hand'), new Vector3((skirt ? 0.14 : 0.06) * s, -1, 0.24))
     return {
       s,
       arm: control(arm),
       elbow: control(forearm),
-      thigh: control(bone(left ? 'LeftUpLeg_063' : 'RightUpLeg_068')),
-      knee: control(bone(left ? 'LeftLeg_064' : 'RightLeg_069')),
+      thigh: control(bone(side + 'UpLeg')),
+      knee: control(bone(side + 'Leg')),
     }
   })
   const closeDetails: SkinnedMesh[] = []
   model.traverse((part) => {
     // Relax the straight fingers of the exported T-pose.
-    if (part instanceof Bone && /Hand(Index|Middle|Ring|Pinky)[23]_/.test(part.name)) {
+    if (meera && part instanceof Bone && /Hand(Index|Middle|Ring|Pinky)[23]_/.test(part.name)) {
       part.rotateX(0.24)
     }
     if (!(part instanceof SkinnedMesh)) return
-    const detail = /Teeth|Cornea|Eyeball|Eyelash/.test(part.material.name)
-    if (/Teeth|Eyelash/.test(part.material.name)) closeDetails.push(part)
+    const detail = /Teeth|Cornea|Eye|material_0|Material\.007/.test(part.material.name)
+    if (/Teeth|Eyelash|material_0/.test(part.material.name)) closeDetails.push(part)
     part.castShadow = !detail
     part.receiveShadow = true
     // Bounds in the file describe the bind pose. Cull as one walking actor.
-    part.boundingSphere = new Sphere(new Vector3(0, 0.74, 0), 1.04)
+    part.boundingSphere = new Sphere(new Vector3(0, 0.85 / scale, 0), 1.2 / scale)
   })
   const root = new Group()
-  root.name = 'Meera'
+  root.name = w.person.name
   model.rotation.y = Math.PI
-  model.scale.setScalar(1.65 / 1.4435)
+  model.scale.setScalar(scale)
   root.add(model)
   let pace = 0,
     gesture = 0
@@ -77,7 +88,7 @@ export function meeraView(w: Walker, model: Group) {
     gesture = MathUtils.damp(gesture, talking ? 1 : 0, 6, dt)
     const phase = w.stride * 1.32
     const breath = Math.sin(t * 2.12)
-    hips.position.y = base + pace * (0.007 - 0.008 * Math.cos(2 * phase))
+    hips.position.y = base + (pace * (0.007 - 0.008 * Math.cos(2 * phase))) / (meera ? 1 : scale)
     torso(
       0.009 * breath + 0.018 * pace,
       0.056 * pace * Math.cos(phase),
@@ -96,6 +107,11 @@ export function meeraView(w: Walker, model: Group) {
       // The sari hem is weighted across both legs. Use short, low steps.
       thigh(-0.283 * stride - 0.14 * lift)
       knee(0.28 * lift)
+      if (carrying && s === 1) {
+        arm(-0.22, 0, -0.1)
+        elbow(skirt ? -0.84 : -0.77, 0, -0.53)
+        continue
+      }
       const offer = s === -1 ? gesture : 0
       arm(0.2 * stride - 0.21 * offer + 0.018 * breath, 0, s * (0.028 * pace + 0.085 * offer))
       elbow(-0.08 * pace - offer * (0.83 + 0.16 * Math.sin(4.3 * t)), s * offer * 0.26)

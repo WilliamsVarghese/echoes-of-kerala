@@ -26,6 +26,7 @@ export function storyHud(
     <button id="loadAuto" hidden></button>
     <button id="wake"><kbd>Enter</kbd> New game · Wake up</button>
     <button id="options">Settings</button>
+    <button id="titleCredits">Credits</button>
     </div><small id="progressInfo" role="status"></small>
   </section>
   <div id="chapterNotice" role="status"></div><aside id="objective" aria-live="polite" hidden><div class="chapterLabel"></div><strong></strong><small></small><div class="purse"></div></aside><section id="recollection" hidden><strong class="pieceMark" hidden></strong><div class="chapterLabel"></div><p></p><button id="skip">Skip · F</button></section>

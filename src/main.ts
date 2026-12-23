@@ -46,6 +46,7 @@ import { BikeView } from './vehicles/BikeView.ts'
 import { initializeNavigation, bakeLanes } from './navigation/lanes.ts'
 import { VillageLife } from './life/VillageLife.ts'
 import { villagerView } from './life/VillagerView.ts'
+import { loadHome } from './world/regions/home.ts'
 import { meera, residents } from './life/residents.ts'
 import { createDialogue } from './ui/dialogue.ts'
 
@@ -73,11 +74,12 @@ async function start() {
   const focusLight = landscape(scene, clock)
   const precipitation = weather(scene, clock)
   mark('resources')
-  const [avatar, updateLamps, updatePlanting, grove] = await Promise.all([
+  const [avatar, updateLamps, updatePlanting, grove, homeShell] = await Promise.all([
     Avatar.load(),
     prepareLamps(scene),
     planting(scene, clock),
     groveModels(),
+    loadHome(),
     environment(scene),
     prepareBranches().catch((e) => console.warn('Leaf fallback', e)),
     RAPIER.init().then(() => mark('rapier')),
@@ -86,7 +88,7 @@ async function start() {
   mark('world')
   scene.add(avatar.root)
   const sim = new Simulation()
-  const animateBox = village(scene, sim)
+  const animateBox = village(scene, sim, homeShell)
   waterside(scene, sim, clock)
   const updateSites = landmarks(scene, sim, clock)
   const updateTerrain = dressTerrain(scene, sim, clock, grove)

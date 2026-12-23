@@ -14,6 +14,7 @@
   text-align: left;
 }
 #opening #options,
+#opening #titleCredits,
 #opening #loadAuto:not([hidden]) + #wake {
   background: #102d26de;
   border-color: #d4ae67aa;
@@ -38,8 +39,71 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  justify-content: center;
   margin-bottom: 18px;
+}
+#pauseCredits,
+#creditsBack {
+  width: auto;
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 14px;
+  white-space: nowrap;
+}
+#creditsPage {
+  text-align: left;
+  user-select: text;
+}
+#creditsPage .creditHeading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#creditsPage img {
+  width: 44px;
+}
+#creditsPage p {
+  margin: 12px 0;
+  border: 0;
+  padding: 0;
+  line-height: 1.45;
+}
+#creditsPage ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#creditsPage li {
+  padding: 14px 0;
+  border-top: 1px solid #f6c3704a;
+  font-size: 15px;
+  line-height: 1.45;
+}
+#creditsPage li p {
+  margin: 5px 0 0;
+  color: #c0d1c6;
+  font-size: 13px;
+}
+#creditsPage h3 {
+  font:
+    bold 12px 'DM Sans',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin: 0 0 5px;
+}
+#creditsPage a {
+  color: #fff0c7;
+  text-decoration-color: #e5c57799;
+  text-underline-offset: 3px;
+}
+#creditsPage a:hover,
+#creditsPage a:focus-visible {
+  color: #a9f4d6;
+  text-decoration-color: currentColor;
 }
 #settings .menuTitle img {
   width: 42px;
@@ -110,6 +174,15 @@
   color: #ffce74;
 }
 @media (max-width: 660px) {
+  #creditsPage ul {
+    grid-template-columns: 1fr;
+  }
+  #creditsPage img {
+    display: none;
+  }
+  #settings .creditHeading h2 {
+    font-size: 22px;
+  }
   #settings {
     padding: 20px;
   }

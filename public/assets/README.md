@@ -2,9 +2,24 @@
 
 The [asset manifest](MANIFEST.md) records licences, sources, adaptations and layer order.
 
-`characters/arjun.glb` is the olive explorer reconstruction. `scripts/explorer.ts` fits the costume, boots, hands, pack and head to the existing skeleton from `src/player/arjunRig.ts`. `scripts/export-arjun.ts` embeds `scripts/explorer.jpg` in the GLB. Run `npm.cmd run model` from the project root to rebuild it with the Idle, Walk, Run and Jump clips and regenerate the twelve villagers. The runtime loads it through `src/player/Avatar.ts`. The bicycle and most of the environment use original procedural geometry.
+## Arjun's house and the three villagers
 
-The checked-in atlas is sufficient for normal builds. To rebuild it from the same 120-frame, 1080-square showcase, run `npx --no-install tsx scripts/bake-explorer.ts "path/to/tripo-showcase-4467fed9-e870-4f2f-9cfb-0ea59b44e836.mp4" "path/to/Alternate Arjun_ Olive Kerala Explorer.png"` from the repository root, then `npm.cmd run model`. The optional bake expects Python with OpenCV and NumPy for decoding and encoding. It projects frames 0, 30, 60 and 90 onto cylindrical UV strips. The matching 1024 × 1536 olive explorer portrait supplies the front of the head. Facial landmarks are aligned with the bind pose before blending into the side views at the temples. The texture coordinate mapping allocates more space to the eyes and mouth. Profiles are specific to these sources. The portrait SHA-256 is `22E2065CEDC63908873BF1B433441618FA82D17D9BF7B391420D9B16E7F33F1D`. The video SHA-256 is `D9782EC3AF8AF9E79BE81ECD2F849C56FE29916474255DBCC4AA86E9AB43C398`. See [usage and provenance](MANIFEST.md) before redistributing.
+The optimized assets ship with the game. To rebuild them from the supplied GLBs, run these commands from the repository root. The character importer uses Python and Pillow for texture encoding. Keep the original downloads outside `public`.
+
+```powershell
+npx.cmd --no-install tsx scripts/import-home.ts "$HOME/Downloads/indian_house_old.glb"
+npx.cmd --no-install tsx scripts/import-neighbours.ts "$HOME/Downloads"
+```
+
+The second command uses `indian_man_in_dhoti.glb` and `south_indian_women.glb`. The imported files have their own names so that rebuilding the original villagers preserves the new models.
+
+## Player
+
+`characters/arjun.glb` combines the supplied Indian Teenager skin with the explorer outfit, boots, watch and backpack. See the [manifest](MANIFEST.md) for credits. No downloads or original files are required for play or production builds.
+
+- Run `npm.cmd run model` to regenerate the hair, beard, wardrobe, rig, grip pose and clips while retaining the imported surfaces in the checked-in GLB. The command also regenerates the twelve original villagers.
+- For a fresh character import use `npm.cmd run model -- "path/to/indian_teenager.glb"`. The source used here has SHA-256 `49963C89841458EA44B7EC3D25BCB32EFD7E1BC8938B78F7AAB50FAAE4211426`. The adaptation in `scripts/indian-teenager.ts` targets this model's T pose and material names. Keep the source outside the public directory.
+- The wardrobe atlas is `scripts/explorer.jpg`. To regenerate it from the original Tripo references, run `npx --no-install tsx scripts/bake-explorer.ts "path/to/tripo-showcase-4467fed9-e870-4f2f-9cfb-0ea59b44e836.mp4" "path/to/Alternate Arjun_ Olive Kerala Explorer.png"`, then `npm.cmd run model`. This optional step needs Python with OpenCV and NumPy. The new face has its own material and uses no part of this atlas.
 
 Use metres, Y up, local negative Z forward and a foot-level root for actors. A replacement model must match the joint names, limb lengths and clips expected by Avatar or supply an adapter. Run the pedal and handlebar contact tests after changing the rig. Keep colliders separate from visual meshes. Record attribution and usage rights for any future third-party exports here.
 

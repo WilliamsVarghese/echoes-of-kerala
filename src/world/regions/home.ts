@@ -1,8 +1,86 @@
-import type { Scene } from 'three'
+import { Mesh, MeshStandardMaterial, type Scene } from 'three'
+import { modelLoader } from '../../assets/models.ts'
+import { paintHome } from '../../render/villageColours.ts'
 import type { Simulation } from '../../physics/Simulation.ts'
 import { Build, wood, teak, gold, lamp } from '../build.ts'
 import { home } from './west.ts'
-import { randomSource } from '../terrain.ts'
+import { height, randomSource } from '../terrain.ts'
+
+export async function loadHome() {
+  try {
+    const { scene } = await modelLoader().loadAsync('/assets/props/arjun-home.glb')
+    const shell = scene.getObjectByName('ArjunHome')
+    if (!(shell instanceof Mesh && shell.material instanceof MeshStandardMaterial && shell.material.map))
+      throw Error('Missing house surface')
+    return shell
+  } catch (error) {
+    console.warn('Could not load Indian House Old. Using the original home.', error)
+    return undefined
+  }
+}
+
+// The supplied scan is the exterior. The original story room backs its
+// walls and has a level passage through the opening cut by import-home.ts.
+export function placeHome(scene: Scene, shell: Mesh, b: Build) {
+  shell.position.set(home.x, height(home.x, home.z), home.z)
+  shell.rotation.y = home.yaw
+  shell.castShadow = shell.receiveShadow = true
+  paintHome(shell)
+  scene.add(shell)
+  const w = home.w / 2,
+    d = home.d / 2
+  b.tiles(5)
+  b.box(home.paint, 0, 1.54, -d, home.w, 3.08, 0.18)
+  b.collider(0, 1.54, -d - 0.18, home.w, 3.08, 0.54)
+  for (const s of [-1, 1]) {
+    b.box(home.paint, s * w, 1.54, 0, 0.18, 3.08, home.d)
+    b.collider(s * (w + 0.16), 1.54, 0, 0.5, 3.08, home.d + 0.8)
+    b.box(home.paint, (s * (w + 1.12)) / 2, 1.54, d, w - 1.12, 3.08, 0.18)
+    b.collider((s * (w + 1.12)) / 2, 1.54, d + 0.18, w - 1.12, 3.08, 0.54)
+  }
+  b.box(home.paint, 0, 2.83, d, 2.25, 0.52, 0.18, true)
+  b.tiles(0)
+  b.box(0x945232, 0, -0.082, 0.91, home.w + 0.58, 0.18, home.d + 2.23)
+  // The recessed side windows of the scan intersect the room lining.
+  // Back each reveal with painted shutters.
+  for (const s of [-1, 1]) {
+    b.box(0x163931, s * 4.47, 1.76, 0.96, 0.11, 1.62, 1.94)
+    for (let j = -4; j <= 4; j++) b.box(0x397362, s * 4.54, 1.76 + j * 0.168, 0.96, 0.08, 0.135, 1.8)
+    for (const k of [-1, 1]) {
+      b.box(0x164538, s * 4.63, 1.76, 0.96 + k * 0.96, 0.21, 1.76, 0.12)
+      b.box(0x164538, s * 4.63, 1.76 + k * 0.84, 0.96, 0.21, 0.105, 2.02)
+    }
+    b.box(0x164538, s * 4.62, 1.76, 0.96, 0.15, 1.62, 0.064)
+  }
+  // Only the left platform was cut when the doorway was centred.
+  b.box(0xad885e, -1.185, 0.362, 4.45, 0.124, 0.73, 1.56)
+  b.box(teak, 0, 3.07, 0, home.w + 0.1, 0.14, home.d + 0.2)
+  b.collider(0, 3.035, 0.65, 10.65, 0.09, 9.7)
+  // Hipped roof camera planes and the masonry seats flanking the path.
+  for (const s of [-1, 1]) {
+    b.panel(
+      [-5.45, 3, 0.64 + s * 4.95],
+      [5.45, 3, 0.64 + s * 4.95],
+      [2.3, 5.05, 0.64],
+      [-2.3, 5.05, 0.64],
+    )
+    b.panel([s * 5.45, 3, -4.31], [s * 5.45, 3, 5.59], [s * 2.3, 5.05, 0.64])
+    const inner = s < 0 ? 1.12 : 1.42
+    b.collider((s * (4.72 + inner)) / 2, 0.39, 4.36, 4.72 - inner, 0.78, 1.63)
+    b.collider(s * 4.18, 1.58, 5.02, 0.32, 2.96, 0.32)
+    // Open door leaves face the room, clear of the scripted route.
+    b.box(0x1e5143, s * 1.12, 1.31, 3.43, 0.18, 2.62, 0.72, true)
+    b.box(0x31715a, s * 1.04, 1.27, 2.65, 0.1, 2.54, 1.06, true)
+    for (const y of [0.45, 1.27, 2.09]) {
+      b.box(0x12392f, s * 0.982, y, 2.65, 0.032, 0.72, 0.89)
+      b.box(0x39775e, s * 0.958, y, 2.65, 0.018, 0.61, 0.77)
+    }
+    b.dome(gold, s * 0.92, 1.18, 2.25, 0.096, 0.103)
+  }
+  b.collider(-1.37, 1.6, 5, 0.27, 2.95, 0.27)
+  b.box(0x1e5143, 0, 2.59, 3.43, 2.51, 0.18, 0.76, true)
+  b.box(teak, 0, 2.74, 3.8, 2.62, 0.1, 0.16)
+}
 
 export function garden(scene: Scene, sim: Simulation) {
   const b = new Build(scene, sim, 'Arjun’s garden', home.x, home.z, home.yaw)
