@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { readFile } from 'node:fs/promises'
-import { Box3, Mesh, Scene, Vector3, PointLight } from 'three'
+import { Box3, Mesh, Scene, Vector3, PointLight, Raycaster } from 'three'
 import { actorLoader } from './actorLoader.ts'
 import { Simulation, step } from '../src/physics/Simulation.ts'
 import { study } from '../src/world/regions/study.ts'
@@ -18,6 +18,21 @@ test('guest streams once, waits for clear floor and leaves the door and desk acc
   assert.ok(data.length < 4_000_000)
   const bounds = new Box3().setFromObject(asset.scene, true)
   assert.ok(Math.abs(bounds.min.y) < 0.005 && Math.abs(bounds.max.y - 1.74) < 0.01)
+  const portrait = asset.scene.getObjectByName('Portrait')
+  assert.ok(portrait instanceof Mesh)
+  // Lines of sight from the three-quarter view that passed through the
+  // original hole between the temple and the raised forearm.
+  const eye = new Vector3(0.296, 1.59, 0.357)
+  for (const y of [1.619, 1.623, 1.626]) {
+    const direction = new Vector3(0.066, y, -0.018).sub(eye).normalize()
+    const ray = new Raycaster(eye, direction, 0, 0.43)
+    assert.ok(ray.intersectObject(portrait).length, 'Missing hair behind the temple')
+  }
+  const normal = portrait.geometry.getAttribute('normal')
+  const n = new Vector3()
+  for (let i = 0; i < normal.count; i++) {
+    assert.ok(Math.abs(n.fromBufferAttribute(normal, i).lengthSq() - 1) < 0.01)
+  }
   const sim = new Simulation()
   const { x, z, floor } = studySite
   let requests = 0
