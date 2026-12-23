@@ -1,4 +1,5 @@
 import { livingSpace } from './livingSpace.ts'
+import { createGuest, type loadGuest } from './guest.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as T from 'three'
 import type { Simulation } from '../../physics/Simulation.ts'
@@ -112,7 +113,9 @@ function furnish(b: Build) {
   b.face(ink, [-1.02, 1.46, 2.59], [-1.02, 1.72, 2.59], [-0.22, 1.46, 2.59])
 }
 
-export function study(scene: T.Scene, sim: Simulation) {
+export function study(scene: T.Scene, sim: Simulation, load?: typeof loadGuest) {
+  const guest = createGuest(sim, load)
+  scene.add(guest.root)
   const b = new Build(scene, sim, 'Teak', x, z, 0, floor)
   // A sloping sill joins the raised floor to the existing hillside without
   // levelling terrain or leaving a step the character controller can't climb.
@@ -214,10 +217,13 @@ export function study(scene: T.Scene, sim: Simulation) {
   }
   position()
   return {
+    guest: guest.root,
+    atGuest: guest.nearby,
     get savedOpen() {
       return open || inRoom(sim.feet.x, sim.feet.z) ? open : undefined
     },
     restore(px: number, pz: number, savedOpen?: boolean) {
+      guest.restore(px, pz)
       digits = 0
       // Older saves had no door state and always resumed open inside.
       open = savedOpen ?? inRoom(px, pz)
@@ -225,6 +231,7 @@ export function study(scene: T.Scene, sim: Simulation) {
       position()
     },
     tick(dt: number) {
+      guest.tick(dt)
       const p = sim.feet
       if (digits && !atDoor()) digits = 0
       light.visible = p.distanceToSquared(light.position) < 18 ** 2
@@ -241,6 +248,9 @@ export function study(scene: T.Scene, sim: Simulation) {
     atBoat() {
       const p = sim.feet
       const dz = p.z - z
+      // The two interaction areas overlap at the corner of the desk.
+      // Prefer talking beside her, but keep the full front edge readable.
+      if (dz < 0.95 && guest.nearby()) return false
       return (
         sim.grounded &&
         Math.abs(p.y - floor) <= 0.32 &&

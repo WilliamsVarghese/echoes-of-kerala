@@ -1,4 +1,5 @@
 import { study } from './world/regions/study.ts'
+import { loadGuest } from './world/regions/guest.ts'
 import { studyInteraction } from './ui/study.ts'
 import { marketPostBox } from './world/regions/postBox.ts'
 import { underfall } from './world/regions/underfall.ts'
@@ -94,7 +95,7 @@ async function start() {
   const landing = camps(scene, sim)
   const caveView = underfall(scene, sim)
   const sites = storySites(scene, sim)
-  const room = study(scene, sim)
+  const room = study(scene, sim, loadGuest)
   sim.structures.build()
   sim.world.step()
   mark('navigation')
@@ -105,7 +106,7 @@ async function start() {
   type View = Awaited<ReturnType<typeof villagerView>>
   const villagers: (View | undefined)[] = Array(life.walkers.length)
   const distant: number[] = []
-  const residentsInView = [avatar.root]
+  const residentsInView = [avatar.root, room.guest]
   async function loadResident(i: number) {
     const walker = life.walkers[i]
     let view: View
@@ -136,7 +137,7 @@ async function start() {
     }),
   )
   mark('ui')
-  const contact = contactShadows(scene, life.walkers.length + 1)
+  const contact = contactShadows(scene, life.walkers.length + 2)
   const bike = new Bicycle(sim)
   const story = new ChapterOne(sim, bike, life)
   const route = new QuestRuntime(story, sim, bike, life)
