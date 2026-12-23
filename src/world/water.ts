@@ -1,4 +1,4 @@
-import { bakedRipples, waveNormals } from '../render/ripples.ts'
+import { slopes } from '../render/ripples.ts'
 import { palette } from '../render/palette.ts'
 import { landscapeNoise } from '../render/landscape.ts'
 import * as T from 'three'
@@ -9,18 +9,6 @@ import { Build, wood, teak, gold, stone } from './build.ts'
 import { edge, northEdge, groundHeight, randomSource } from './terrain.ts'
 import { crossings, openWater, deck, waterLevel, channel, riverRadius, roadMargin } from './plan.ts'
 
-const slopes = { value: waveNormals() }
-if (typeof window !== 'undefined') {
-  fetch('/assets/surfaces/kerala-water-305.rg')
-    .then(async (response) => {
-      if (!response.ok) throw new Error(response.statusText)
-      const tile = bakedRipples(await response.arrayBuffer())
-      const previous = slopes.value
-      slopes.value = tile
-      previous.dispose()
-    })
-    .catch((error) => console.warn('Using procedural water ripples', error))
-}
 function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
   // Trim the surface to wet cells. One continuous mesh joins ocean, estuary and canal.
   const geo = new T.BufferGeometry()

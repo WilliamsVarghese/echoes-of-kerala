@@ -4,6 +4,7 @@ import { palette, surfaceShader } from '../render/palette.ts'
 import { paddyBed } from './paddy.ts'
 import type { Grove } from '../assets/grove.ts'
 import { plantMaterial, tuft } from './botany.ts'
+import { fineGrass } from './meadow.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { branchCards } from './branches.ts'
 import { contact } from '../render/occlusion.ts'
@@ -326,8 +327,9 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     30,
   )
   const tiles: T.InstancedMesh[] = []
+  const grassPlayer = new T.Vector3()
   const blades = tuft(),
-    grass = plantMaterial('meadow', time)
+    grass = plantMaterial('meadow', time, grassPlayer)
   const rushes: Instance[] = []
   const reeds = randomSource(756)
   for (let j = 0; j < 3200; j++) {
@@ -549,7 +551,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   if (branch) {
     const understory = (farBranches ?? branch).geometry
       .clone()
-      .translate(0, -3.17, 0)
+      .translate(0, -4.42, 0)
       .scale(0.267, 0.188, 0.267)
     scatter(
       understory,
@@ -683,7 +685,9 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         ])
       }
     }
-    scatter(branch.geometry, hedge, 44, false, branch.material)
+    // Branch cards are authored at canopy height. Sink their lowest row
+    // into the soil while keeping the tops around waist height.
+    scatter(branch.geometry.clone().translate(0, -3.35, 0), hedge, 44, false, branch.material)
   }
   for (const { mesh } of crownCells) mesh.boundingSphere!.radius += 2
   const trunkStart = patches.length
@@ -697,9 +701,9 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   const trunkCells = patches.slice(trunkStart)
   const farTrunk = new T.CylinderGeometry(0.15, 0.37, 4.8, 5, 1, true).translate(0, 2.1, 0)
   // Six irrigated plots with alternating rice growth and walkable earthen bunds.
-  const shoots = blades.clone().scale(0.255, 0.92, 0.255)
+  const shoots = blades.clone().scale(0.33, 0.92, 0.33)
   const bed = paddyBed(scene, time),
-    grain = plantMaterial('rice', time),
+    grain = plantMaterial('rice', time, grassPlayer),
     grow = randomSource(341)
   for (const [fx, fz] of fields) {
     bed(fx, fz)
@@ -760,6 +764,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       tile.userData.z = z + 8
       tiles.push(tile)
     }
+  const updateBlades = fineGrass(scene, time, grassPlayer)
   const buildings: T.BufferGeometry[] = []
   scene.traverse((o) => {
     if (o instanceof T.Mesh && o.geometry.userData.coarse) {
@@ -770,6 +775,8 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   const last = new T.Vector3(Infinity, Infinity, Infinity)
   let previousQuality = 0
   return (center: T.Vector3, quality = 1.4) => {
+    // Follow each interpolated step even when the instance lists stay unchanged.
+    grassPlayer.copy(center)
     if (last.distanceToSquared(center) < 0.25 ** 2 && quality === previousQuality) return
     previousQuality = quality
     const rangeScale = quality < 1 ? 0.7 : quality > 2 ? 1.31 : quality >= 2 ? 1.14 : 0.94
@@ -837,5 +844,6 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
           (1 - T.MathUtils.smoothstep(d, 14 * rangeScale, radius)),
       )
     }
+    updateBlades(tiles, center, quality)
   }
 }

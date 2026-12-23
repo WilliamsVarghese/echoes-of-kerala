@@ -8,6 +8,7 @@ import { actorLoader } from './actorLoader.ts'
 import { propParts } from '../src/assets/models.ts'
 import { villageResidents } from '../src/life/residents.ts'
 import { Avatar } from '../src/player/Avatar.ts'
+import { runCycle, walkCycle } from '../src/player/gait.ts'
 import { contact, contactMap } from '../src/render/occlusion.ts'
 import { palm } from '../src/world/foliage.ts'
 
@@ -59,10 +60,11 @@ test('stance foot stays planted during steady straight walking and running', () 
     const actor = new Avatar(),
       pos = new Vector3(),
       foot = actor.root.getObjectByName('footL')!
-    const cycle = speed === 3 ? 1.81 : 2.75
+    const cycle = speed === 3 ? walkCycle : runCycle
     const dt = cycle / speed / 100
     const samples: Vector3[] = []
-    for (let i = 0; i < (speed === 3 ? 237 : 225); i++) {
+    // Measure the same 68 cm stance distance at both cadences.
+    for (let i = 0; i < 200 + Math.floor((0.68 / cycle) * 100); i++) {
       pos.z -= speed * dt
       actor.update(pos, 0, speed, true, dt, 1)
       if (i >= 202) samples.push(foot.getWorldPosition(new Vector3()))
@@ -70,6 +72,56 @@ test('stance foot stays planted during steady straight walking and running', () 
     const travel = samples.map((p) => p.distanceTo(samples[0]))
     assert.ok(Math.max(...travel) < 0.012, 'stance drift ' + Math.max(...travel))
     for (const p of samples) assert.ok(Math.abs(p.y - 0.077) < 0.01)
+  }
+})
+test('Arjun rolls over a stationary toe, lifts his heel and swings the opposite arm', async () => {
+  const bytes = await readFile(new URL('../public/assets/characters/arjun.glb', import.meta.url))
+  for (const [speed, cycle] of [
+    [3.15, walkCycle],
+    [6.4, runCycle],
+  ]) {
+    const actor = new Avatar(await actorLoader().parseAsync(Uint8Array.from(bytes).buffer, ''))
+    const pos = new Vector3()
+    const foot = actor.root.getObjectByName('footL')!
+    const hand = actor.root.getObjectByName('elbowR')!
+    const dt = cycle / (speed * 200)
+    let peak = 0
+    const toe = () => foot.localToWorld(new Vector3(0, -0.077, -0.185))
+    for (let i = 1; i <= 600; i++) {
+      pos.z -= speed * dt
+      actor.update(pos, 0, speed, true, dt, 1)
+      if (i < 400) continue
+      const travel = (i - 400) * speed * dt
+      if (i === 400) assert.ok(hand.localToWorld(new Vector3(0, -0.29, 0)).z < pos.z)
+      if (travel <= 0.905) {
+        const point = toe()
+        assert.ok(Math.abs(point.y) < 0.006, 'toe left the ground early')
+        assert.ok(Math.abs(point.z + 2 * cycle + 0.53) < 0.006, 'toe slid during push-off')
+        if (travel > 0.85) assert.ok(foot.getWorldPosition(new Vector3()).y > 0.16)
+      }
+      peak = Math.max(peak, foot.getWorldPosition(new Vector3()).y)
+    }
+    assert.ok(speed > 5 ? peak > 0.36 : peak < 0.26)
+  }
+})
+test('footfalls follow rendered ground travel at different frame rates and pause in air', () => {
+  for (const hz of [30, 60, 120]) {
+    const actor = new Avatar()
+    const pos = new Vector3()
+    const dt = 1 / hz
+    let count = 0
+    const move = (distance: number, grounded = true) => {
+      pos.z -= distance
+      actor.update(pos, 0, 6.4, grounded, dt, 1, undefined, false, distance)
+      if (actor.footstep) count++
+    }
+    for (let i = 0; i < hz * 2; i++) move(5.8 * dt)
+    assert.equal(count, Math.floor(11.6 / (runCycle / 2)))
+    const total = count
+    for (let i = 0; i < hz; i++) move(0)
+    for (let i = 0; i < hz; i++) move(6.4 * dt, false)
+    move(100)
+    assert.equal(count, total)
   }
 })
 test('contact falloff and the three palm detail levels are bounded', () => {

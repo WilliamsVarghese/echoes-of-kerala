@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "description": "Echoes of Kerala - The Hidden Treasure",
   "scripts": {
+    "colab": "tsx scripts/colab.ts",
+    "colab:import": "tsx scripts/colab.ts --import",
     "model": "tsx scripts/export-arjun.ts",
     "optimize": "tsx scripts/optimize-glb.ts",
     "test": "tsx --test tests/*.test.ts",

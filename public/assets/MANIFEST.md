@@ -66,8 +66,8 @@ The static props use selected meshes from the 1K glTF releases, metre units and 
 
 ### Water slopes
 
-`surfaces/kerala-water-305.rg` is an original 256 x 256 linear RG8 tile generated in Untitled10.ipynb (bake_kerala, seed 305) on Colab's Tesla T4. Fourier derivatives of directional filtered noise encode horizontal slopes. The river and pond share the texture and retain procedural waves as fallback. No third-party asset inputs.
+`surfaces/kerala-water-305.rg` is an original 256 × 256 linear RG8 tile generated with `scripts/Kerala_T4.ipynb` on a Colab Tesla T4 (seed 305). Fourier derivatives of directional filtered noise at 2048 × 2048 are averaged before encoding the two slopes. The river and pond share the texture and retain procedural waves as fallback. No third-party asset inputs.
 
 ### Terrain blending
 
-`surfaces/ground497.r8` is an original 256 x 256 periodic linear R8 mask generated on Colab (Untitled10.ipynb, ground497, CUDA seed 497). The terrain samples it at two scales for path edges, turf density and exposed soil. No external inputs.
+`surfaces/ground497.r8` is an original 256 × 256 periodic linear R8 mask generated with `scripts/Kerala_T4.ipynb` on a Colab Tesla T4 (seed 497). The notebook filters a 2048 × 2048 height field before quantization. The terrain samples it at two scales for path edges, turf density and exposed soil. Grass and rice use the same mask. No external inputs.

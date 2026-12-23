@@ -1,5 +1,37 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Arjun’s walk and sprint
+
+The game passes the horizontal distance between rendered positions to `Avatar.update`. The inspection viewer uses speed and elapsed time so the same character can walk in place. A full left-to-left stride covers 1.81 m at a walk and 3.25 m at a sprint. The controller still targets 3.15 and 6.4 m/s. Acceleration, collision response, jumping and bicycle physics are unchanged.
+
+`src/player/gait.ts` describes the ankle path in metres. During stance the shoe rolls about its toe. Running adds a flight phase and a higher heel recovery. The existing rig handles knee bends, arm swing and transitions to the saddle. Each half-stride triggers a footfall in `Soundscape`. Jumping, riding and large position corrections skip the step clock.
+
+The tests in `tests/graphics.test.ts` check the GLB toe contact, opposite arm swing, heel clearance and footfall counts at 30, 60 and 120 Hz. Contact is relative to the character’s ground plane. Each shoe does not independently sample steep slopes or stairs.
+
+## Bake ground and water with the VS Code Colab extension
+
+1. Run `npm run colab` in the local project. It opens `scripts/Kerala_T4.local.ipynb` in VS Code and watches for a new result for 15 minutes. The first run copies the clean template. Further runs keep the working notebook and its settings.
+2. Select the existing **Colab T4** kernel in the upper right, click **Run All**, then save with **Ctrl+S** once both tiles are ready. See the [Colab extension guide](https://github.com/googlecolab/colab-vscode/wiki/User-Guide) for kernel selection. If the watcher has stopped or you ran the notebook independently, use `npm run colab:import` to process the saved output.
+3. The local importer checks the device label, byte count, checksum and channel values. It backs up changed assets under `.colab-backups/`, replaces only `public/assets/surfaces/ground497.r8` and `public/assets/surfaces/kerala-water-305.rg`, then runs the tests and production build locally. A failed check during installation restores both source files. Rebuild before using a failed build's output.
+
+The single cell checks CUDA with a matrix multiplication before baking two periodic 2048 × 2048 signals on the T4. It filters them to the existing 256 × 256 linear formats for ground and vegetation (R8) and water slopes (RG8). The new sampling changes the pattern, so compare the garden, paddy and river at fixed sunlight before publishing. The earlier individual notebooks remain available to reproduce the original tiles.
+
+The saved Jupyter output carries the 192 KiB result. Keep outputs enabled when saving. The working notebook and backups are ignored by Git. No game upload, Drive mount, remote shell, or local Python GPU installation is required. The importer reads the saved data without executing any notebook code locally.
+
+The first VS Code run reported a Tesla T4 with 14.6 GiB and passed the CUDA check. The local watcher imported both textures. All 122 tests and the production build passed. The combined SHA-256 of the packaged ground and water bytes, in that order, matched the remote result (`2b74ac32eb44db344294e84b9745c654fba74debc809430efac27d40ffe5228b`). Local Chrome checks confirmed the loaded ground mask and 256-pixel water tile in Arjun’s Garden, the Rice Terraces and at Coir Bridge.
+
+## Grass, rice and tropical foliage
+
+The terrain, grass and rice share one linear R8 texture from the combined T4 bake. `src/render/groundMask.ts` owns the loader and world projection. If the tile is unavailable, terrain keeps its procedural variation and vegetation uses neutral growth. The optional `scripts/Kerala_Growth.ipynb` reproduces the earlier mask and previews its height multiplier.
+
+Medium, High and Ultra add a single instanced layer of curved blades within 6.5, 8.5 and 10 metres respectively. Low uses only the existing grass panels. The near layer copies visible grass anchors after the path and house exclusions. The limit is 1,700 patches of 36 blades, each with three triangles. This is a geometry budget, not a measured frame rate.
+
+Grass and rice bend around the player within 56 cm. The vertex shaders use the interpolated player position every frame and reduce the bend when the player is above the plants. Instance lists still refresh every 25 cm or on quality changes. Only the active portion of the transform and colour buffers is uploaded.
+
+For visual checks, run the development build with `?start=concept&fixedSun=1`, `?start=garden&fixedSun=1` and `?start=paddy&fixedSun=1`. Check the road edge, hedge height, banana leaves and grain heads. Chrome walking checks passed at the paddy on all four presets.
+
+In headless Chrome on Intel Iris Xe at Medium (960 × 640 window), a 60-frame forward walk from the concept view with a fixed 1/30 s simulation step produced 19 near-grass uploads. The matrix and colour buffers transferred 477,812 bytes, down from 2,454,800 bytes for full buffers. Both trials reproduced the byte counts. Median frame times varied between 16.8 and 33.3 ms before and between 33.1 and 33.2 ms after. The longer warm-up trial averaged 33.9 ms before and 30.8 ms after. These short samples do not establish an FPS gain. The standing view added one draw call and 40,716 triangles for 377 patches.
+
 ## Model credits
 
 Players can select Credits on the title screen or in the pause menu. Back and Escape return to the screen that opened the credits. The six Sketchfab entries in `src/ui/credits.ts` include model and creator links, the shared CC BY 4.0 licence and adaptation notes. The credits test compares them with the shipped GLB metadata. Indian Teenager uses the current creator name Nodeaxis Interactive and retains the original Pixel_Monster credit.

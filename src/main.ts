@@ -366,11 +366,14 @@ async function start() {
       accumulated -= step
     }
     const alpha = accumulated / step
+    const lastX = pos.x,
+      lastZ = pos.z
     pos.lerpVectors(previous, sim.feet, alpha)
+    const distance = Math.hypot(pos.x - lastX, pos.z - lastZ)
     const opacity = rig.update(sim, pos, dt, bike, life.speaker)
     const turn = sim.facing - angle
     const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
-    avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker)
+    avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker, distance)
     direct(story)
     showErrands(story.journey)
     showPostBox(pos)
@@ -389,7 +392,7 @@ async function start() {
     updateLamps(pos)
     contact(residentsInView, sim.grounded)
     updatePlanting(pos, rig.camera)
-    if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt)
+    if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt, avatar.footstep)
     updateSession()
     saves.autosave()
     hud(pos, rig.yaw, sim.recoveryTime, bike, life.walkers)

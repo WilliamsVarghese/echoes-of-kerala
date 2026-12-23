@@ -7,36 +7,9 @@ import * as T from 'three'
 import { coastalDistance } from '../world/regions/west.ts'
 import { groundGeometry, randomSource, edge, northEdge } from '../world/terrain.ts'
 
-// Periodic value noise shared by sky, soil, grass and atmospheric layers.
-function makeNoise() {
-  const rng = randomSource(497)
-  const pixels = new Uint8Array(256 * 256)
-  for (let i = 0; i < pixels.length; i++) pixels[i] = rng() * 256
-  return repeatingMask(pixels)
-}
-function repeatingMask(pixels: Uint8Array) {
-  const tex = new T.DataTexture(pixels, 256, 256, T.RedFormat)
-  tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.magFilter = T.LinearFilter
-  tex.minFilter = T.LinearMipMapLinearFilter
-  tex.generateMipmaps = true
-  tex.needsUpdate = true
-  return tex
-}
-export const landscapeNoise = makeNoise()
-const groundMask = { value: landscapeNoise }
-const maskReady = { value: false }
-if (typeof window !== 'undefined') {
-  fetch('/assets/surfaces/ground497.r8')
-    .then(async (response) => {
-      if (!response.ok) throw new Error(response.statusText)
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      if (bytes.length !== 256 * 256) throw new Error('Invalid terrain mask')
-      groundMask.value = repeatingMask(bytes)
-      maskReady.value = true
-    })
-    .catch((error) => console.warn('Using procedural ground variation', error))
-}
+import { landscapeNoise, groundMask, maskReady, growthUV } from './groundMask.ts'
+export { landscapeNoise }
+
 const functions = `
 uniform sampler2D grain;
 float n(vec2 p) {return texture2D(grain,p/256.).r;}
@@ -269,7 +242,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
           vec3 stone=sampleColor(uvSoil*.64,10.)*vec3(1.3,1.34,1.38);
           float rut=1.-smoothstep(.095,.26,abs(lane+.79+.06*(detail-.5)));
           trail*=.91+.22*detail-.19*rut+.24*(sampleColor(uvSoil*2.8,3.).r-.15);
-          float growth=maskReady ? texture2D(groundMask,mat2(.016,.021,-.021,.016)*p).r : fbm(p*.17);
+          float growth=maskReady ? texture2D(groundMask,${growthUV}*p).r : fbm(p*.17);
           turf*=.78+.44*smoothstep(.24,.74,growth);
           if(maskReady) turf=mix(turf,trail,.28*smoothstep(.56,.82,detail+.32*(.5-growth)));
           vec3 bed=mix(trail,turf,border);
