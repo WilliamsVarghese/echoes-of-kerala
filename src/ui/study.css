@@ -1,0 +1,22 @@
+.boatLetter {
+  padding: clamp(16px, 3vh, 30px);
+  width: min(550px, calc(100vw - 28px));
+}
+.boatLetter article {
+  text-align: left;
+  font:
+    18px/1.45 Georgia,
+    serif;
+  color: #472d19;
+  background: linear-gradient(135deg, #ffe9b8, #e5c58c);
+  border-radius: 3px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.boatLetter article p {
+  font: inherit;
+  color: inherit;
+  border: none;
+  margin: 10px 0;
+  padding: 0;
+}
