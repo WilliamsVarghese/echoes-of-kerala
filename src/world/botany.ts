@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { randomSource } from './terrain.ts'
 import { palette, surfaceShader } from '../render/palette.ts'
+import { groundMask, maskReady } from '../render/groundMask.ts'
+import { grassGrowth } from './meadow.ts'
 
 type Kind = 'palm' | 'banana' | 'meadow' | 'rice'
 
@@ -43,6 +45,15 @@ function bladeMap(kind: Kind) {
         c.quadraticCurveTo(x + sweep * 0.21 + (split ? 0 : w), length * 0.64, x + w, 0)
         c.fillStyle = gradient
         c.fill()
+        if (broad) {
+          // Fine parallel veins follow the curve of each banana leaf segment.
+          c.beginPath()
+          c.moveTo(x + 1, 0)
+          c.quadraticCurveTo(x + sweep * 0.21 + 1, length * 0.63, x + sweep, length)
+          c.strokeStyle = 'rgba(242, 234, 152, 0.28)'
+          c.lineWidth = 1.1
+          c.stroke()
+        }
       }
       c.restore()
     }
@@ -57,16 +68,18 @@ function bladeMap(kind: Kind) {
     c.fillRect(0, -256, 64, 64)
   } else {
     const rice = kind === 'rice'
-    for (let i = 0; i < (rice ? 89 : 142); i++) {
-      const x = 50 + 412 * rand()
+    for (let i = 0; i < (rice ? 64 : 142); i++) {
+      const x = rice ? 139 + 234 * rand() : 50 + 412 * rand()
+      const ear = rice && i % 6 === 0
       const h =
-        (rice ? 164 + rand() * 91 : 56 + rand() * 171) * (1.02 - (0.49 * Math.abs(x - 256)) / 256)
-      const dx = (rand() - 0.5) * (rice ? 91 : 141)
-      const w = 1.27 + rand() * 2.55,
+        (ear ? 210 + 33 * rand() : rice ? 98 + rand() * 124 : 56 + rand() * 171) *
+        (1.02 - (0.49 * Math.abs(x - 256)) / 256)
+      const dx = (rand() - 0.5) * (ear ? 108 : rice ? 240 : 141)
+      const w = rice ? 3 + rand() * 3.2 : 1.27 + rand() * 2.55,
         bend = dx * (0.03 + rand() * 0.44)
       const shade = 66 + rand() * 34
       const gradient = c.createLinearGradient(x, 256, x + dx, 256 - h)
-      gradient.addColorStop(0, '#484232')
+      gradient.addColorStop(0, rice ? '#787149' : '#958e69')
       gradient.addColorStop(0.65, 'hsl(67,26%,' + shade * 0.88 + '%)')
       gradient.addColorStop(1, 'hsl(58,53%,' + shade + '%)')
       c.fillStyle = gradient
@@ -75,16 +88,17 @@ function bladeMap(kind: Kind) {
       c.quadraticCurveTo(x + bend, 256 - h * 0.76, x + dx, 256 - h)
       c.quadraticCurveTo(x + bend + w * 1.13, 256 - h * 0.76, x + w, 256)
       c.fill()
-      if (rice && i % 6 === 0) {
-        c.fillStyle = '#ffeea3'
-        for (let j = 0; j < 13; j++) {
+      if (ear) {
+        const side = dx < 0 ? -1 : 1
+        c.fillStyle = '#ffdf99'
+        for (let j = 0; j < 17; j++) {
           c.beginPath()
           c.ellipse(
-            x + dx + j * 1.9,
-            256 - h - 0.9 * j + 0.14 * j * j + (j % 2) * 4,
-            3,
-            1.7,
-            0.4,
+            x + dx + side * j * 3,
+            256 - h - 1.2 * j + 0.16 * j * j + (j % 2) * 4,
+            5,
+            2.2,
+            side * (j * 0.07 - 0.3),
             0,
             Math.PI * 2,
           )
@@ -99,23 +113,26 @@ function bladeMap(kind: Kind) {
   return tex
 }
 
-export function plantMaterial(kind: Kind, time: T.IUniform<number>) {
+export function plantMaterial(kind: Kind, time: T.IUniform<number>, player?: T.Vector3) {
   const palm = kind === 'palm',
     tree = palm || kind === 'banana'
   const opts = {
     map: bladeMap(kind),
     side: T.DoubleSide,
     vertexColors: true,
-    alphaTest: tree ? 0.36 : 0.29,
-    alphaToCoverage: tree,
+    alphaTest: tree ? 0.36 : kind === 'meadow' ? 0.37 : 0.26,
+    alphaToCoverage: true,
   }
   const mat = tree
     ? new T.MeshStandardMaterial({ ...opts, roughness: 0.8 })
     : new T.MeshLambertMaterial(opts)
-  mat.customProgramCacheKey = () => kind
+  mat.customProgramCacheKey = () => (player ? kind + '-contact' : kind)
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, palette, { windTime: time })
+    if (!tree) Object.assign(s.uniforms, { groundMask, maskReady })
+    if (player) s.uniforms.grassPlayer = { value: player }
     s.vertexShader =
+      (tree ? '' : grassGrowth) +
       'uniform float windTime; varying vec3 plantPos;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
@@ -123,10 +140,25 @@ export function plantMaterial(kind: Kind, time: T.IUniform<number>) {
       #include <begin_vertex>
       plantPos=position;
       vec2 root=instanceMatrix[3].xz;
-      ${kind === 'meadow' ? 'transformed.y*=.945+.145*sin(root.x*2.3+root.y)*cos(root.y*1.7)+.10*sin(root.y*9.);' : ''}
+      ${
+        kind === 'meadow'
+          ? `
+        float growth=growthAt(root);
+        transformed.y*=.49+.58*growth+.11*sin(root.x*2.3+root.y)*cos(root.y*1.7)+.09*sin(root.y*9.);
+        vColor.rgb*=mix(vec3(1.33,.92,.63),vec3(.72,1.08,.92),growth);
+      `
+          : kind === 'rice'
+            ? `
+        float growth=growthAt(root);
+        transformed.y*=.78+.39*growth+.09*sin(root.y*4.3+root.x*3.8);
+        vColor.rgb*=mix(vec3(1.32,.86,.68),vec3(.53,.88,.78),growth);
+      `
+            : ''
+      }
       float wave=sin(dot(root,vec2(.68,.48))+windTime*1.53)+.35*sin(root.y*2.3+windTime*3.6+position.x);
       float flex=${tree ? 'uv.x*uv.x*.14' : 'max(0.,position.y)*.22'};
       vec3 delta=vec3(1.,${tree ? '.56' : '0.'},.34)*wave*flex;
+      ${player && !tree ? 'delta+=partGrass(root,max(0.,position.y));' : ''}
       // Transform the breeze back to plant space so neighbouring tufts move together.
       transformed+=transpose(mat3(instanceMatrix))*delta/max(.25,dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz));
     `,
@@ -138,7 +170,7 @@ export function plantMaterial(kind: Kind, time: T.IUniform<number>) {
         .replace(
           '#include <map_fragment>',
           `
-      vec4 cut=texture2D(map,vMapUv);
+      vec4 cut=texture2D(map,vMapUv${tree ? '' : ',-.85'});
       diffuseColor*=vec4(cut.rgb/max(cut.a,.38),cut.a);
     `,
         )
@@ -160,10 +192,16 @@ export function plantMaterial(kind: Kind, time: T.IUniform<number>) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.41,.32),.48*smoothstep(.134,.218,fleck+.32*moss+fiber.r*.16));
         diffuseColor.rgb*=mix(vec3(.65,.86,.53),vec3(1.),smoothstep(.2,.92,plantPos.y+moss));
       }else if(!stem){
-        diffuseColor.rgb*=vec3(1.03,.83,.88)*(.75+.24*sin(vMapUv.x*53.+plantPos.y));
+        float rib=abs(vMapUv.y-.5);
+        float age=smoothstep(.53,1.,vMapUv.x);
+        diffuseColor.rgb*=mix(vec3(.79,.86,.75),vec3(1.12,.86,.57),age);
+        diffuseColor.rgb*=.78+.24*smoothstep(.0,.17,rib)+.07*sin(plantPos.x*2.+plantPos.z*3.);
+        diffuseColor.rgb+=vec3(.069,.064,.016)*(1.-smoothstep(.0,.012,rib));
         diffuseColor.rgb+=vec3(.018,.011,.004)*smoothstep(.06,.55,vMapUv.x);
       }`
-          : `diffuseColor.rgb*=(.64+.6*smoothstep(.0,.46,plantPos.y))*mix(vec3(.69,.82,.62),vec3(1.),.56+sin(dot(plantPos.xz,vec2(3.,2.)))*.39);`
+          : kind === 'meadow'
+            ? `diffuseColor.rgb*=.78+.5*smoothstep(.02,.36,plantPos.y);`
+            : `diffuseColor.rgb*=(.64+.6*smoothstep(.0,.46,plantPos.y))*mix(vec3(.69,.82,.62),vec3(1.),.56+sin(dot(plantPos.xz,vec2(3.,2.)))*.39);`
       }
       `,
         )

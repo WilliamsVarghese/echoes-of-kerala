@@ -72,7 +72,7 @@ export class Soundscape {
   private beat = 0
   private nextBird = 0
   private nextVillage = 0
-  private stride = 0
+  private wheelPhase = 0
   private mounted = false
   private opened = false
   private lid = false
@@ -180,7 +180,15 @@ export class Soundscape {
     if ([0, 3, 6].includes(this.beat % 8)) this.tone(174, 86, 0.35, 0.13, 0, true)
     this.beat = (this.beat + 1) % melody.length
   }
-  tick(dt: number, sky: Climate, sim: Simulation, bike: Bicycle, story: ChapterOne, hunt: TreasureHunt) {
+  tick(
+    dt: number,
+    sky: Climate,
+    sim: Simulation,
+    bike: Bicycle,
+    story: ChapterOne,
+    hunt: TreasureHunt,
+    footstep: boolean,
+  ) {
     if (!this.ctx || this.unavailable || !this.playing || this.ctx.state !== 'running') return
     const t = this.ctx.currentTime
     this.phrase(t)
@@ -227,9 +235,9 @@ export class Soundscape {
         }
       }
     }
-    this.stride += dt * (riding ? Math.abs(bike.speed) * 2.4 : sim.grounded ? sim.speed / 1.14 : 0)
-    if (this.stride > 1) {
-      this.stride %= 1
+    if (riding) this.wheelPhase += dt * Math.abs(bike.speed) * 2.4
+    if (riding ? this.wheelPhase >= 1 : footstep) {
+      this.wheelPhase %= 1
       this.tap(riding ? 3750 : 570, riding ? 0.041 : 0.18, riding ? 0.045 : 0.135)
       if (!riding) this.tone(123, 67, 0.13, 0.08)
     }

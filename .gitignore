@@ -3,3 +3,5 @@ dist/
 *.log
 .vite/
 *.local
+scripts/Kerala_T4.local.ipynb
+.colab-backups/

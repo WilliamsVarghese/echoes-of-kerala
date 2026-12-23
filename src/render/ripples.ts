@@ -43,3 +43,16 @@ function slopeTexture(pixels: Uint8Array, n: number) {
   texture.needsUpdate = true
   return texture
 }
+
+export const slopes = { value: waveNormals() }
+if (typeof window !== 'undefined') {
+  fetch('/assets/surfaces/kerala-water-305.rg')
+    .then(async (response) => {
+      if (!response.ok) throw new Error(response.statusText)
+      const tile = bakedRipples(await response.arrayBuffer())
+      const previous = slopes.value
+      slopes.value = tile
+      previous.dispose()
+    })
+    .catch((error) => console.warn('Using procedural water ripples', error))
+}

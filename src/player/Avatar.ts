@@ -2,6 +2,7 @@ import { fabric } from './skin.ts'
 import * as T from 'three'
 import { modelLoader } from '../assets/models.ts'
 import { createArjun } from './arjunRig.ts'
+import { flat, FootPath, runCycle, walkCycle } from './gait.ts'
 import { fitExplorer, restPitch } from './fitExplorer.ts'
 import {
   axle,
@@ -75,6 +76,10 @@ export class Avatar {
   private grip?: { weights: number[]; index: number }
   private actions: Record<string, T.AnimationAction> = {}
   private stride = 0
+  private sinceContact = 0
+  private readonly path = new FootPath()
+  private running = 0
+  footstep = false
   private gesture = 0
   private reachTime = 0
   inspect() {
@@ -161,6 +166,7 @@ export class Avatar {
     visibility: number,
     bike?: RidingPose,
     speaking = false,
+    distance = speed * dt,
   ) {
     this.elapsed += dt
     const seat = bike?.blend ?? 0
@@ -170,14 +176,25 @@ export class Avatar {
     this.wasGrounded = grounded
     this.landing = Math.max(0, this.landing - dt * 4.3)
     this.air = T.MathUtils.damp(this.air, grounded ? 0 : 1, 20, dt)
-    this.moving = T.MathUtils.damp(this.moving, Math.min(1, speed / 2.85), 21, dt)
-    const running = T.MathUtils.smoothstep(speed, 3.2, 5.9)
-    const cycleLength = 1.81 + running * 0.94
-    const stance = 0.38 - 0.123 * running
-    this.stride = (this.stride + (dt * speed) / cycleLength) % 1
+    const pace = T.MathUtils.smoothstep(speed, 0.12, 2.85)
+    this.moving = T.MathUtils.damp(this.moving, pace, pace > this.moving ? 22 : 14, dt)
+    const sprint = T.MathUtils.smoothstep(speed, 3.25, 6)
+    this.running = this.heading === undefined ? sprint : T.MathUtils.damp(this.running, sprint, 12, dt)
+    const running = this.running
+    const cycleLength = T.MathUtils.lerp(walkCycle, runCycle, running)
+    // Use the interpolated travel after collisions. Ignore respawns,
+    // time spent jumping and the moving saddle.
+    const stepping = grounded && !seat && speed > 0.12 && distance <= 7 * dt + 0.01
+    const next = this.stride + (stepping ? distance / cycleLength : 0)
+    const contact = Math.floor(2 * next) !== Math.floor(2 * this.stride)
+    this.footstep = this.moving > 0.25 && contact
+    if (contact) this.sinceContact = (next % 0.5) * cycleLength
+    else if (stepping) this.sinceContact += distance
+    this.stride = next % 1
     const gait = this.moving * (1 - this.air)
     const { Idle, Walk, Run, Jump } = this.actions
-    Walk.time = Run.time = this.stride
+    // The opposite hand passes the hip when the planted ankle does.
+    Walk.time = Run.time = (this.stride + 0.25 - flat / (2 * cycleLength)) % 1
     Walk.weight = gait * (1 - running)
     Run.weight = gait * running
     Idle.time = (this.elapsed * 0.33) % 1
@@ -195,15 +212,20 @@ export class Avatar {
     const rate = dt > 0 ? Math.atan2(Math.sin(delta), Math.cos(delta)) / dt : 0
     const walking = gait * (1 - seat)
     this.turn = T.MathUtils.damp(this.turn, clamp(rate, -4, 4) * walking, 8, dt)
-    const phase = this.stride * Math.PI * 2
+    const phase = Walk.time * Math.PI * 2
+    const beat = this.stride * Math.PI * 4
+    // Walking vaults over a planted foot. Running compresses on impact
+    // and rebounds into flight before the opposite foot comes down.
     const bob =
       gait *
-        ((0.037 + 0.024 * running) * Math.cos(2 * phase - stance * 2 * Math.PI) -
-          0.055 -
-          0.021 * running) -
+        T.MathUtils.lerp(
+          -0.072 - 0.041 * Math.cos(beat + 0.52),
+          -0.104 - 0.034 * Math.cos(beat - 0.94),
+          running,
+        ) -
       0.073 * Math.sin(this.landing * Math.PI)
     this.hips.position.set(
-      0.022 * Math.sin(phase) * walking,
+      (0.026 - 0.013 * running) * Math.sin(phase) * walking,
       T.MathUtils.lerp(bob, saddleY + 0.078 - 0.89, seat) + swing * 0.079,
       saddleZ * seat,
     )
@@ -213,18 +235,24 @@ export class Avatar {
       0.058 * clamp(Math.abs(bike?.speed ?? 0) / 11, 0, 1) +
       0.095 * T.MathUtils.smoothstep(Math.abs(bike?.steer ?? 0), 0.24, 0.59)
     this.body.rotation.set(
-      T.MathUtils.lerp(-0.026 * speed + 0.013 * Math.sin(this.elapsed * 2.3), -lean, seat) -
+      T.MathUtils.lerp(
+        -(0.063 + 0.145 * running) * gait + 0.013 * Math.sin(this.elapsed * 2.3),
+        -lean,
+        seat,
+      ) -
         0.14 * swing -
         0.073 * Math.sin(this.landing * Math.PI) * (1 - seat),
-      0.134 * walking * Math.cos(phase),
+      -(0.082 + 0.056 * running) * walking * Math.cos(phase),
       -0.029 * walking * Math.sin(phase) + 0.032 * this.turn * (1 - seat),
       'YXZ',
     )
     this.head.rotation.set(
       this.neutralPitch * Idle.weight * (1 - seat) +
+        (0.042 + 0.11 * running) * walking +
         0.014 * Math.cos(this.elapsed * 2.3) +
         lean * 0.86 * seat,
       0.093 * Math.sin(this.elapsed * 1.17) * Idle.weight * (1 - seat) -
+        0.75 * this.body.rotation.y -
         0.53 * (bike?.steer ?? 0) * seat +
         0.053 * this.turn * (1 - seat),
       -0.48 * (bike?.lean ?? 0) * seat - 0.019 * this.turn * (1 - seat),
@@ -235,14 +263,15 @@ export class Avatar {
     if (walking > 0.004 && !seat) {
       for (const { s, hip, knee, foot } of this.limbs) {
         const t = (this.stride + (s < 0 ? 0.5 : 0)) % 1
-        const contact = t < stance
-        const q = contact ? t / stance : (t - stance) / (1 - stance)
-        const reachZ = stance * cycleLength
-        const z = reachZ * (contact ? q - 0.5 : 0.5 - q * q * (3 - 2 * q))
-        const lift = contact ? 0 : (0.13 + 0.145 * running) * Math.sin(q * Math.PI) ** 2
-        target.set(hip.position.x - this.hips.position.x, 0.077 + lift - this.hips.position.y, z)
+        this.path.sample(t, cycleLength, running, this.sinceContact)
+        target.set(
+          hip.position.x - this.hips.position.x,
+          this.path.y - this.hips.position.y,
+          this.path.z,
+        )
         pole.set(0.094 * s, 0, -1)
         reach(hip, knee, 0.413, 0.397, walking, foot)
+        foot.rotateX(this.path.pitch * walking)
       }
     }
     if (this.reachTime > 0) {
