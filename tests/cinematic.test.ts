@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3, RepeatWrapping, RGFormat, NoColorSpace } from 'three'
 import { graphics, defaults } from '../src/render/graphics.ts'
-import { waveNormals } from '../src/render/ripples.ts'
+import { bakedRipples, waveNormals } from '../src/render/ripples.ts'
+import { readFileSync } from 'node:fs'
 import { Avatar } from '../src/player/Avatar.ts'
 
 test('presets scale shadows and reserve screen space occlusion for high and ultra', () => {
@@ -45,6 +46,18 @@ test('custom graphics switches accept explicit zero and do not alter presets', (
   })
   assert.ok(graphics(2).aa && graphics(2).ao)
   assert.ok(graphics(0.75, { ...defaults, occlusion: 1 }).ao)
+})
+test('Colab water tile has balanced linear slopes and rejects truncated data', () => {
+  const bytes = readFileSync('public/assets/surfaces/kerala-water-305.rg')
+  const tile = bakedRipples(Uint8Array.from(bytes).buffer)
+  assert.equal(tile.image.width, 256)
+  assert.equal(tile.format, RGFormat)
+  for (const channel of [0, 1]) {
+    const values = bytes.filter((_, i) => i % 2 === channel)
+    assert.ok(Math.abs(values.reduce((a, b) => a + b, 0) / values.length - 127.5) < 2)
+    assert.ok(new Set(values).size > 180)
+  }
+  assert.throws(() => bakedRipples(new ArrayBuffer(12)))
 })
 test('reproducible wave slopes use two linear mipmapped channels', () => {
   const texture = waveNormals()

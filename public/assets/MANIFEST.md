@@ -63,3 +63,11 @@ The static props use selected meshes from the 1K glTF releases, metre units and 
 - Houses, palm and banana plants, bamboo, fallback canopy geometry, tea rows, terrain, boats, bicycle, water and weather are code-built. No original Tripo GLB or Mixamo animation files are bundled. The static glTF/GLB loader accepts compatible Tripo exports.
 - `src/world/botany.ts` generates cutouts for coconut and banana leaves, grass and rice from strokes at load time. These are original plant textures on wind-animated meshes. Hibiscus, exposed roots and fallen leaves use custom mesh instances. Water has a generated, mipmapped 128 × 128 linear RG slope map. The supplied game and realism screenshots are visual references only.
 - Surface texture quality changes the GPU array layers to 256 or 512 pixels. The same WebP sheets are downloaded in both cases. No KTX2 conversion or Basis transcoder is included. Photorealistic full-body scans, facial rigs and bespoke Kerala building GLBs remain missing.
+
+### Water slopes
+
+`surfaces/kerala-water-305.rg` is an original 256 x 256 linear RG8 tile generated in Untitled10.ipynb (bake_kerala, seed 305) on Colab's Tesla T4. Fourier derivatives of directional filtered noise encode horizontal slopes. The river and pond share the texture and retain procedural waves as fallback. No third-party asset inputs.
+
+### Terrain blending
+
+`surfaces/ground497.r8` is an original 256 x 256 periodic linear R8 mask generated on Colab (Untitled10.ipynb, ground497, CUDA seed 497). The terrain samples it at two scales for path edges, turf density and exposed soil. No external inputs.

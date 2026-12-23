@@ -12,6 +12,9 @@ function makeNoise() {
   const rng = randomSource(497)
   const pixels = new Uint8Array(256 * 256)
   for (let i = 0; i < pixels.length; i++) pixels[i] = rng() * 256
+  return repeatingMask(pixels)
+}
+function repeatingMask(pixels: Uint8Array) {
   const tex = new T.DataTexture(pixels, 256, 256, T.RedFormat)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.magFilter = T.LinearFilter
@@ -21,6 +24,19 @@ function makeNoise() {
   return tex
 }
 export const landscapeNoise = makeNoise()
+const groundMask = { value: landscapeNoise }
+const maskReady = { value: false }
+if (typeof window !== 'undefined') {
+  fetch('/assets/surfaces/ground497.r8')
+    .then(async (response) => {
+      if (!response.ok) throw new Error(response.statusText)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.length !== 256 * 256) throw new Error('Invalid terrain mask')
+      groundMask.value = repeatingMask(bytes)
+      maskReady.value = true
+    })
+    .catch((error) => console.warn('Using procedural ground variation', error))
+}
 const functions = `
 uniform sampler2D grain;
 float n(vec2 p) {return texture2D(grain,p/256.).r;}
@@ -207,6 +223,8 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     Object.assign(shader.uniforms, palette)
     shader.uniforms.grain = { value: landscapeNoise }
     shader.uniforms.wet = wet
+    shader.uniforms.groundMask = groundMask
+    shader.uniforms.maskReady = maskReady
     shader.uniforms.traveller = traveller
     shader.uniforms.roadAtlas = roadAtlas
     shader.uniforms.useAO = groundOcclusion
@@ -220,6 +238,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     shader.fragmentShader =
       surfaceShader +
       functions +
+      'uniform sampler2D groundMask; uniform bool maskReady;\n' +
       'uniform bool useAO; uniform sampler2D groundAO; varying float incline; uniform float wet; uniform vec3 traveller; uniform sampler2D roadAtlas; varying float vWorldY;\nvarying float sand; varying float margin; varying vec2 field;\n' +
       shader.fragmentShader
         .replace(
@@ -227,7 +246,8 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
           `
         vec2 p = field;
         float patchiness = fbm(p*.53);
-        float detail=fbm(p*6.);
+        // Warp the periodic mask with broad terrain variation to hide repeats.
+        float detail=maskReady ? texture2D(groundMask,p*.087+patchiness*.047).r : fbm(p*6.);
         float lane = margin+(patchiness-.5)*1.2+(detail-.5)*.7;
         float border = smoothstep(-.56,.39,lane+.29*(n(p*14.)-.5));
         vec3 soil = mix(vec3(.34,.143,.056),vec3(.83,.485,.217),patchiness);
@@ -249,7 +269,9 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
           vec3 stone=sampleColor(uvSoil*.64,10.)*vec3(1.3,1.34,1.38);
           float rut=1.-smoothstep(.095,.26,abs(lane+.79+.06*(detail-.5)));
           trail*=.91+.22*detail-.19*rut+.24*(sampleColor(uvSoil*2.8,3.).r-.15);
-          turf*=.78+.44*smoothstep(.24,.74,fbm(p*.17));
+          float growth=maskReady ? texture2D(groundMask,mat2(.016,.021,-.021,.016)*p).r : fbm(p*.17);
+          turf*=.78+.44*smoothstep(.24,.74,growth);
+          if(maskReady) turf=mix(turf,trail,.28*smoothstep(.56,.82,detail+.32*(.5-growth)));
           vec3 bed=mix(trail,turf,border);
           bed=mix(bed,stone,slope);
           // A second, oblique projection breaks up the regular repeats.

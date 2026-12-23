@@ -26,6 +26,15 @@ export function waveNormals() {
       pixels[k] = Math.round(127.5 + 127.5 * Math.tanh(u * 0.071))
       pixels[k + 1] = Math.round(127.5 + 127.5 * Math.tanh(v * 0.044))
     }
+  return slopeTexture(pixels, n)
+}
+
+export function bakedRipples(bytes: ArrayBuffer) {
+  if (bytes.byteLength !== 256 * 256 * 2) throw new Error('Invalid RG8 water tile')
+  return slopeTexture(new Uint8Array(bytes), 256)
+}
+
+function slopeTexture(pixels: Uint8Array, n: number) {
   const texture = new T.DataTexture(pixels, n, n, T.RGFormat)
   texture.wrapS = texture.wrapT = T.RepeatWrapping
   texture.magFilter = T.LinearFilter
