@@ -16,6 +16,8 @@ import {
 } from './regions/west.ts'
 export { bikeStand, spawn, spawnYaw } from './regions/west.ts'
 export type Point = [x: number, z: number]
+// Keep this footprint separate from the public map and district registry.
+export const studySite = { x: -75.5, z: 90, floor: 0.64 }
 export const riverZ = -38
 export const deck = 0.84
 export const bridgeHalfWidth = 2.55

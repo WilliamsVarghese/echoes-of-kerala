@@ -16,7 +16,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import type { Simulation } from '../physics/Simulation.ts'
 import { edge, northEdge, height, trail, width, randomSource } from './terrain.ts'
 import { bamboo, banana, flower, palm } from './foliage.ts'
-import { fields, roadMargin, reserved, channel, riverRadius, waterLevel } from './plan.ts'
+import { studySite, fields, roadMargin, reserved, channel, riverRadius, waterLevel } from './plan.ts'
 import { inletX } from './regions/west.ts'
 
 type Instance = [x: number, z: number, scale: number, color: number, yaw: number]
@@ -72,13 +72,16 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   const spin = () => rng() * Math.PI * 2
   const pick = (colors: number[]) => colors[Math.floor(rng() * colors.length)]
   const original = (x: number, z: number) => roadMargin(x, z, false)
-  const onLink = (x: number, z: number, pad: number) =>
-    x > 18 &&
-    x < 37 &&
-    z < -75 &&
-    z > -106 &&
-    roadMargin(x, z) < pad &&
-    roadMargin(x, z) < original(x, z)
+  const clearedSite = (x: number, z: number, pad: number) =>
+    (Math.abs(x - studySite.x) < 4.3 + pad &&
+      z > studySite.z - 5.7 - pad &&
+      z < studySite.z + 3.65 + pad) ||
+    (x > 18 &&
+      x < 37 &&
+      z < -75 &&
+      z > -106 &&
+      roadMargin(x, z) < pad &&
+      roadMargin(x, z) < original(x, z))
   const margin = (x: number, z: number) => (reserved(x, z) ? -10 : original(x, z))
   const foliage = leaves(time)
   const stone = new T.MeshStandardMaterial({ roughness: 0.91 })
@@ -139,7 +142,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     const y = height(x, z)
     // Keep sampling the undergrowth even on a cleared verge so subsequent
     // trees in legacy saves stay at their original positions.
-    const cleared = onLink(x, z, r + 0.42)
+    const cleared = clearedSite(x, z, r + 0.42)
     if (!cleared && tree) {
       trunks.push([x, z, r, white, yaw])
       const axis = new T.Vector3(0, 1, 0)
@@ -274,7 +277,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   ) {
     const cells = new Map<number, Instance[]>()
     for (const item of items) {
-      if (onLink(item[0], item[1], 0.36)) continue
+      if (clearedSite(item[0], item[1], 0.36)) continue
       const size = range === Infinity ? 18 : 32
       const cell = Math.floor((item[0] + edge) / size) + 16 * Math.floor((item[1] + northEdge) / size)
       const group = cells.get(cell) ?? []
@@ -347,7 +350,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     const r = canopy ? 1.92 : 1.02
     if (reserved(x, z, r) || original(x, z) < r * 0.85 || !claim(x, z, r)) return
     const h = canopy ? 4 : 1.7
-    const clear = onLink(x, z, r * 0.9)
+    const clear = clearedSite(x, z, r * 0.9)
     if (!clear)
       sim.world.createCollider(
         RAPIER.ColliderDesc.cylinder((h * scale) / 2, (canopy ? 0.28 : 0.11) * scale).setTranslation(
@@ -425,7 +428,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     for (let i = 0; i < 17; i++) {
       const x = cx + groveSeed() * 7 - 3.5,
         z = cz + groveSeed() * 6 - 3
-      if (original(x, z) < 1.1 || reserved(x, z, 0.68) || onLink(x, z, 0.86)) continue
+      if (original(x, z) < 1.1 || reserved(x, z, 0.68) || clearedSite(x, z, 0.86)) continue
       if (i < 2) bananas.push([x, z, 0.84 + groveSeed() * 0.8, 0xc1d5ad, groveSeed() * 6.28])
       else bushes.push([x, z, 1.03 + groveSeed() * 0.9, 0x65843f, groveSeed() * 6.28])
     }
@@ -475,7 +478,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     plant(x, z, 1.02 + 0.47 * nursery(), true)
   }
   for (const [x, z, r] of [...trees, ...trunks, ...bananas, ...boulders]) {
-    if (!onLink(x, z, r)) contact(x, z, r * 1.9, r * 1.9, 0.63)
+    if (!clearedSite(x, z, r)) contact(x, z, r * 1.9, r * 1.9, 0.63)
   }
   const crowns: Instance[] = []
   const limbs = [new T.CylinderGeometry(0.171, 0.38, 4.67, 9, 2, true).translate(0, 2.1, 0)]
@@ -503,7 +506,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         a,
       ])
     }
-    if (laneTree(x, z) || onLink(x, z, 1.92 * 0.9)) crowns.length = before
+    if (laneTree(x, z) || clearedSite(x, z, 1.92 * 0.9)) crowns.length = before
   }
   const canopyMat = canopyMaterial()
   const forestRange = 100,
@@ -530,7 +533,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   // Use the original tree placements and collision anchors. Keep the cheaper
   // branch clusters for the distant tree line and as an offline fallback.
   const woodland = branch && models?.tree
-  const liveTrees = trees.filter(([x, z]) => !laneTree(x, z) && !onLink(x, z, 1.92 * 0.9))
+  const liveTrees = trees.filter(([x, z]) => !laneTree(x, z) && !clearedSite(x, z, 1.92 * 0.9))
   if (branch) {
     const understory = (farBranches ?? branch).geometry
       .clone()
@@ -606,7 +609,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   // These three small details have a short viewing range. A whole 32 m
   // batch can otherwise submit hundreds of unseen leaves behind the camera.
   function localDetail(g: T.BufferGeometry, material: T.Material, items: Instance[], range: number) {
-    const entries = items.filter(([x, z]) => !onLink(x, z, 0.36))
+    const entries = items.filter(([x, z]) => !clearedSite(x, z, 0.36))
     const mesh = batch(scene, g, material, entries)
     mesh.instanceColor = null // These meshes use per-vertex colours only.
     const buffer = mesh.instanceMatrix.array
@@ -735,7 +738,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
         list.filter(
           ([x, z]) =>
             (Math.abs(x - 13) > 2.8 || Math.abs(z + 105.55) > 2.48) &&
-            !onLink(x, z, 0.1) &&
+            !clearedSite(x, z, 0.1) &&
             !paved(x, z),
         ),
       )
@@ -772,7 +775,7 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
       const radius = quality < 1 ? 6 : quality < 2 ? 9 : 17
       nearby.length = 0
       for (const item of bushes)
-        if (distance(item) < radius * radius && !onLink(item[0], item[1], 0.4)) nearby.push(item)
+        if (distance(item) < radius * radius && !clearedSite(item[0], item[1], 0.4)) nearby.push(item)
       nearby.sort((a, b) => distance(a) - distance(b))
       for (const [x, z, size, , angle] of nearby) {
         pivot.position.set(x, height(x, z) - 0.02, z)

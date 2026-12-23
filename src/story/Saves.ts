@@ -4,6 +4,7 @@ import type { ChapterOne } from './ChapterOne.ts'
 import { items, type TreasureHunt } from './TreasureHunt.ts'
 import type { VillageLife } from '../life/VillageLife.ts'
 import type { Simulation } from '../physics/Simulation.ts'
+import type { study } from '../world/regions/study.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
 import type { FollowCamera } from '../render/FollowCamera.ts'
 import { weatherModes, type Climate } from '../world/Climate.ts'
@@ -36,6 +37,7 @@ export function decode(raw: string | null): Save | undefined {
     const { bag, entries, illuminated, unlocked } = s.hunt
     if (
       (s.version !== 1 && s.version !== 2) ||
+      (s.doorOpen !== undefined && typeof s.doorOpen !== 'boolean') ||
       !Number.isSafeInteger(s.date) ||
       s.date <= 0 ||
       s.date > 8e15 ||
@@ -115,6 +117,7 @@ export class Saves {
     private sky: Climate,
     private storage: Pick<Storage, 'getItem' | 'setItem'> | undefined,
     readonly preview = false,
+    private room?: Pick<ReturnType<typeof study>, 'savedOpen' | 'restore'>,
   ) {}
   snapshot() {
     const { sim, bike, story, hunt, life, rig, sky } = this
@@ -123,6 +126,7 @@ export class Saves {
       ...(story.journey ? { journey: story.journey.checkpoint() } : {}),
       date: Date.now(),
       feet: sim.feet.toArray(),
+      ...(this.room?.savedOpen === undefined ? {} : { doorOpen: this.room.savedOpen }),
       facing: sim.facing,
       yaw: rig.yaw,
       pitch: rig.pitch,
@@ -188,6 +192,7 @@ export class Saves {
       t = q?.trade
     return [
       q?.done.size,
+      this.room?.savedOpen,
       this.life.walkers.reduce((count, w) => count + Number(w.met), 0),
       q?.scene,
       q?.plate,
@@ -280,6 +285,7 @@ export class Saves {
     // Legacy saves can sit below a raised ridge. Preserve elevated positions
     // on steps and furniture, as well as the player's original XZ coordinates.
     const [x, y, z] = s.feet
+    this.room?.restore(x, z, s.doorOpen)
     sim.reset(x, z, Math.max(y, height(x, z)))
     sim.facing = s.facing
     bike.restore(s.bike.position, s.bike.yaw, s.bike.pitch, s.bike.riding)

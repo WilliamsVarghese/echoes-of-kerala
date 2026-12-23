@@ -1,3 +1,5 @@
+import { study } from './world/regions/study.ts'
+import { studyInteraction } from './ui/study.ts'
 import { marketPostBox } from './world/regions/postBox.ts'
 import { underfall } from './world/regions/underfall.ts'
 import { camps } from './world/regions/camps.ts'
@@ -92,6 +94,7 @@ async function start() {
   const landing = camps(scene, sim)
   const caveView = underfall(scene, sim)
   const sites = storySites(scene, sim)
+  const room = study(scene, sim)
   sim.structures.build()
   sim.world.step()
   mark('navigation')
@@ -156,6 +159,7 @@ async function start() {
     sky.restore(8, 0, sky.mode)
     hunt.reset()
     updateSites(hunt)
+    room.restore(bedside.x, bedside.z)
     sim.reset(bedside.x, bedside.z)
     rig.reset(openingYaw)
     sim.facing = -openingYaw
@@ -243,7 +247,7 @@ async function start() {
   } catch {
     /* Session only. */
   }
-  const saves = new Saves(sim, bike, story, hunt, life, rig, sky, storage, preview)
+  const saves = new Saves(sim, bike, story, hunt, life, rig, sky, storage, preview, room)
   const unlock = () => audio.enable()
   window.addEventListener('pointerdown', unlock, { capture: true })
   window.addEventListener('keydown', unlock, { capture: true })
@@ -291,6 +295,7 @@ async function start() {
   const showStory = storyHud(story, input, rig.camera, hunt, reachObject, route)
   const updateBook = fieldBook(input, story, hunt, sim.feet, bike, reachObject)
   const pages = journeyPages(input, route, hunt, reachObject, (ok) => audio.mechanism(ok), dialogue.open)
+  const showStudy = studyInteraction(input, route, room, reachObject)
   const updateSession = sessionMenu(input, story, hunt, saves, sky, audio, (record) => {
     dialogue.close()
     saves.restore(record, (state) => {
@@ -343,6 +348,7 @@ async function start() {
       life.tick(bike)
       story.tick(step)
       route.tick(step)
+      room.tick(step)
       sites(story.journey, step)
       if (story.chapter === 2 && !hunt.started) hunt.start()
       if (!(import.meta.env.DEV && preview && fixedSun))
@@ -387,8 +393,10 @@ async function start() {
     if (story.journey) talkPrompt.hidden = true
     else dialogue.update()
     showStory(pos)
-    if (story.stage === 'journey') pages()
-    else updateBook()
+    if (!showStudy()) {
+      if (story.stage === 'journey') pages()
+      else updateBook()
+    }
     draw(quality)
   }
   mark('draw')
