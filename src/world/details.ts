@@ -399,7 +399,19 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
     for (let j = 0; j < 3; j++) {
       const dx = x + nursery() * 1.5,
         dz = z + nursery() * 1.6
-      if (original(dx, dz) > 0.48) bananas.push([dx, dz, h * (1 - 0.21 * j), 0xe3f5c6, nursery() * 6])
+      if (original(dx, dz) <= 0.48) continue
+      const scale = h * (1 - 0.21 * j)
+      // Keep broad leaves outside the bedroom, including their wind sway.
+      const c = Math.cos(home.yaw),
+        s = Math.sin(home.yaw)
+      const u = (dx - home.x) * c - (dz - home.z) * s
+      const v = (dx - home.x) * s + (dz - home.z) * c
+      const clearance = scale * 2.8
+      const shift =
+        v < -home.d / 2 && Math.abs(u) < home.w / 2 + clearance
+          ? Math.max(0, v + home.d / 2 + clearance)
+          : 0
+      bananas.push([dx - s * shift, dz - c * shift, scale, 0xe3f5c6, nursery() * 6])
     }
   }
   for (let j = 0; j < 188; j++) {

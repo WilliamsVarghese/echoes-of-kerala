@@ -72,6 +72,7 @@ export class Avatar {
     elbow: T.Object3D
   }[] = []
   private materials = new Map<T.Material, { opacity: number; transparent: boolean }>()
+  private grip?: { weights: number[]; index: number }
   private actions: Record<string, T.AnimationAction> = {}
   private stride = 0
   private gesture = 0
@@ -121,6 +122,10 @@ export class Avatar {
     }
     asset.scene.traverse((obj) => {
       if (obj instanceof T.Mesh) {
+        const index = obj.morphTargetDictionary?.Grip
+        if (obj.name === 'ArjunArms' && index !== undefined && obj.morphTargetInfluences) {
+          this.grip = { weights: obj.morphTargetInfluences, index }
+        }
         if (obj instanceof T.SkinnedMesh && fitExplorer(obj)) {
           this.neutralPitch = restPitch
           // The profile in the footage carries the jaw forward of the
@@ -142,6 +147,7 @@ export class Avatar {
   }
 
   restHead() {
+    if (this.grip) this.grip.weights[this.grip.index] = 0
     this.head.position.z = this.neckZ
     this.head.rotation.set(this.neutralPitch, 0, 0)
   }
@@ -158,6 +164,7 @@ export class Avatar {
   ) {
     this.elapsed += dt
     const seat = bike?.blend ?? 0
+    if (this.grip) this.grip.weights[this.grip.index] = T.MathUtils.smoothstep(seat, 0.22, 0.82)
     const swing = Math.sin(seat * Math.PI)
     if (grounded && !this.wasGrounded) this.landing = 1
     this.wasGrounded = grounded

@@ -59,7 +59,9 @@ export function createHud(
       <div id="notice" role="status" hidden></div>
     </div>
     <dialog id="settings" aria-labelledby="title">
-      <div class="menuTitle"><img alt="" src="/crest.svg"><h2 id="title">Paused</h2></div>
+      <div id="settingsPage">
+      <div class="menuTitle"><img alt="" src="/crest.svg"><h2 id="title">Paused</h2>
+        <button id="pauseCredits">Credits</button></div>
       <section class="preferences"><div><h4>Controls &amp; graphics</h4>
       <label class="row">Look sensitivity <input type="range" min="0.25" max="2.5" step="0.05" value="1"></label>
       <label class="row">Render quality
@@ -96,6 +98,8 @@ export function createHud(
       <p>I opens the inventory, J the journal and M the world map. Press F at a clue. Use Esc to put away your notes.</p>
       </details><button id="resume" autofocus>Resume</button>
       <button id="reset">Return to title</button>
+      </div>
+      <section id="creditsPage" hidden></section>
     </dialog>
   `,
   )

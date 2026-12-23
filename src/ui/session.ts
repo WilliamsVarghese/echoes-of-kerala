@@ -6,6 +6,7 @@ import { exportSave, importSave } from '../story/portable.ts'
 import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import { weatherModes, type Climate, type Weather } from '../world/Climate.ts'
 import './session.css'
+import { installCredits } from './credits.ts'
 
 export function sessionMenu(
   input: Input,
@@ -122,6 +123,7 @@ export function sessionMenu(
     begin.call(wake, e)
   }
   get('options').onclick = () => input.pause(true)
+  installCredits(input)
   const pause = input.onPause
   const download = get('exportSave'),
     upload = get('importSave'),

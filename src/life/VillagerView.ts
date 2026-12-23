@@ -1,5 +1,7 @@
-import { meeraView } from './MeeraView.ts'
+import { importedView, meeraView } from './MeeraView.ts'
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { meera } from './residents.ts'
+import { dressNeighbour } from '../render/villageColours.ts'
 import { bindActor, fabric } from '../player/skin.ts'
 import { modelLoader } from '../assets/models.ts'
 import type { Resident } from './residents.ts'
@@ -7,6 +9,36 @@ import { Mesh, Bone } from 'three'
 import { Group, MathUtils, type Vector3 } from 'three'
 import { joint } from '../player/joint.ts'
 import type { Walker } from './VillageLife.ts'
+
+function fillBasket(chest: ReturnType<typeof joint>, flowers: boolean, leaves: boolean) {
+  for (let i = 0; i < 6; i++) {
+    const r = 0.116 + i * 0.013
+    chest.piece(i % 2 ? 0xb4672e : 0xd89041, -0.146, 0.075 + i * 0.026, -0.292, r, 0.034, r * 0.8, true)
+  }
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4,
+      r = 0.032 * Math.sqrt(i)
+    const tint = flowers
+      ? i % 3
+        ? 0xffefca
+        : 0xff9424
+      : leaves
+        ? i % 3
+          ? 0x72a53f
+          : 0x487830
+        : 0x993b1f
+    chest.piece(
+      tint,
+      -0.146 + Math.cos(a) * r,
+      0.25 - i * 0.002,
+      -0.292 + Math.sin(a) * r * 0.8,
+      0.046,
+      0.037,
+      0.039,
+      true,
+    )
+  }
+}
 
 export function residentRig(
   w: { person: Resident; index: number },
@@ -54,46 +86,7 @@ export function residentRig(
       chest.piece(shirt, -0.139, 0.157, s * 0.167, 0.116, 0.025, 0.012)
     }
   }
-  // A split-cane basket tucked against the left hip. Bake the hoops and
-  // contents into the torso mesh so they add no per-frame draw calls.
-  if (carrying) {
-    for (let i = 0; i < 6; i++) {
-      const r = 0.116 + i * 0.013
-      chest.piece(
-        i % 2 ? 0xb4672e : 0xd89041,
-        -0.146,
-        0.075 + i * 0.026,
-        -0.292,
-        r,
-        0.034,
-        r * 0.8,
-        true,
-      )
-    }
-    for (let i = 0; i < 14; i++) {
-      const a = i * 2.4,
-        r = 0.032 * Math.sqrt(i)
-      const tint = flowers
-        ? i % 3
-          ? 0xffefca
-          : 0xff9424
-        : leaves
-          ? i % 3
-            ? 0x72a53f
-            : 0x487830
-          : 0x993b1f
-      chest.piece(
-        tint,
-        -0.146 + Math.cos(a) * r,
-        0.25 - i * 0.002,
-        -0.292 + Math.sin(a) * r * 0.8,
-        0.046,
-        0.037,
-        0.039,
-        true,
-      )
-    }
-  }
+  if (carrying) fillBasket(chest, flowers, leaves)
   chest.finish()
   const head = joint(chest.pivot, 'head', 0, 0.578, 0)
   if (detail) detail.head(head, skin, hair, w.index, sari, elder)
@@ -198,9 +191,49 @@ export function residentRig(
   return bindActor(root)
 }
 
+// The two women share textures in one GLB, but each owns an independent skeleton.
+let neighbours: ReturnType<ReturnType<typeof modelLoader>['loadAsync']> | undefined
+export function neighbourView(w: Walker, source: Group) {
+  const man = w.person.name === 'Nikhil'
+  const figure = man ? source : source.getObjectByName(w.person.name)
+  if (!figure) throw Error('Missing resident ' + w.person.name)
+  const model = new Group()
+  const actor = clone(figure)
+  dressNeighbour(actor, w.person.name)
+  figure.updateWorldMatrix(true, false)
+  actor.matrix.copy(figure.matrixWorld).decompose(actor.position, actor.quaternion, actor.scale)
+  model.add(actor)
+  const view = importedView(
+    w,
+    model,
+    man ? 1.74 / 1.824 : w.person.name === 'Leela' ? 1.61 / 5.337 : 1.66 / 5.326,
+  )
+  if (man || w.person.name === 'Leela') {
+    const basket = joint(view.root, 'Basket', -0.035, man ? 1.006 : 0.922, -0.015)
+    basket.pivot.scale.setScalar(0.86)
+    fillBasket(basket, !man, false)
+    basket.finish()
+  }
+  return view
+}
+
 export async function villagerView(w: Walker) {
   if (w.person === meera)
     return meeraView(w, (await modelLoader().loadAsync('/assets/characters/Meera.glb')).scene)
+  if (['Leela', 'Fathima', 'Nikhil'].includes(w.person.name)) {
+    try {
+      const source =
+        w.person.name === 'Nikhil'
+          ? modelLoader().loadAsync('/assets/characters/Dhoti.glb')
+          : (neighbours ??= modelLoader().loadAsync('/assets/characters/Neighbours.glb'))
+      return neighbourView(w, (await source).scene)
+    } catch (error) {
+      console.warn(
+        'Could not load the supplied model for ' + w.person.name + '; using the original villager',
+        error,
+      )
+    }
+  }
   const root = new Group(),
     elder = w.index === 0,
     sari = w.person.style === 'sari'

@@ -1,5 +1,5 @@
-import type { Scene } from 'three'
-import { garden } from './regions/home.ts'
+import type { Mesh, Scene } from 'three'
+import { garden, placeHome } from './regions/home.ts'
 import { heirloom } from './regions/heirloom.ts'
 import type { Simulation } from '../physics/Simulation.ts'
 import { plots, shops, well, type Plot } from './plan.ts'
@@ -283,9 +283,15 @@ function bazaar(b: Build, i: number) {
   b.finish()
 }
 
-export function village(scene: Scene, sim: Simulation) {
+export function village(scene: Scene, sim: Simulation, homeShell?: Mesh) {
   garden(scene, sim)
-  plots.forEach((p, i) => house(new Build(scene, sim, p.name, p.x, p.z, p.yaw), p, i))
+  plots.forEach((p, i) => {
+    const b = new Build(scene, sim, p.name, p.x, p.z, p.yaw)
+    if (i !== 0 || !homeShell) return house(b, p, i)
+    placeHome(scene, homeShell, b)
+    room(b, p, i)
+    b.finish()
+  })
   shops.forEach(([x, z], i) => bazaar(new Build(scene, sim, 'Market ' + i, x, z), i))
   const b = new Build(scene, sim, 'Village well', ...well)
   b.post(0x123738, 0, 0.47, 0, 1.64, 0.055)

@@ -1,10 +1,32 @@
 # Echoes of Kerala – The Hidden Treasure
 
-## Supplied models · Meera and the spice market
+## Model credits
+
+Players can select Credits on the title screen or in the pause menu. Back and Escape return to the screen that opened the credits. The six Sketchfab entries in `src/ui/credits.ts` include model and creator links, the shared CC BY 4.0 licence and adaptation notes. The credits test compares them with the shipped GLB metadata. Indian Teenager uses the current creator name Nodeaxis Interactive and retains the original Pixel_Monster credit.
+
+## Arjun's home and three village residents
+
+The starting house uses the supplied Indian House Old exterior at the original plot. The importer removes the duplicate fence and yard, opens the closed front door and fits the veranda to the garden path. The bedroom, cabinet puzzle, bed, bicycle and gate remain in place. The room has its own collision walls, roof camera planes and open green doors. The warm limewash and green trim complement the original tile roof. The banana clumps behind the room have extra clearance for their leaves.
+
+Leela, the flower grower, wears a saffron drape and patterned skirt with a plum blouse. Fathima, the tailor, wears a rose kurta. Nikhil, the spice merchant, wears a teal shirt and an ivory dhoti with a gold border. The runtime colours in `src/render/villageColours.ts` preserve the imported texture maps. The existing villagers retain their identities, routes, dialogue and save indices. The supplied rigs have no clips. They use the game's walking and conversation poses, with a free hand for gestures while carrying baskets. Clothing follows skin weights without cloth simulation. The dhoti and body needed different bind transforms, and the patterned skirt retains its original geometry to avoid stretching the textile pattern.
+
+The optimized files total about 9 MB. The two women share a single GLB. If an asset fails to load, the game logs a warning and uses the original house or corresponding villager. See the [asset guide](public/assets/README.md) for the import commands and [manifest](public/assets/MANIFEST.md) for attribution.
+
+The production build and all 115 tests passed. Chapter I and village navigation tests use the fitted house. Additional tests check the open passage, side and rear walls, roof coverage, skinning, actor height and gestures. Chrome checks covered the bedroom and veranda, bicycle mounting and dismounting, and conversations with all three villagers. Dense foliage can still obscure an outside camera behind the house.
+
+## Arjun · Indian Teenager
+
+Arjun now uses the head, eyes, eyelashes, neck, forearms and hands from Pixel_Monster’s *Indian Teenager*. The original olive overshirt, T-shirt, cargo trousers, boots, watch and leather backpack remain on the existing 13-bone gameplay rig. The importer fits the lower neck to the collar and the arms to the rolled sleeves. The face has a fixed expression. The hands use a grip morph that follows the bicycle mount and dismount animations.
+
+The swept hair, short beard and moustache share one mesh attached to the head bone. `scripts/arjun-hair.ts` places curved strips on the fitted surface and builds a 256 × 256 strand texture. The original face geometry and maps remain intact. Individual beard clumps can be visible at close inspection zoom.
+
+The [asset guide](public/assets/README.md) covers rebuilding the character. Repeated exports produced identical files. Meshopt reduced the updated GLB from 4,861,424 to 3,108,144 bytes. The production build and all 113 tests passed. Chrome checks covered multiple angles and mounting and dismounting the bicycle.
+
+## Earlier supplied models · Meera and the spice market
 
 - **Meera** wears a red sari and a darker red blouse. She walks between the garden lane and the village fork near the first village objective. Approach on foot and press F. Choose 1 or 2 to talk about childhood, then F or Esc to leave. Her recollections change after the second map fragment and the ending. J → Subtitles selects English or Malayalam in the six-chapter journey. Meeting her is optional. It never advances the main objective or changes the inventory.
 - **Indian post box** stands at the roadside corner of Nikhil’s spice stall. It is decorative only. Its original eight parts are drawn as one 1.32 m prop, seated just below the terrain surface with contact shading and the existing shadow settings. It loads within 52 m of the player. It has no interaction, quest or collision registration.
-- **Arjun** has a more rounded chin, a smoother jawline from the ears to the chin and adjusted cheek, brow, nose and lip contours. The existing face atlas, outfit, backpack and skeleton are unchanged. The supplied male FBX is a static base mesh with separate eyebrows. Its archives lack a matching skin and eye texture set, rig and explicit licence. Neither the FBX nor those textures were added to the game. The head and neck are separate surfaces. The join is still visible in close profile. This is a revision of the fitted game mesh, as the original Tripo GLB was unavailable.
+- **Previous Arjun model** used a fitted game mesh with a separate head and neck because the original Tripo GLB was unavailable. The supplied male FBX is a static base mesh with separate eyebrows. Its archives lack a matching skin and eye texture set, rig and explicit licence. Neither the FBX nor those textures were added to the game.
 
 ### Asset handling
 

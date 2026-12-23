@@ -28,44 +28,80 @@ for (const packed of [false, true]) {
     async () => {
       const bytes = packed ? await compressModel(source) : source
       const asset = await actorLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
-      const mesh = asset.scene.getObjectByName('Costume')
+      const mesh = asset.scene.getObjectByName('ArjunHead')
       assert.ok(mesh instanceof SkinnedMesh && mesh.material instanceof MeshStandardMaterial)
       const { position, normal, uv, skinIndex, skinWeight } = mesh.geometry.attributes
       const positions = values(position),
         coords = values(uv),
+        shading = values(normal),
         map = mesh.material.map
       const head = mesh.skeleton.bones.findIndex((b) => b.name === 'head')
       const spine = mesh.skeleton.bones.findIndex((b) => b.name === 'spine')
+      assert.equal(asset.parser.json.asset.extras.title, 'Indian Teenager')
+      assert.match(asset.parser.json.asset.extras.author, /Pixel_Monster/)
+      assert.match(asset.parser.json.asset.extras.license, /CC-BY-4.0/)
       const actor = new Avatar(asset)
       assert.equal(mesh.material.map, map)
       assert.deepEqual(values(position), positions)
       assert.deepEqual(values(uv), coords)
-      const color = mesh.geometry.attributes.color
+      assert.deepEqual(values(normal), shading)
+      assert.ok(mesh.material.normalMap && !mesh.geometry.hasAttribute('color'))
+      const hair = asset.scene.getObjectByName('ArjunHair')
+      assert.ok(hair instanceof SkinnedMesh && hair.material instanceof MeshStandardMaterial)
+      assert.ok(hair.material.map && hair.material.alphaTest > 0 && !hair.material.transparent)
+      assert.equal(hair.skeleton.bones[head], mesh.skeleton.bones[head])
+      const groom = hair.geometry.attributes
+      assert.ok(groom.position.count < 65536)
+      let crown = false,
+        beard = false
+      for (let i = 0; i < groom.position.count; i++) {
+        assert.equal(groom.skinIndex.getX(i), head)
+        assert.equal(groom.skinWeight.getX(i), 1)
+        const x = Math.abs(groom.position.getX(i))
+        const y = groom.position.getY(i)
+        const z = groom.position.getZ(i)
+        if (y > 1.75) crown = true
+        if (y < 1.53 && z < -0.1) beard = true
+        assert.ok(x > 0.054 || z > -0.09 || y < 1.58 || y > 1.64, 'keep the eyes and nose clear')
+      }
+      assert.ok(crown && beard)
+      const arms = asset.scene.getObjectByName('ArjunArms')
+      assert.ok(arms instanceof SkinnedMesh)
+      assert.equal(arms.morphTargetDictionary?.Grip, 0)
+      const grip = arms.geometry.morphAttributes.position[0]
+      const hand = arms.geometry.attributes.position
+      const changed = [0, 0]
+      for (let i = 0; i < hand.count; i++) {
+        const d = new Vector3().fromBufferAttribute(grip, i).length()
+        assert.ok(Number.isFinite(d))
+        if (hand.getY(i) > 0.91) assert.equal(d, 0)
+        if (d > 0.01) changed[Number(hand.getX(i) > 0)]++
+      }
+      assert.ok(
+        changed.every((count) => count > 100),
+        'both hands close on the bars',
+      )
+      for (const name of ['ArjunEyeL', 'ArjunEyeR', 'ArjunLashes', 'ArjunArms', 'Costume']) {
+        const part = asset.scene.getObjectByName(name)
+        assert.ok(part instanceof SkinnedMesh)
+        assert.equal(part.skeleton.bones[head], mesh.skeleton.bones[head])
+      }
       const top: number[] = []
       let blended = 0,
         base = 0
-      const normals = new Map<string, Vector3>()
+      assert.equal(position.count, 7197)
       for (let i = 0; i < position.count; i++) {
-        if (skinIndex.getX(i) === head) {
-          assert.deepEqual([color.getX(i), color.getY(i), color.getZ(i)], [1, 1, 1])
-          const n = new Vector3().fromBufferAttribute(normal, i)
-          assert.ok(Math.abs(n.length() - 1) < 0.00001)
-          const key = new Vector3()
-            .fromBufferAttribute(position, i)
-            .toArray()
-            .map((x) => Math.round(x * 1e5))
-            .join(',')
-          if (normals.has(key)) assert.ok(n.distanceTo(normals.get(key)!) < 1e-5)
-          normals.set(key, n)
-        }
-        if (skinIndex.getX(i) !== spine || skinIndex.getY(i) !== head) continue
+        const n = new Vector3().fromBufferAttribute(normal, i)
+        assert.ok(Math.abs(n.length() - 1) < 0.001)
+        assert.equal(skinIndex.getX(i), spine)
+        assert.equal(skinIndex.getY(i), head)
         const follow = skinWeight.getY(i)
         assert.ok(Math.abs(follow + skinWeight.getX(i) - 1) < 0.00001)
         if (follow === 1) top.push(i)
         else if (follow === 0) base++
         else blended++
       }
-      assert.ok(top.length && base && blended && normals.size > 1000)
+      assert.ok(top.length > 6000 && base && blended)
       const origin = new Vector3()
       for (const [speed, grounded, cycle] of [
         [0, true, false],
@@ -73,6 +109,7 @@ for (const packed of [false, true]) {
         [6, true, false],
         [0, false, false],
         [0, true, true],
+        [0, true, false],
       ] as const) {
         for (let k = 0; k < 24; k++) {
           actor.update(
@@ -87,6 +124,7 @@ for (const packed of [false, true]) {
               : undefined,
           )
         }
+        assert.equal(arms.morphTargetInfluences?.[0], cycle ? 1 : 0)
         actor.root.updateMatrixWorld(true)
         mesh.skeleton.update()
         const joint = mesh.skeleton.bones[head]

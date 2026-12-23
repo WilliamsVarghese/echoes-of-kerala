@@ -5,6 +5,7 @@ import { Scene, Vector3, Mesh } from 'three'
 import { Simulation } from '../src/physics/Simulation.ts'
 import { FollowCamera } from '../src/render/FollowCamera.ts'
 import { village } from '../src/world/village.ts'
+import { houseShell } from './actorLoader.ts'
 import { waterside } from '../src/world/water.ts'
 import { landmarks } from '../src/world/landmarks.ts'
 import { dressTerrain } from '../src/world/details.ts'
@@ -28,7 +29,7 @@ await RAPIER.init()
 const scene = new Scene(),
   sim = new Simulation(),
   time = { value: 0 }
-village(scene, sim)
+village(scene, sim, await houseShell())
 waterside(scene, sim, time)
 landmarks(scene, sim)
 const draw = dressTerrain(scene, sim, time)

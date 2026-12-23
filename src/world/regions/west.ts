@@ -8,8 +8,8 @@ export const home = {
   yaw: 0.76,
   w: 8.6,
   d: 6.4,
-  paint: 0xffe4aa,
-  trim: 0x266b63,
+  paint: 0xffebc8,
+  trim: 0x31715a,
 }
 export const spawn: Point = [-53, 62.4]
 export const spawnYaw = -0.46

@@ -6,6 +6,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { readFile, writeFile } from 'node:fs/promises'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { explorer } from './explorer.ts'
+import { dressArjun } from './indian-teenager.ts'
 
 // Three's binary exporter reads Blob results through FileReader in browsers.
 class BinaryReader {
@@ -27,8 +28,10 @@ const atlas = player
   .setMimeType('image/jpeg')
   .setImage(await readFile(new URL('./explorer.jpg', import.meta.url)))
 player.getRoot().listMaterials()[0].setBaseColorTexture(atlas)
+const target = new URL('../public/assets/characters/arjun.glb', import.meta.url)
+await dressArjun(player, process.argv[2], target)
 const glb = await io.writeBinary(player)
-await writeFile(new URL('../public/assets/characters/arjun.glb', import.meta.url), glb)
+await writeFile(target, glb)
 console.log(
   'Exported Arjun',
   glb.byteLength,
