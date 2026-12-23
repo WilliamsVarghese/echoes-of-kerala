@@ -28,7 +28,11 @@ export function studyInteraction(
       run.bike.mode === 'parked'
     )
   }
-  const nearby = () => available() && room.atBoat()
+  function nearby() {
+    if (!available()) return
+    if (room.atBoat()) return 'boat'
+    if (room.atGuest()) return 'guest'
+  }
   function close() {
     dialog.close()
     dialog.replaceChildren()
@@ -39,10 +43,22 @@ export function studyInteraction(
     close()
   }
   function open() {
-    if (!nearby()) return false
+    const target = nearby()
+    if (!target) return false
     input.book(true)
     prompt.hidden = true
-    dialog.innerHTML = `<h2 id="boatTitle">${local('A paper boat', 'ഒരു കടലാസുവള്ളം')}</h2>
+    if (target === 'guest') {
+      dialog.innerHTML = `<h2 id="boatTitle">${local('The caretaker', 'വീട്ടുകാവൽക്കാരി')}</h2>
+        <article><p>${local(
+          '“Arjun! You used to race paper boats in the rain just outside that door.”',
+          '“അർജുൻ! മഴ പെയ്താൽ ആ വാതിലിന് മുന്നിൽ നീ കടലാസുവള്ളങ്ങൾ മത്സരത്തിന് ഇറക്കുമായിരുന്നു.”',
+        )}</p><p>${local(
+          '“Your father saved one. It’s on the desk. Go on, unfold it.”',
+          '“നിന്റെ അച്ഛൻ ഒരെണ്ണം സൂക്ഷിച്ചുവെച്ചിരുന്നു. അതാ മേശപ്പുറത്ത്. നിവർത്തി നോക്കൂ.”',
+        )}</p></article>
+        <button>${local('Thank you', 'നന്ദി')} · F</button>`
+    } else {
+      dialog.innerHTML = `<h2 id="boatTitle">${local('A paper boat', 'ഒരു കടലാസുവള്ളം')}</h2>
         <article>${local('Arjun,', 'അർജുൻ,')}<p>${local(
           'Meera says you fold the bow twice so your boat wins. I opened this one to see your trick. You’d drawn our old stepping stones inside.',
           'വള്ളം ജയിക്കാൻ നീ മുൻവശം രണ്ടുതവണ മടക്കാറുണ്ടെന്ന് മീര പറഞ്ഞു. നിന്റെ സൂത്രം അറിയാൻ ഞാനിത് നിവർത്തി നോക്കി. അകത്ത് നീ നമ്മുടെ പഴയ ചവിട്ടുകല്ലുകൾ വരച്ചിരുന്നു.',
@@ -51,8 +67,9 @@ export function studyInteraction(
           'വെള്ളച്ചാട്ടത്തിനടിയിൽ വീണ്ടും പോയാൽ ആദ്യം ചന്ദ്രനിൽ ചവിട്ടുക. നടുക്കുള്ള കല്ല് ചുറ്റി താമരയിലേക്ക് പോകുക. പിന്നെ തിരയിലേക്ക് മടങ്ങുക.',
         )}</p><em>${local('— Achan', '— അച്ഛൻ')}</em></article>
         <button>${local('Fold it back', 'വീണ്ടും മടക്കുക')} · F</button>`
+      reach()
+    }
     dialog.querySelector('button')!.onclick = close
-    reach()
     dialog.showModal()
     dialog.scrollTop = 0
     return true
@@ -74,9 +91,13 @@ export function studyInteraction(
     return (key === 'KeyF' && open()) || previousKey(key)
   }
   return () => {
-    if (!nearby()) return false
+    const target = nearby()
+    if (!target) return false
     prompt.hidden = false
-    prompt.querySelector('span')!.textContent = local('Unfold the paper boat', 'കടലാസുവള്ളം നിവർത്തുക')
+    prompt.querySelector('span')!.textContent =
+      target === 'guest'
+        ? local('Talk', 'സംസാരിക്കുക')
+        : local('Unfold the paper boat', 'കടലാസുവള്ളം നിവർത്തുക')
     return true
   }
 }

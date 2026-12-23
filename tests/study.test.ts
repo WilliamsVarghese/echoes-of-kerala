@@ -1,12 +1,85 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { Scene, Vector3, PointLight } from 'three'
+import { readFile } from 'node:fs/promises'
+import { Box3, Mesh, Scene, Vector3, PointLight } from 'three'
+import { actorLoader } from './actorLoader.ts'
 import { Simulation, step } from '../src/physics/Simulation.ts'
 import { study } from '../src/world/regions/study.ts'
 import { studySite, plots, district } from '../src/world/plan.ts'
 import { roofMask } from '../src/render/Weather.ts'
 import { edge, northEdge } from '../src/world/terrain.ts'
+
+test('guest streams once, waits for clear floor and leaves the door and desk accessible', async () => {
+  await RAPIER.init()
+  const data = await readFile(new URL('../public/assets/characters/guest.glb', import.meta.url))
+  const asset = await actorLoader().parseAsync(Uint8Array.from(data).buffer, '')
+  assert.ok(asset.parser.json.extensionsRequired.includes('EXT_meshopt_compression'))
+  assert.ok(data.length < 4_000_000)
+  const bounds = new Box3().setFromObject(asset.scene, true)
+  assert.ok(Math.abs(bounds.min.y) < 0.005 && Math.abs(bounds.max.y - 1.74) < 0.01)
+  const sim = new Simulation()
+  const { x, z, floor } = studySite
+  let requests = 0
+  const room = study(new Scene(), sim, async () => {
+    requests++
+    return asset.scene
+  })
+  const walk = (right = 0, frames = 16) => {
+    for (let i = 0; i < frames; i++) {
+      sim.tick(right, 0, 0, false, false)
+      room.tick(step)
+    }
+  }
+  try {
+    room.tick(step)
+    assert.equal(requests, 0)
+    const pos = room.guest.position
+    sim.reset(pos.x, pos.z, floor + 0.02)
+    walk()
+    await Promise.resolve()
+    walk()
+    assert.equal(room.guest.visible, false)
+    assert.equal(room.atGuest(), false)
+    sim.reset(x, z - 3.5, floor + 0.02)
+    walk()
+    assert.equal(room.guest.visible, true)
+    assert.equal(room.atGuest(), false)
+    const materials = new Set<string>()
+    let triangles = 0
+    room.guest.traverse((part) => {
+      if (!(part instanceof Mesh)) return
+      assert.ok(part.castShadow && part.receiveShadow)
+      assert.ok(part.geometry.attributes.uv && part.geometry.attributes.normal)
+      materials.add(part.material.name)
+      triangles += part.geometry.index.count / 3
+    })
+    assert.ok(materials.has('Portrait') && materials.size === 8)
+    assert.ok(triangles > 40_000 && triangles < 65_000)
+    sim.reset(x, z + 1, floor + 0.02)
+    walk()
+    assert.ok(room.atBoat() && !room.atGuest())
+    sim.reset(x + 1, z - 0.4, floor + 0.02)
+    walk()
+    assert.ok(room.atGuest() && !room.atBoat())
+    sim.reset(x, pos.z, floor + 0.02)
+    walk(1, 60)
+    assert.ok(pos.x - sim.feet.x > 0.59 && pos.x - sim.feet.x < 0.65)
+    assert.ok(room.atGuest() && !room.atBoat())
+    room.restore(pos.x, pos.z)
+    sim.reset(pos.x, pos.z, floor + 0.02)
+    walk()
+    assert.ok(!room.guest.visible && !room.atGuest())
+    walk(-1, 19)
+    assert.ok(room.guest.visible && room.atGuest())
+    sim.reset()
+    room.tick(step)
+    assert.ok(!room.guest.visible && !room.atGuest())
+    assert.equal(requests, 1)
+  } finally {
+    sim.world.free()
+  }
+})
 
 test('unlisted room blocks entry until solved, permits saved exits and locks again after leaving', async () => {
   await RAPIER.init()
