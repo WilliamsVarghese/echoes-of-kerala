@@ -50,24 +50,24 @@ export function beamCount(bits: number) {
 export const inscriptions = [ground(60.65, -63), ground(67.35, -65), ground(61, -67.3)]
 const dialogue: Line[] = [
   [
-    "Meera · Arjun! I can't believe you're here. I've been searching for you.",
+    "Meera · Arjun! I've been looking for you.",
     'മീര · അർജുൻ! നീ ഇവിടെയോ? നിന്നെ അന്വേഷിച്ചു നടക്കുകയായിരുന്നു ഞാൻ.',
   ],
   ['Arjun · Do I know you?', 'അർജുൻ · എനിക്ക് നിന്നെ അറിയാമോ?'],
   [
-    "Meera · You don't remember me? We grew up together. Your father trusted me with something important.",
+    "Meera · It's Meera. We grew up together. Your father left something for you.",
     'മീര · എന്നെ ഓർമയില്ലേ? നമ്മൾ ഒരുമിച്ചല്ലേ വളർന്നത്? നിന്റെ അച്ഛൻ ഒരു കാര്യം എന്നെ ഏൽപ്പിച്ചു.',
   ],
   [
-    'Meera · I’m an archaeology researcher now. Krishnan and I traced the old waterways until the collapse. He left you this rubbing. Hold it over the map.',
+    'Meera · I study old ruins. Before the cave fell in, your father and I followed the canals. Hold this rubbing over your map.',
     'മീര · ഞാനിപ്പോൾ പുരാവസ്തു ഗവേഷകയാണ്. ഗുഹ ഇടിയും വരെ ഞാനും കൃഷ്ണനും പഴയ ജലപാതകൾ തേടി. അച്ഛൻ നിനക്കു തന്ന ഈ പകർപ്പ് ഭൂപടത്തിൽ വെക്കൂ.',
   ],
   [
-    'Arjun · Three empty circles. And a paper boat with the bow folded twice.',
+    'Arjun · I see three circles and a paper boat. The tip is folded twice.',
     'അർജുൻ · മൂന്ന് ഒഴിഞ്ഞ വൃത്തങ്ങൾ. പിന്നെ അറ്റം രണ്ടുതവണ മടക്കിയ ഒരു കടലാസുവള്ളം.',
   ],
   [
-    'Meera · You remembered the fold. Start at the well and follow the water.',
+    'Meera · You remember! Start at the well and follow the water.',
     'മീര · ആ മടക്ക് നിനക്ക് ഓർമയുണ്ട്. കിണറ്റിൽനിന്ന് വെള്ളത്തിന്റെ വഴി പിന്തുടരൂ.',
   ],
 ]
@@ -259,15 +259,15 @@ export const kingdom: Step[] = [
     at: 'Meera',
     lines: [
       [
-        'Meera · Devan offered us money for directions. Your father refused. He knew the collection would be sold piece by piece.',
+        'Meera · Devan offered to pay us for the location. Your father said no. Devan wanted to sell the treasure.',
         'മീര · വഴി കാണിക്കാൻ ദേവൻ പണം വാഗ്ദാനം ചെയ്തു. എല്ലാം വേർതിരിച്ചു വിൽക്കുമെന്ന് അറിയാവുന്നതിനാൽ അച്ഛൻ സമ്മതിച്ചില്ല.',
       ],
       [
-        'Arjun · He even priced the well stone. Look, someone’s watching us from the path.',
+        'Arjun · He put a price on the well stone too. Look! Someone’s watching us.',
         'അർജുൻ · കിണറിന്റെ കല്ലിനു പോലും വിലയിട്ടിരിക്കുന്നു. വഴിയിൽ ഒരാൾ നമ്മളെ നോക്കുന്നു.',
       ],
       [
-        'Meera · Follow the red cloth west. I’ll get a copy of this list to the archaeology team.',
+        'Meera · Follow the red cloth west. I’ll send the team a copy of this list.',
         'മീര · ചുവന്ന തുണി നോക്കി പടിഞ്ഞാറോട്ട് പോകൂ. പട്ടികയുടെ പകർപ്പ് ഞാൻ പുരാവസ്തു സംഘത്തിന് കൊടുക്കാം.',
       ],
     ],
@@ -320,11 +320,11 @@ export const kingdom: Step[] = [
     item: 'Field recorder',
     lines: [
       [
-        "Krishnan · Arjun, if you're hearing this, you've finally found the kingdom. I'm sorry I couldn't come home. There is something you must understand about our family.",
+        "Krishnan · Arjun, you found the kingdom. I'm sorry I couldn't come home. I need to tell you about our family.",
         'കൃഷ്ണൻ · അർജുൻ, നീ ഇത് കേൾക്കുന്നെങ്കിൽ ഒടുവിൽ രാജ്യം കണ്ടെത്തിയിരിക്കുന്നു. വീട്ടിൽ വരാൻ കഴിയാത്തതിന് മാപ്പ്. നമ്മുടെ കുടുംബത്തെക്കുറിച്ച് നീ ഒരു കാര്യം അറിയണം.',
       ],
       [
-        'The reel catches. Four words survive the hiss. “Behind the copper plates.”',
+        'The recording cuts out. You hear four words. “Behind the copper plates.”',
         'ശബ്ദം മുറിയുന്നു. പിന്നെ അവ്യക്തമായി കേൾക്കാം. “ചെമ്പുതകിടുകൾക്ക് പിന്നിൽ.”',
       ],
     ],
@@ -338,11 +338,11 @@ export const kingdom: Step[] = [
     at: ambush,
     lines: [
       [
-        'Devan · Give me the key. I followed him for months, and he left it for a boy who can’t even remember him.',
+        'Devan · Give me the key! I followed your father for months. You don’t even remember him.',
         'ദേവൻ · താക്കോൽ തരൂ. മാസങ്ങളോളം ഞാൻ അയാളെ പിന്തുടർന്നു. അയാളെ ഓർമ പോലുമില്ലാത്ത നിനക്കാണ് അത് തന്നത്.',
       ],
       [
-        'He grabs the satchel. The buckle gives way. Arjun slips the key into his pocket and pulls free.',
+        'Devan grabs the bag. The buckle breaks. Arjun pockets the key and gets away.',
         'അവൻ സഞ്ചിയിൽ പിടിക്കുന്നു. കൊളുത്ത് അഴിയുന്നു. അർജുൻ താക്കോൽ പോക്കറ്റിലിട്ട് കുതറിമാറുന്നു.',
       ],
     ],
@@ -374,12 +374,12 @@ export const kingdom: Step[] = [
     range: 1.55,
     lines: [
       [
-        'Meera · I slipped the boat under the door from the side passage. The team has the list. Turn the key while I hold the catch.',
+        'Meera · I slid the boat under the door. The team has the list. I’ll hold the latch. Turn the key.',
         'മീര · ഇടവഴിയിലൂടെ ഞാൻ വള്ളം വാതിലിനടിയിലിട്ടു. പട്ടിക സംഘത്തിന് കിട്ടി. ഞാൻ കൊളുത്ത് പിടിക്കാം. താക്കോൽ തിരിക്കൂ.',
       ],
       [
-        'Arjun · The water in the seal is moving. I remember this place now. Father called it the Tide Gardens. Four shrines, one for each treasure.',
-        'അർജുൻ · മുദ്രയിലെ വെള്ളം ഇളകുന്നു. ഇപ്പോൾ ഓർമ വരുന്നു. അച്ഛൻ ഈ സ്ഥലത്തെ തിരത്തോട്ടം എന്നു വിളിച്ചിരുന്നു. ഓരോ നിധിക്കും ഓരോ മണ്ഡപം.',
+        'Arjun · I remember this place! Dad called it the Tide Gardens. Each of the four shrines holds a treasure.',
+        'അർജുൻ · ഈ സ്ഥലം ഓർമയുണ്ട്! അച്ഛൻ ഇതിനെ തിരത്തോട്ടം എന്നു വിളിച്ചു. നാല് മണ്ഡപത്തിലും ഓരോ നിധിയുണ്ട്.',
       ],
     ],
   },
@@ -387,11 +387,11 @@ export const kingdom: Step[] = [
     chapter: 10,
     id: 'coins',
     title: 'Document the coins · 1/4',
-    help: 'Follow the causeway to the southwest shrine',
+    help: 'Take the stone path to the southwest shrine',
     at: shrines[0].at,
     range: 1.85,
     item: 'Coin rubbing',
-    note: 'A spring and a mason’s name on a copper coin. On the reverse, a fish.',
+    note: 'The coin shows a spring and a builder’s name. There’s a fish on the back.',
   },
   {
     chapter: 10,
@@ -400,17 +400,17 @@ export const kingdom: Step[] = [
     help: 'Follow the western path north to the necklace',
     at: shrines[1].at,
     range: 1.85,
-    note: 'A gold necklace made for the first queen. A small bird hangs from the clasp.',
+    note: 'This necklace belonged to the first queen. A small gold bird hangs from it.',
   },
   {
     chapter: 10,
     id: 'manuscripts',
     title: 'Read the manuscripts · 3/4',
-    help: 'Cross the northern causeway to the scribes’ shrine',
+    help: 'Take the north path east to the manuscripts',
     at: shrines[2].at,
     range: 1.85,
     item: 'Manuscript transcription',
-    note: 'Our family copied the kingdom’s records. Each scribe signed with a boat. I trace the two folds with my thumb.',
+    note: 'My family copied the kingdom’s records. Each writer drew a boat beside their name. I know those two folds.',
   },
   {
     chapter: 10,
@@ -419,7 +419,7 @@ export const kingdom: Step[] = [
     help: 'Follow the eastern path south to the guardian',
     at: shrines[3].at,
     range: 1.85,
-    note: 'A stone guardian holds a lamp above the names of the families who kept watch. The south arch lights up. Back in the vault, Father’s expedition pack is still waiting.',
+    note: 'The guardian holds a lamp above the families’ names. I can go back through the south arch and check Dad’s bag.',
   },
   {
     chapter: 10,
@@ -429,7 +429,7 @@ export const kingdom: Step[] = [
     at: exhibits[4],
     range: 1.5,
     item: 'Krishnan’s field sketch',
-    note: 'The other half of Father’s broken strap is still here. In the pocket, a drawing of the four reverse seals. Coin, necklace, manuscript, guardian.',
+    note: 'Dad’s broken strap matches mine. His sketch shows the order of the seals. Coin, necklace, manuscript, guardian.',
   },
   {
     chapter: 10,
@@ -462,15 +462,15 @@ export const kingdom: Step[] = [
     item: 'Krishnan’s last reel',
     lines: [
       [
-        'Krishnan · I survived the collapse. The people of the forest carried me out through a drain. When I woke up, I asked for you.',
+        'Krishnan · I survived. People from the forest pulled me out through a drain. When I woke up, I asked for you.',
         'കൃഷ്ണൻ · ഗുഹ ഇടിഞ്ഞിട്ടും ഞാൻ രക്ഷപ്പെട്ടു. കാട്ടിലെ ആളുകൾ എന്നെ ജലപാതയിലൂടെ പുറത്തെടുത്തു. കണ്ണു തുറന്നപ്പോൾ നിന്നെയാണ് അന്വേഷിച്ചത്.',
       ],
       [
-        'Krishnan · Devan was still searching for the vault. He had men watching our house. I stayed away so they couldn’t follow me home to you.',
+        'Krishnan · Devan’s men were watching our house. I stayed away to keep you safe.',
         'കൃഷ്ണൻ · ദേവൻ നിധി അന്വേഷിക്കുകയായിരുന്നു. അവന്റെ ആളുകൾ വീടിനു കാവലുണ്ടായിരുന്നു. അവർ നിന്നെ തേടി വരാതിരിക്കാൻ ഞാൻ മാറിനിന്നു.',
       ],
       [
-        'Krishnan · Our family kept the names safe. I nearly let you become one more name on a page. Come north from the red trail, to the two roofs. I’ll wait there.',
+        'Krishnan · I almost lost you, Arjun. Go north from the red trail. I’ll be waiting by the two houses.',
         'കൃഷ്ണൻ · നമ്മുടെ കുടുംബം പേരുകൾ കാത്തു. നിന്നെയും ഒരു പേരായി മാത്രം ഓർക്കേണ്ടിവരുമായിരുന്നു. ചുവന്ന അടയാളങ്ങളിൽ നിന്ന് വടക്കോട്ട് രണ്ട് വീടുകൾ കാണാം. അവിടെ ഞാൻ കാത്തിരിക്കും.',
       ],
     ],
@@ -484,15 +484,15 @@ export const kingdom: Step[] = [
     at: rival,
     lines: [
       [
-        'Devan · You can go. Leave me the necklace and I’ll forget I saw you.',
+        'Devan · Give me the necklace and you can go.',
         'ദേവൻ · മാല തന്നിട്ട് പോകാം. നിങ്ങളെ കണ്ട കാര്യം ഞാൻ മറക്കാം.',
       ],
       [
-        'Arjun · You signed this list. Every object, every price. There’s already a copy outside. Put it down.',
+        'Arjun · You signed this price list. Our team has a copy. Put the necklace down.',
         'അർജുൻ · ഈ പട്ടികയിൽ നിന്റെ ഒപ്പുണ്ട്. ഓരോ വസ്തുവും വിലയും. ഒരു പകർപ്പ് പുറത്തുണ്ട്. അത് താഴെ വെക്കൂ.',
       ],
       [
-        'Meera · The officers are at the courtyard. He’s dropped the necklace. I’ll walk him out. Go find your father.',
+        'Meera · He dropped the necklace. I’ll take him to the officers in the courtyard. Go find your father.',
         'മീര · ഉദ്യോഗസ്ഥർ മുറ്റത്തെത്തി. അവൻ മാല താഴെയിട്ടു. ഞാൻ അവനെ പുറത്തേക്ക് കൊണ്ടുപോകാം. നീ അച്ഛനെ തേടിപ്പോകൂ.',
       ],
     ],
@@ -525,7 +525,7 @@ export const kingdom: Step[] = [
         'അച്ഛൻ · എല്ലാം നഷ്ടപ്പെട്ടില്ല മോനേ. നീ തിരിച്ചെത്തിയല്ലോ.',
       ],
       [
-        'Father · Your mother kept this little brass boat on her writing desk. It belongs to us. The rest belongs to everyone. What shall we do?',
+        'Father · This brass boat was your mother’s. The rest belongs to everyone. What should we do with it?',
         'അച്ഛൻ · അമ്മയുടെ മേശയിലിരുന്ന ഈ പിച്ചളവള്ളം നമ്മുടേതാണ്. ബാക്കിയെല്ലാം എല്ലാവരുടേതും. എന്തു ചെയ്യാം?',
       ],
     ],
@@ -553,7 +553,7 @@ export const endings: { title: string; detail: string; line: Line }[] = [
     title: 'Protect the artefacts',
     detail: 'Entrust the collection to the archaeology department for conservation and research.',
     line: [
-      'Meera · The conservators separated two leaves stuck together. We have the first complete list of the city’s builders.',
+      'Meera · The team separated two stuck pages. Now we know everyone who built the city.',
       'മീര · ഒട്ടിപ്പിടിച്ച രണ്ട് ഓലകൾ ഗവേഷകർ വേർപെടുത്തി. നഗരം പണിതവരുടെ മുഴുവൻ പേരും ഇപ്പോൾ കിട്ടി.',
     ],
   },
@@ -561,14 +561,14 @@ export const endings: { title: string; detail: string; line: Line }[] = [
     title: 'Family legacy',
     detail: 'Keep Mother’s brass boat. Place the entire royal collection in protected care.',
     line: [
-      'Father · The collection is safe. We put her boat on the desk, and for the first time in years we sit down to write together.',
+      'Father · The treasure is safe. Mum’s boat is on the desk. We’re writing together again.',
       'അച്ഛൻ · ശേഖരം സുരക്ഷിതമാണ്. അമ്മയുടെ വള്ളം മേശയിൽ വെച്ച് വർഷങ്ങൾക്കുശേഷം നാം ഒന്നിച്ചിരുന്ന് എഴുതുന്നു.',
     ],
   },
 ]
 export const closing: Line[] = [
   [
-    'Narrator · The greatest treasure was never hidden beneath the earth. It was the memories, the people and the history we protected.',
+    'Narrator · Our real treasure was keeping these people and their stories alive.',
     'ഓർമകളും മനുഷ്യരും നാം കാത്ത ചരിത്രവുമായിരുന്നു ഏറ്റവും വലിയ നിധി. അത് മണ്ണിനടിയിൽ ഒളിഞ്ഞിരുന്നില്ല.',
   ],
   ['Arjun · And now, our story begins again.', 'അർജുൻ · ഇപ്പോൾ നമ്മുടെ കഥ വീണ്ടും തുടങ്ങുന്നു.'],
@@ -583,7 +583,7 @@ export const laterMemories: { title: string; lines: Line[] }[] = [
         'കൃഷ്ണൻ · തയ്യാറായോ മോനേ? വെള്ളം പടിയിൽ തൊടുമ്പോൾ വിട്ടോളൂ.',
       ],
       [
-        'Arjun · My boat slipped beneath the palace door. He was on the other side, laughing, holding it out to me.',
+        'Arjun · My boat slid under the palace door. Dad laughed and handed it back.',
         'അർജുൻ · എന്റെ വള്ളം കൊട്ടാരവാതിലിനടിയിലൂടെ പോയി. മറുവശത്ത് ചിരിച്ചുകൊണ്ട് അച്ഛൻ അത് എനിക്കു നീട്ടി.',
       ],
     ],
@@ -592,11 +592,11 @@ export const laterMemories: { title: string; lines: Line[] }[] = [
     title: 'The names on the leaves',
     lines: [
       [
-        'Krishnan · This coin paid for a well. This leaf names the woman who dug it.',
+        'Krishnan · This coin paid for a well. This page tells us who dug it.',
         'കൃഷ്ണൻ · ഈ നാണയം കിണർ കുഴിച്ച കൂലിയാണ്. അത് കുഴിച്ച സ്ത്രീയുടെ പേര് ഈ ഓലയിലുണ്ട്.',
       ],
       [
-        'Krishnan · In the wrong hands the coin will travel the world. Who will remember her?',
+        'Krishnan · If someone sells the coin, who will remember the woman who dug the well?',
         'കൃഷ്ണൻ · തെറ്റായ കൈകളിലെത്തിയാൽ നാണയം ലോകം ചുറ്റും. അവളെ ആരോർക്കും?',
       ],
     ],

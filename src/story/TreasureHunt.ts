@@ -99,7 +99,7 @@ export class TreasureHunt {
   }
   greeting(name: string) {
     if (this.finished && name === 'Biju')
-      return 'Those crossed oars! Your grandfather paid my fare with one of these when I was a boy. Keep it, Arjun. The next crossing is on me.'
+      return 'I know those crossed oars! Your grandfather paid my fare with a coin like that. Your next ride is free.'
   }
   get solvedLotus() {
     return this.bag.has('leaf')

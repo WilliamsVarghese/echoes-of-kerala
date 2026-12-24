@@ -39,13 +39,13 @@ export function journeyPages(
     if (input.paused) return
     tab = name
     input.book(true)
-    if (!book.open) book.showModal()
     choices = []
     book
       .querySelectorAll<HTMLButtonElement>('[data-tab]')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)))
     page.innerHTML = body
     page.scrollTop = 0
+    if (!book.open) book.showModal()
   }
   function button(text: string, fn: () => void, disabled = false, where: HTMLElement = page) {
     const b = document.createElement('button')
@@ -60,22 +60,21 @@ export function journeyPages(
     button(choices.length + ' · ' + label, fn)
   }
   function text(title: string, line: string) {
-    show(
-      'Action',
-      '<div class="chapterLabel">' +
-        names[get().chapter] +
-        '</div><h2>' +
-        title +
-        '</h2><p class="speech">' +
-        line +
-        '</p>',
-    )
+    if (input.paused) return
+    show('Action', '<h2 class="lineTitle"></h2><p class="speech" aria-live="polite"></p>')
+    page.querySelector('h2')!.textContent = title
+    page.querySelector('p')!.textContent = line
   }
   function say(title: string, lines: Line[], finish: () => void = close) {
     index = 0
     function next() {
       const q = get()
-      text(title, q.line(lines[index]))
+      // Dialogue carries the speaker in each translation. Keep the item
+      // or scene title for narration without a speaker.
+      const line = q.line(lines[index])
+      const split = line.indexOf(' · ')
+      if (split > 0) text(line.slice(0, split), line.slice(split + 3))
+      else text(title, line)
       choice(index === lines.length - 1 ? 'Continue' : 'Next', () => {
         if (++index < lines.length) next()
         else finish()
@@ -157,7 +156,7 @@ export function journeyPages(
       name === 'Madhavan'
         ? q.done.has('elder')
           ? q.line([
-              'Follow the evidence, Arjun. Your father wrote down everything.',
+              'Read your father’s notes, Arjun. He wrote everything down.',
               'തെളിവുകൾ പിന്തുടരൂ അർജുൻ. അച്ഛൻ എല്ലാം എഴുതിവെച്ചിട്ടുണ്ട്.',
             ])
           : q.line(['Speak to Leela, then follow the village lane.', 'ലീലയോട് സംസാരിച്ചിട്ട് ഗ്രാമവഴി വരൂ.'])
@@ -167,7 +166,7 @@ export function journeyPages(
             : q.line(['Mind the tide at the landing.', 'കടവിൽ വേലിയേറ്റം ശ്രദ്ധിക്കണം.'])
           : name === 'Leela'
             ? q.line([
-                'Take your time. Your journal will keep the things you find.',
+                'Take your time. Check your journal for clues.',
                 'ധൃതി വേണ്ട. കണ്ടെത്തുന്നതെല്ലാം ഡയറിയിൽ കുറിക്കാം.',
               ])
             : j && t.work[j.id] === 'paid'
@@ -206,10 +205,10 @@ export function journeyPages(
   }
   function decide() {
     const q = get()
-    text('The guardian’s legacy', 'What should become of the treasure?')
+    text('The guardian’s legacy', 'What should we do with the treasure?')
     endings.forEach((e, i) =>
       choice(e.title, () => {
-        text(e.title, e.detail + ' This decision is final for this journey.')
+        text(e.title, e.detail + ' You can’t change this choice later.')
         choice('Go back', decide)
         choice('Confirm my choice', () => {
           if (!q.finish('legacy', [i])) return
@@ -304,10 +303,7 @@ export function journeyPages(
     if (s.id === 'legacy') return decide()
     if (s.id === 'confront') {
       const present = () => {
-        text(
-          'Devan blocks the exit',
-          'Which piece of evidence proves he planned to sell the collection?',
-        )
+        text('Devan blocks the exit', 'What proves Devan planned to sell the treasure?')
         for (const id of ['diary', 'invoice', 'royalKey']) {
           const item = chapters.find((x) => x.id === id)!.item!
           choice(item, () => {

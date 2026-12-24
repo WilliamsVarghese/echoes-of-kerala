@@ -28,16 +28,13 @@ export const villageResidents: Resident[] = [
       [-53, 40],
       [-50.6, 50],
     ],
-    greeting: 'Arjun! You’ve got your grandfather’s habit of leaving home before the tea is ready.',
+    greeting: 'Out before tea, Arjun? Just like your grandfather!',
     again: 'Back already? I kept a little tea for you.',
     topics: [
-      [
-        'Where did Grandfather walk?',
-        'Down to the landing. He’d sit by the coir sheds and sketch the houseboats. Ask Biju about those mornings.',
-      ],
+      ['Where did Grandfather walk?', 'He drew boats by the sheds at the landing. Ask Biju about him.'],
       [
         'Which way to the village?',
-        'Follow this lane north. Keep left at the fork for the fishing cottages. The first turn east goes to the rice fields.',
+        'Go north. Take the left fork for the fishing village or turn east for the rice fields.',
       ],
     ],
   },
@@ -54,17 +51,14 @@ export const villageResidents: Resident[] = [
       [-39, 32],
       [-50, 47],
     ],
-    greeting: 'Careful with that basket, Arjun. It took me all morning to string these jasmine buds.',
+    greeting: 'Careful, Arjun! I spent all morning tying those flowers.',
     again: 'Can you smell the jasmine yet?',
     topics: [
       [
         'Who are the flowers for?',
-        'Suma takes a string for the tea stall. The rest go north across the river for the evening lamps.',
+        'Some are for Suma’s tea stall. The rest go across the river for the evening lamps.',
       ],
-      [
-        'When do you pick them?',
-        'Just before sunrise, while they’re closed. They open on the journey to market.',
-      ],
+      ['When do you pick them?', 'Before sunrise. They open on the way to the market.'],
     ],
   },
   {
@@ -81,16 +75,13 @@ export const villageResidents: Resident[] = [
       [-81, 5],
       [-80, 38],
     ],
-    greeting: 'Give me a minute, Arjun. I’m counting how many floats we lost to the tide.',
+    greeting: 'One minute, Arjun. I’m checking the nets.',
     again: 'The nets are nearly mended.',
     topics: [
-      [
-        'Did you catch much?',
-        'A basket of sardines and a single sandal. If you find the other one, we’ll have a pair.',
-      ],
+      ['Did you catch much?', 'A basket of sardines and one sandal. Seen the other one?'],
       [
         'Can I see the lighthouse?',
-        'Take the lane inland to Coir Bridge. Turn west on the far bank and follow the red and white tower.',
+        'Cross Coir Bridge. Turn west and look for the red and white tower.',
       ],
     ],
   },
@@ -107,17 +98,14 @@ export const villageResidents: Resident[] = [
       [-63, -52],
       [-63, -26],
     ],
-    greeting: 'Arjun, you’re just in time to help me untie a knot. Or did you come to watch the boats?',
+    greeting: 'Here to help me with this knot, or just watching the boats?',
     again: 'Still watching the water, Arjun?',
     topics: [
       [
         'Did you know my grandfather?',
-        'He drew my first boat. He even drew the crack in the bow. I fixed it that very afternoon.',
+        'He drew my first boat, right down to the crack in the front. I fixed it that day.',
       ],
-      [
-        'Where does the canal go?',
-        'Walk north across Coir Bridge, then turn east at the next crossing. Look down between the rails for the palm reflections.',
-      ],
+      ['Where does the canal go?', 'Go north over Coir Bridge. Turn east at the next crossing.'],
     ],
   },
   {
@@ -133,17 +121,11 @@ export const villageResidents: Resident[] = [
       [-37, -78],
       [-41, -68],
     ],
-    greeting: 'Could you hold this end? The wind keeps unwinding my coir.',
+    greeting: 'Hold this end for me. The wind keeps pulling the rope loose.',
     again: 'That last coil held nicely. Thank you.',
     topics: [
-      [
-        'What is coir?',
-        'Fibre from coconut husks. I twist it into yarn, then braid the strands into rope for the landing.',
-      ],
-      [
-        'Is there a way to market?',
-        'Cross the canal heading east. Follow the bend south and take Paddy Bridge back over the river.',
-      ],
+      ['What is coir?', 'It’s fibre from coconut shells. I twist it into rope for the boats.'],
+      ['Is there a way to market?', 'Cross the canal to the east. Turn south and cross Paddy Bridge.'],
     ],
   },
   {
@@ -159,17 +141,11 @@ export const villageResidents: Resident[] = [
       [-25, -55],
       [-30, -27],
     ],
-    greeting: 'Look at the egrets following the plough. They always know when we’ve started work.',
+    greeting: 'Look at those white birds. They follow us as we plough.',
     again: 'You’ve come back to check on the birds!',
     topics: [
-      [
-        'Where are the paddies?',
-        'Follow the shop fronts east. When the stalls end, keep going until the fields open on your right.',
-      ],
-      [
-        'Is the rice ready?',
-        'See those green heads standing straight? We wait until they turn gold and bow under their own weight.',
-      ],
+      ['Where are the paddies?', 'Walk east past the shops. The rice fields are on your right.'],
+      ['Is the rice ready?', 'It’s still green. We pick it when it turns gold and bends over.'],
     ],
   },
   {
@@ -190,12 +166,9 @@ export const villageResidents: Resident[] = [
     topics: [
       [
         'Where do you get your tea?',
-        'From the slopes behind the temple. Cross Vellara Bridge and follow the road around the shrine to find the footpath.',
+        'From the hills behind the temple. Cross Vellara Bridge and follow the path around the shrine.',
       ],
-      [
-        'What smells so good?',
-        'Ginger. I crush it with the back of a spoon just before the milk begins to rise.',
-      ],
+      ['What smells so good?', 'Fresh ginger. I crush it just before the milk boils.'],
     ],
   },
   {
@@ -211,16 +184,13 @@ export const villageResidents: Resident[] = [
       [10, -18.4],
       [-5, -19],
     ],
-    greeting: 'Open your hand, Arjun. Rub that little pod between your fingers.',
+    greeting: 'Rub this pod between your fingers, Arjun.',
     again: 'Still got the scent of cardamom on your hands?',
     topics: [
-      [
-        'What is it?',
-        'Green cardamom. My sister sends it down from the hills. Suma saves the broken pods for her tea.',
-      ],
+      ['What is it?', 'Green cardamom from the hills. Suma uses it in her tea.'],
       [
         'Where is the well?',
-        'Walk west past the last stall, then turn south. You’ll see a round stone rim before you reach the pond.',
+        'Walk west past the stalls, then turn south. The well is just before the pond.',
       ],
     ],
   },
@@ -240,14 +210,8 @@ export const villageResidents: Resident[] = [
     greeting: 'Try tapping along. One, two, three… and leave the fourth beat empty.',
     again: 'Have you been practising that rhythm?',
     topics: [
-      [
-        'What do you play?',
-        'The chenda. I learnt by listening from the temple gate until the teacher called me in.',
-      ],
-      [
-        'How do I get there?',
-        'Go straight north over the broad wooden bridge. The gate stands at the top of the rise.',
-      ],
+      ['What do you play?', 'The chenda. It’s a drum I learned to play at the temple.'],
+      ['How do I get there?', 'Go north across the wooden bridge. The gate is at the top of the hill.'],
     ],
   },
   {
@@ -264,17 +228,11 @@ export const villageResidents: Resident[] = [
       [-60, 10],
       [-49, 2],
     ],
-    greeting: 'There’s a loose stitch on your shoulder strap. Don’t let that pack spill into the pond.',
+    greeting: 'Your bag strap is loose. Let me fix it before it breaks.',
     again: 'How’s the strap holding up?',
     topics: [
-      [
-        'Where do you work?',
-        'By the pond. I like to sew near the window where the light comes off the water.',
-      ],
-      [
-        'What are you making?',
-        'Curtains for the boat cabins. Biju wanted blue, but I found a green that matches the canal.',
-      ],
+      ['Where do you work?', 'By the pond. I sew by the window.'],
+      ['What are you making?', 'Boat curtains. Biju asked for blue. I like the green of the canal.'],
     ],
   },
   {
@@ -293,16 +251,16 @@ export const villageResidents: Resident[] = [
       [22, -19],
       [20, -3],
     ],
-    greeting: 'Mind the edge of the bund. I just patched a leak with wet clay.',
+    greeting: 'Watch your step. I just fixed a leak in the bank.',
     again: 'Dry shoes this time?',
     topics: [
       [
         'Why build those ridges?',
-        'Each plot needs a different depth of water. A little cut in the ridge lets me fill the next one.',
+        'Each field needs a different amount of water. These banks help me control it.',
       ],
       [
         'Can I cycle through?',
-        'The road runs along the southern edge. I’d keep the wheels there and explore the narrow banks on foot.',
+        'Cycle on the road to the south. It’s safer to walk on the narrow banks.',
       ],
     ],
   },
@@ -320,17 +278,14 @@ export const villageResidents: Resident[] = [
       [42, -103],
       [6, -103],
     ],
-    greeting: 'Listen. On a still day I can hear the falls from the tea rows.',
+    greeting: 'Listen. You can hear the falls from here.',
     again: 'Did you follow the sound?',
     topics: [
       [
         'Which path leads to the falls?',
-        'Head east from the fork behind the temple. Stay on the path above the rocks until you reach the clearing.',
+        'Go east at the fork behind the temple. Follow the path above the rocks.',
       ],
-      [
-        'Which leaves do you pick?',
-        'The two youngest leaves and the bud. The older leaves stay on the bush for the next flush.',
-      ],
+      ['Which leaves do you pick?', 'Just the bud and the two youngest leaves.'],
     ],
   },
 ]
@@ -354,12 +309,9 @@ export const meera: Resident = {
   topics: [
     [
       'I’m sorry. Do I know you?',
-      'We grew up together. You always folded the bow twice. I can show you again, if you like.',
+      'We grew up together. You folded the tip of each boat twice. Want me to show you?',
     ],
-    [
-      'Where did we play?',
-      'By the bend near the village fork. We would run all the way to the bridge to see whose boat came first.',
-    ],
+    ['Where did we play?', 'By the fork in the road. We raced our paper boats to the bridge.'],
   ],
 }
 export const residents = [...villageResidents, meera]

@@ -245,16 +245,16 @@ export class QuestRuntime {
         ],
       ]
     if (this.game?.scene === 'passage')
-      return [['A narrow cleft leads down beneath the falls.', 'വെള്ളച്ചാട്ടത്തിനടിയിലേക്ക് ഇടുങ്ങിയ വഴി.']]
+      return [['A narrow path leads under the falls.', 'വെള്ളച്ചാട്ടത്തിനടിയിലേക്ക് ഇടുങ്ങിയ വഴി.']]
     if (this.game?.scene !== 'intro')
       return [['Ravi · Follow the current round the bend.', 'രവി · ഒഴുക്കിനൊപ്പം വളവ് തിരിയൂ.']]
     return [
       [
-        'Arjun · How do I know the sound of that bell, but not this room?',
+        'Arjun · I know that bell. Why can’t I remember this room?',
         'അർജുൻ · മണിയൊച്ച പരിചിതമാണ്. ഈ മുറി എന്തേ ഓർമയില്ല?',
       ],
       [
-        'Leela · You’re home, Arjun. You’ve been recovering since the accident. Come sit with me.',
+        'Leela · You’re home, Arjun. You had an accident. Come sit with me.',
         'ലീല · നീ വീട്ടിലാണ് അർജുൻ. അപകടം കഴിഞ്ഞ് സുഖം പ്രാപിക്കുകയാണ്. ഇവിടെ വന്നിരിക്കൂ.',
       ],
     ]
