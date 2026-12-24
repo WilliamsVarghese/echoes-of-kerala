@@ -14,7 +14,7 @@ import {
 export { trail, width } from './plan.ts'
 
 import { coastalDistance, inletDistance } from './regions/west.ts'
-import { falls } from './regions/uplandsPlan.ts'
+import { falls, ridge } from './regions/uplandsPlan.ts'
 import { createRelief } from './relief.ts'
 
 export const northEdge = 176
@@ -110,7 +110,14 @@ for (let z = -northEdge; z <= edge; z++) {
   for (let x = -edge; x <= edge; x++) {
     const a = (z + northEdge) * side + x + edge
     margins[a] = roadMargin(x, z)
-    vertices.set([x, baseElevation(x, z) + relief(x, z, margins[a]), z], a * 3)
+    // A weathered shelf beneath the ruined facade. Blend back into the
+    // mountainside before the tea paths or the waterfall approach.
+    const dx = Math.abs(x - ridge[0]),
+      dz = z - ridge[1]
+    const shelf = (1 - MathUtils.smoothstep(dx, 8, 12)) * (1 - MathUtils.smoothstep(Math.abs(dz), 3, 9))
+    const natural = baseElevation(x, z) + relief(x, z, margins[a])
+    const ledge = 11.15 - 0.075 * dz + 0.18 * Math.sin(x) + 3.6 * MathUtils.smoothstep(-dz, 1, 5)
+    vertices.set([x, MathUtils.lerp(natural, ledge, shelf), z], a * 3)
     if (z < edge && x < edge) {
       triangles.set([a, a + side, a + 1, a + 1, a + side, a + side + 1], index)
       index += 6

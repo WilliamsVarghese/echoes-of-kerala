@@ -2,7 +2,9 @@ import { fragmentTable } from './fragments.ts'
 import { Vector3 } from 'three'
 import type { Input } from '../input.ts'
 import type { QuestRuntime } from '../story/QuestRuntime.ts'
-import { chapters, names, memories } from '../story/chapters.ts'
+import { names, memories } from '../story/chapters.ts'
+import { storySteps as chapters } from '../story/Journey.ts'
+import { laterMemories, endings, closing } from '../story/kingdom.ts'
 import { goods, jobs, type Line } from '../story/VillageTrade.ts'
 import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import { drawAtlas } from './atlas.ts'
@@ -186,10 +188,62 @@ export function journeyPages(
         })
     choice('Leave', close)
   }
+  function epilogue() {
+    const q = get(),
+      ending = endings[q.choice!]
+    say(ending.title, [ending.line, ...closing], () => {
+      show(
+        'Completed',
+        '<div class="chapterLabel">Main story complete · 10/10</div><h2>Echoes of Kerala — Completed</h2><p class="speech">' +
+          ending.title +
+          '</p><p>' +
+          ending.detail +
+          '</p>',
+      )
+      choice('Continue free exploration', close)
+    })
+  }
+  function decide() {
+    const q = get()
+    text('The guardian’s legacy', 'What should become of the treasure?')
+    endings.forEach((e, i) =>
+      choice(e.title, () => {
+        text(e.title, e.detail + ' This decision is final for this journey.')
+        choice('Go back', decide)
+        choice('Confirm my choice', () => {
+          if (!q.finish('legacy', [i])) return
+          hunt.pin = undefined
+          reach()
+          epilogue()
+        })
+      }),
+    )
+  }
   function action() {
     const q = get(),
       a = run.nearby
     if (!a || input.reading || input.paused) return
+    if (a.id === 'mechanism' && a.index !== undefined) {
+      const step = q.current
+      reach()
+      const ok = q.activate(a.index)
+      sound(ok)
+      if (q.done.has(step.id)) {
+        text(step.title, step.note!)
+        choice('Continue', close)
+      } else if (!ok && step.kind === 'pillar') {
+        text(
+          'The rings go dark',
+          'The order resets. Two hands to carry, three voices to witness, one home to return to.',
+        )
+        choice('Try again', close)
+      }
+      return
+    }
+    if (a.id === 'ascend' || a.id === 'descend') {
+      run.passage(a.id === 'descend')
+      return
+    }
     if (a.id === 'wade' || a.id === 'climb') {
       run.crossRocks()
       return
@@ -233,12 +287,31 @@ export function journeyPages(
     }
     function done(answer?: number[]) {
       if (!q.finish(s.id, answer)) return
+      if (s.id === 'waterGate') run.passage(true)
       hunt.pin = undefined
       if (typeof s.at !== 'string') reach()
       if (s.note && q.scene === undefined) {
         text(s.item ?? s.title, s.note)
         choice('Continue', close)
       } else close()
+    }
+    if (s.id === 'legacy') return decide()
+    if (s.id === 'confront') {
+      const present = () => {
+        text(
+          'Devan blocks the exit',
+          'Which piece of evidence proves he planned to sell the collection?',
+        )
+        for (const id of ['diary', 'invoice', 'royalKey']) {
+          const item = chapters.find((x) => x.id === id)!.item!
+          choice(item, () => {
+            if (id === 'invoice') return say('Devan', s.lines!, done)
+            text(item, 'I need something with his signature and the prices.')
+            choice('Check the evidence', present)
+          })
+        }
+      }
+      return present()
     }
     if (s.lock) {
       const { marks, answer, hint } = s.lock
@@ -324,24 +397,26 @@ export function journeyPages(
         run.bike,
         q.current.title,
         run.side ?? run.target,
-        q.fragments + Number(q.complete),
+        q.fragments + Number(q.assembled),
       )
       const sidebar = page.querySelector<HTMLElement>('aside')!
       const link = button(
-        q.fragments === 5 && !q.complete ? 'Assemble fragments' : 'Treasure map · ' + q.fragments + '/5',
+        q.fragments === 5 && !q.assembled
+          ? 'Assemble fragments'
+          : 'Treasure map · ' + q.fragments + '/5',
         () => open('Fragments'),
         false,
         sidebar,
       )
       sidebar.prepend(link)
     } else if (name === 'Fragments') {
-      const assembling = q.fragments === 5 && !q.complete
+      const assembling = q.fragments === 5 && !q.assembled
       show(
         name,
         '<div class="chapterLabel">Treasure map · ' +
           q.fragments +
           '/5</div><h2>' +
-          (q.complete
+          (q.assembled
             ? 'The lost kingdom · Eastern forest'
             : assembling
               ? 'Join the five seals'
@@ -349,7 +424,7 @@ export function journeyPages(
           '</h2><div class="joined"></div><div class="pieces"></div><p role="status">' +
           (assembling
             ? 'Select the seals in the order scratched on the compass. See your journal.'
-            : q.complete
+            : q.assembled
               ? 'The route ends at the ruined courtyard east of Stone Hollow.'
               : 'Keep exploring to find the remaining pieces.') +
           '</p>' +
@@ -370,6 +445,17 @@ export function journeyPages(
         },
         sound,
       )
+      if (q.current.kind === 'map')
+        button('Trace the waterway', () => {
+          if (!q.finish('studyMap')) return
+          hunt.pin = undefined
+          q.trade.tracked = ''
+          text(
+            'The waterway',
+            'The well, the canal and the tide. Follow the path south to Stone Hollow, then take the southeast fork.',
+          )
+          choice('Follow the trail', close)
+        })
       button('World map', () => open('Map'))
     } else if (name === 'Journal') {
       show(
@@ -390,7 +476,9 @@ export function journeyPages(
             .join(''),
       )
       const tasks = page.querySelector<HTMLElement>('.tasks')!
-      button('Memories · ' + q.fragments + '/5', () => open('Memories'), false, tasks)
+      if (q.choice !== undefined)
+        button('Replay ending · ' + endings[q.choice].title, epilogue, false, tasks)
+      button('Memories · ' + q.memoryCount, () => open('Memories'), false, tasks)
       button('Village jobs', () => open('Jobs'), false, tasks)
       button(
         'Subtitles · ' + (q.language ? 'മലയാളം' : 'English'),
@@ -443,19 +531,27 @@ export function journeyPages(
     } else if (name === 'Memories') {
       show(
         name,
-        '<div class="chapterLabel">Memory journal</div><h2>' + q.fragments + ' of 5 recovered</h2>',
+        '<div class="chapterLabel">Memory journal</div><h2>' +
+          q.memoryCount +
+          ' memories recovered</h2>',
       )
-      for (let i = 1; i <= 5; i++)
+      const scenes = [...memories, ...laterMemories]
+      for (let i = 1; i <= Math.max(5, q.memoryCount); i++)
         button(
-          i <= q.fragments ? 'Replay · ' + memories[i - 1].title : 'Locked · ' + i,
+          i <= q.memoryCount ? 'Replay · ' + scenes[i - 1].title : 'Locked · ' + i,
           () => {
             q.play(i)
             close()
           },
-          i > q.fragments,
+          i > q.memoryCount,
         ).className = 'job'
+      for (const s of entries) {
+        if (s.id === 'tape' || s.id === 'lastTape')
+          button('Replay · ' + s.item, () => say(s.item!, s.lines!)).className = 'job'
+      }
     } else {
       const list = entries.flatMap((s) => (s.item ? [s.item] : []))
+      if (q.choice === 2) list.push('Mother’s brass boat')
       const cargo = jobs.filter((j) => t.work[j.id] === 'carrying').map((j) => j.item)
       show(
         name,
@@ -506,7 +602,7 @@ export function journeyPages(
       else return false
       return true
     }
-    if (code === 'KeyR' && run.underground) {
+    if (code === 'KeyR' && (run.underground || run.palace)) {
       run.recover()
       return true
     }

@@ -5,6 +5,9 @@ import { marketPostBox } from './world/regions/postBox.ts'
 import { underfall } from './world/regions/underfall.ts'
 import { camps } from './world/regions/camps.ts'
 import { storySites } from './world/regions/storySites.ts'
+import { kingdomSites } from './world/regions/kingdom.ts'
+import { landmarkArt } from './world/regions/landmarkArt.ts'
+import { loadGate, templeArt } from './world/regions/templeArt.ts'
 import { recollections } from './story/Memories.ts'
 import { errands } from './world/regions/errands.ts'
 import { Journey } from './story/Journey.ts'
@@ -74,12 +77,13 @@ async function start() {
   const focusLight = landscape(scene, clock)
   const precipitation = weather(scene, clock)
   mark('resources')
-  const [avatar, updateLamps, updatePlanting, grove, homeShell] = await Promise.all([
+  const [avatar, updateLamps, updatePlanting, grove, homeShell, gate] = await Promise.all([
     Avatar.load(),
     prepareLamps(scene),
     planting(scene, clock),
     groveModels(),
     loadHome(),
+    loadGate(),
     environment(scene),
     prepareBranches().catch((e) => console.warn('Leaf fallback', e)),
     RAPIER.init().then(() => mark('rapier')),
@@ -88,15 +92,19 @@ async function start() {
   mark('world')
   scene.add(avatar.root)
   const sim = new Simulation()
+  avatar.ground = sim
   const animateBox = village(scene, sim, homeShell)
   waterside(scene, sim, clock)
-  const updateSites = landmarks(scene, sim, clock)
+  const updateSites = landmarks(scene, sim, clock, !!gate)
+  const updateArt = landmarkArt(scene, sim)
+  const updateTemple = templeArt(scene, gate)
   const updateTerrain = dressTerrain(scene, sim, clock, grove)
   const showErrands = errands(scene, sim)
   const showPostBox = marketPostBox(scene)
   const landing = camps(scene, sim)
   const caveView = underfall(scene, sim)
   const sites = storySites(scene, sim)
+  const kingdom = kingdomSites(scene, sim)
   const room = study(scene, sim, loadGuest)
   sim.structures.build()
   sim.world.step()
@@ -134,7 +142,13 @@ async function start() {
         distant.unshift(i)
         return
       }
-      if (i === 0 || i === 8 || w.position.distanceToSquared(sim.feet) < 42 ** 2) return loadResident(i)
+      if (
+        i === 0 ||
+        i === 8 ||
+        w.person.name === 'Rajan' ||
+        w.position.distanceToSquared(sim.feet) < 42 ** 2
+      )
+        return loadResident(i)
       distant.push(i)
     }),
   )
@@ -149,7 +163,14 @@ async function start() {
   }
   route.cue = (ok) => audio.mechanism(ok)
   const hunt = new TreasureHunt(sim, bike)
-  const recall = recollections(scene, sim, rig.camera, avatar.root, villagers[8]!.root)
+  const recall = recollections(
+    scene,
+    sim,
+    rig.camera,
+    avatar.root,
+    villagers[8]!.root,
+    villagers[life.walkers.findIndex((w) => w.person.name === 'Rajan')]!.root,
+  )
   const direct = storyView(rig.camera, avatar, animateBox)
   const model = new BikeView()
   scene.add(model.root)
@@ -304,6 +325,7 @@ async function start() {
     saves.restore(record, (state) => {
       updateSites(state)
       sites(story.journey, 0, true)
+      kingdom(story.journey)
     })
     route.start()
     previous.copy(sim.feet)
@@ -377,7 +399,10 @@ async function start() {
     direct(story)
     showErrands(story.journey)
     showPostBox(pos)
+    updateArt(pos, clock.value)
+    updateTemple(pos)
     recall(story.journey, landing(story.journey))
+    kingdom(story.journey)
     model.update(bike, pos, facing)
     villagers.forEach((v, i) => v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
     caveView(route, rig.camera)

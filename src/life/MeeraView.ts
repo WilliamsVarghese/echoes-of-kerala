@@ -1,7 +1,7 @@
 import { Bone, Euler, Group, MathUtils, Quaternion, SkinnedMesh, Sphere, Vector3 } from 'three'
 import type { Walker } from './VillageLife.ts'
 
-// Imported characters have weighted bind poses but no animation clips.
+// Imported characters use their bind poses and village motion instead of showcase clips.
 // Apply motion in anatomical axes, accounting for each joint's parent.
 export function meeraView(w: Walker, model: Group) {
   return importedView(w, model, 1.65 / 1.4435, true)
@@ -41,13 +41,19 @@ export function importedView(w: Walker, model: Group, scale: number, meera = fal
   const torso = control(bone('Spine2')),
     head = control(bone('Head'))
   const skirt = w.person.name === 'Leela'
+  const sari = w.person.name === 'Suma'
+  const elder = w.person.name === 'Madhavan'
   const carrying = skirt || w.person.name === 'Nikhil'
   const sides = [1, -1].map((s) => {
     const side = s === 1 ? 'Left' : 'Right'
     const arm = bone(side + 'Arm')
     const forearm = bone(side + 'ForeArm')
-    lower(arm, forearm, new Vector3((skirt ? 0.33 : meera ? 0.27 : 0.21) * s, -1, -0.04))
-    lower(forearm, bone(side + 'Hand'), new Vector3((skirt ? 0.14 : 0.06) * s, -1, 0.24))
+    lower(arm, forearm, new Vector3((skirt ? 0.33 : sari ? 0.36 : meera ? 0.27 : 0.21) * s, -1, -0.04))
+    lower(
+      forearm,
+      bone(side + (sari ? 'ForeArm1' : 'Hand')),
+      new Vector3((skirt ? 0.14 : 0.06) * s, -1, 0.24),
+    )
     return {
       s,
       arm: control(arm),
@@ -88,9 +94,9 @@ export function importedView(w: Walker, model: Group, scale: number, meera = fal
     gesture = MathUtils.damp(gesture, talking ? 1 : 0, 6, dt)
     const phase = w.stride * 1.32
     const breath = Math.sin(t * 2.12)
-    hips.position.y = base + (pace * (0.007 - 0.008 * Math.cos(2 * phase))) / (meera ? 1 : scale)
+    hips.position.y = base + (pace * (0.007 - 0.008 * Math.cos(2 * phase))) / (meera || sari ? 1 : scale)
     torso(
-      0.009 * breath + 0.018 * pace,
+      0.009 * breath + 0.018 * pace + (elder ? 0.045 : 0),
       0.056 * pace * Math.cos(phase),
       0.017 * Math.sin(phase) * pace + 0.012 * breath,
     )

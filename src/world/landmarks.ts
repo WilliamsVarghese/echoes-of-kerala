@@ -1,5 +1,6 @@
 import { PointLight, type Scene, type IUniform } from 'three'
 import { highlands } from './regions/highlands.ts'
+import { gateRows } from './regions/templeArt.ts'
 import { treasureSites } from './regions/treasure.ts'
 import type { Simulation } from '../physics/Simulation.ts'
 import { Build, roof, column, wood, teak, stone, gold, lamp } from './build.ts'
@@ -32,7 +33,7 @@ function rosette(b: Build, x: number, y: number, z: number, r: number, brass: bo
   b.tiles(0)
 }
 
-function shrine(b: Build) {
+function shrine(b: Build, carvedGate: boolean) {
   const ivory = 0xffdfac,
     red = 0xa6321e
   // The rear shrine is enclosed. The colonnade, courtyard and gate are walkable.
@@ -123,7 +124,10 @@ function shrine(b: Build) {
     b.cone(gold, j * 0.72, 15.9, 0, 0.23, 0.82)
   }
   for (const s of [-1, 1]) {
-    for (const z of [18.69, 21.33]) column(b, s * 2.72, z, 0, 3.78, 0.36)
+    for (const z of gateRows) {
+      if (carvedGate) b.collider(s * 2.72, 1.89, z, 0.66, 3.78, 0.66)
+      else column(b, s * 2.72, z, 0, 3.78, 0.36)
+    }
     b.box(red, s * 6.74, 0.88, 20, 7.5, 1.76, 0.51, true)
     // Overhang the gate ends so the trim and the red wall don't share a face.
     b.box(ivory, s * 6.74, 1.7, 20, 7.54, 0.26, 0.61)
@@ -203,7 +207,7 @@ function courtyard(b: Build) {
 function hollow(scene: Scene, sim: Simulation) {
   const [x, z] = cave
   const base = height(x, z + 1)
-  const b = new Build(scene, sim, 'Stone Hollow', x, z, 0, base)
+  let b = new Build(scene, sim, 'Stone Hollow', x, z, 0, base)
   const rand = randomSource(9292)
   // A descending, open-ended tunnel cut into the hillside, widening into a sunken room.
   for (let j = 0; j < 10; j++) {
@@ -214,7 +218,12 @@ function hollow(scene: Scene, sim: Simulation) {
       const r = 3.4 + rand() * 0.9
       b.dome(j % 2 ? 0x615b4b : 0x504e40, s * (span + r * 0.42), y + 1.21, dz, r, 6.06, 4.33)
       // Back the irregular stone faces with overlapping rock so the sky never leaks in.
-      b.box(0x39332d, s * (span + 1.46), y + 1.59, dz, 3.24, 5.96, 2.32, true)
+      b.box(0x39332d, s * (span + 1.46), y + 1.59, dz, 3.24, 5.96, 2.32)
+      // The new chamber narrows along its eastern wall near the tablet.
+      // Keep the shell solid at ground level even above the sunken floor.
+      const inside = j < 5 ? 2.18 : s < 0 ? 3.52 : j === 5 ? 3.35 : 2.9
+      const outside = j < 5 ? (s < 0 ? 4.8 : 5.36) : s < 0 ? 7.08 : 7.55
+      b.collider((s * (inside + outside)) / 2, y + 2.85, dz, outside - inside, 8.48, 2.32)
       b.dome(0x546728, s * (span + 1.54), y + 3.63, dz, 3.84, 1.58, 3.72)
     }
     const roofY = Math.max(3.81 + y, 1.03)
@@ -223,7 +232,9 @@ function hollow(scene: Scene, sim: Simulation) {
     b.box(0x423931, 0, roofY + 0.48, dz, span * 2 + 2.4, 1.49, 2.34, true)
   }
   b.dome(0x443932, 0, -0.21, -17.3, 10.4, 7, 3.5)
-  b.box(0x45392d, 0, -0.21, -17.3, 9, 7, 3.1, true)
+  b.collider(4.25, 1.4, 3, 1.65, 4.6, 2)
+  b.collider(0, 1.8, -18.85, 12, 5.2, 1.36)
+  b.collider(0, -0.21, -17.3, 9, 7, 3.1)
   // Fractured basalt follows the existing collision shell. Keep the centre
   // and camera path clear while breaking up the silhouette and straight walls.
   const chips = randomSource(82)
@@ -277,6 +288,10 @@ function hollow(scene: Scene, sim: Simulation) {
         0.128,
       )
   }
+  // Keep the lamps, tablet and backing rock independent of the streamed shell.
+  b.finish()
+  b = new Build(scene, sim, 'Stone Hollow seals', x, z, 0, base)
+  b.box(0x45392d, 0, -0.21, -17.3, 9, 7, 3.1)
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 12
     b.box(
@@ -318,9 +333,14 @@ function hollow(scene: Scene, sim: Simulation) {
   b.finish()
 }
 
-export function landmarks(scene: Scene, sim: Simulation, clock: IUniform<number> = { value: 0 }) {
+export function landmarks(
+  scene: Scene,
+  sim: Simulation,
+  clock: IUniform<number> = { value: 0 },
+  carvedGate = false,
+) {
   highlands(scene, sim, clock)
-  shrine(new Build(scene, sim, 'Lotus Temple', ...temple))
+  shrine(new Build(scene, sim, 'Lotus Temple', ...temple), carvedGate)
   courtyard(new Build(scene, sim, 'Old Courtyard', ...ruin))
   hollow(scene, sim)
   return treasureSites(scene, sim)

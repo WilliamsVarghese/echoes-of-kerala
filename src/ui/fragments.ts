@@ -9,7 +9,7 @@ export function fragmentTable(
   sound: (ok: boolean) => void,
 ) {
   const lock = q.current.lock
-  const slots: number[] = q.complete ? assembly.slice() : []
+  const slots: number[] = q.assembled ? assembly.slice() : []
   const tray = page.querySelector<HTMLElement>('.pieces')!
   const row = page.querySelector<HTMLElement>('.joined')!
   const feedback = page.querySelector<HTMLElement>('[role=status]')!
@@ -59,7 +59,7 @@ export function fragmentTable(
     }
   }
   paint()
-  if (q.complete || q.fragments < 5) return
+  if (q.assembled || q.fragments < 5) return
   page.querySelector<HTMLButtonElement>('#resetSheets')!.onclick = () => {
     slots.length = 0
     paint()

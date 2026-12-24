@@ -9,7 +9,8 @@ export type Step = {
   title: string
   help: string
   at?: Vector3 | string
-  kind?: 'reach' | 'plate' | 'cross' | 'enter' | 'assemble'
+  kind?: 'reach' | 'plate' | 'cross' | 'enter' | 'assemble' | 'map' | 'mirror' | 'pillar'
+  memory?: number
   range?: number
   lines?: Line[]
   item?: string
@@ -25,15 +26,19 @@ export const names = [
   'Secrets Beneath the Water',
   'Beyond the Mist',
   'The Hidden Cave',
+  'The Lost Kingdom',
+  'The Guardian’s Trial',
+  'The Man Behind the Mystery',
+  'The Guardian’s Legacy',
 ]
-export const numerals = ['', 'I', 'II', 'III', 'IV', 'V', 'VI']
+export const numerals = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
 export const chapters: Step[] = []
 export const memories: { title: string; lines: Line[] }[] = []
 export const journeyEnd: Step = {
   id: 'end',
-  chapter: 6,
-  title: 'The Forgotten Past',
-  help: 'Explore freely · M shows the lost kingdom in the eastern forest',
+  chapter: 10,
+  title: 'Main story complete',
+  help: 'Explore freely · J for memories and village jobs',
 }
 export const digits = '0123456789'.split('')
 export const symbols = ['☀ Sun', '❀ Lotus', '≋ Wave', '☾ Moon']
@@ -508,7 +513,7 @@ chapters.push(
     help: 'Look by the shutters on the right',
     at: ground(15.26, -105.8),
     item: 'Diary II · 2 July',
-    note: '2 July. I marked the path beyond the falls. My son knows where to find a spare lamp.',
+    note: '2 July. We kept the ruined shrine on our left all the way to Upper Falls. I marked the path beyond the spray. My son knows where to find a spare lamp.',
   },
   {
     id: 'pageC',

@@ -3,6 +3,7 @@ import * as T from 'three'
 import { modelLoader } from '../assets/models.ts'
 import { createArjun } from './arjunRig.ts'
 import { flat, FootPath, runCycle, walkCycle } from './gait.ts'
+import { Footing, type FootingSurface } from './footing.ts'
 import { fitExplorer, restPitch } from './fitExplorer.ts'
 import {
   axle,
@@ -58,6 +59,10 @@ function reach(
 
 export class Avatar {
   readonly root = new T.Group()
+  ground?: FootingSurface
+  private drop = 0
+  private strideScale = 1
+  private readonly groundNormal = new T.Vector3()
   private readonly mixer = new T.AnimationMixer(this.root)
   private hips: T.Object3D
   private body: T.Object3D
@@ -66,6 +71,7 @@ export class Avatar {
   private neckZ: number
   private limbs: {
     s: number
+    support: Footing
     hip: T.Object3D
     knee: T.Object3D
     foot: T.Object3D
@@ -122,7 +128,7 @@ export class Avatar {
         arm: node('arm' + id),
         elbow: node('elbow' + id),
       }
-      this.limbs.push({ s, ...joints })
+      this.limbs.push({ s, support: new Footing(), ...joints })
       for (const part of Object.values(joints)) this.originals.set(part, part.quaternion.clone())
     }
     asset.scene.traverse((obj) => {
@@ -185,11 +191,20 @@ export class Avatar {
     // Use the interpolated travel after collisions. Ignore respawns,
     // time spent jumping and the moving saddle.
     const stepping = grounded && !seat && speed > 0.12 && distance <= 7 * dt + 0.01
-    const next = this.stride + (stepping ? distance / cycleLength : 0)
+    // A stride covers less horizontal distance along an incline. Project
+    // both its clock and ankle path, leaving side slopes at full length.
+    let scale = 1
+    const n = this.groundNormal
+    if (stepping && this.ground?.footSurface(pos.x, pos.y, pos.z, n) !== undefined) {
+      scale = n.y / Math.hypot(n.y, Math.sin(angle) * n.x + Math.cos(angle) * n.z)
+    }
+    this.strideScale = T.MathUtils.damp(this.strideScale, scale, 22, dt)
+    const travel = stepping ? distance / this.strideScale : 0
+    const next = this.stride + travel / cycleLength
     const contact = Math.floor(2 * next) !== Math.floor(2 * this.stride)
     this.footstep = this.moving > 0.25 && contact
     if (contact) this.sinceContact = (next % 0.5) * cycleLength
-    else if (stepping) this.sinceContact += distance
+    else this.sinceContact += travel
     this.stride = next % 1
     const gait = this.moving * (1 - this.air)
     const { Idle, Walk, Run, Jump } = this.actions
@@ -267,12 +282,18 @@ export class Avatar {
         target.set(
           hip.position.x - this.hips.position.x,
           this.path.y - this.hips.position.y,
-          this.path.z,
+          this.path.z * this.strideScale,
         )
         pole.set(0.094 * s, 0, -1)
         reach(hip, knee, 0.413, 0.397, walking, foot)
         foot.rotateX(this.path.pitch * walking)
       }
+    }
+    if (this.ground && grounded && !seat) {
+      this.plantFeet(this.ground, pos, angle, dt)
+    } else if (this.ground) {
+      this.drop = 0
+      for (const limb of this.limbs) limb.support.reset()
     }
     if (this.reachTime > 0) {
       this.reachTime = Math.max(0, this.reachTime - dt)
@@ -299,6 +320,30 @@ export class Avatar {
       m.opacity = source.opacity * visibility
     }
   }
+  private plantFeet(ground: FootingSurface, pos: T.Vector3, angle: number, dt: number) {
+    const sin = Math.sin(angle),
+      cos = Math.cos(angle)
+    const pelvis = this.hips.position
+    let drop = 0
+    for (const { support, hip, knee, foot } of this.limbs) {
+      drop = Math.max(
+        drop,
+        support.place(ground, pos, sin, cos, pelvis, hip, knee, foot, this.moving, dt),
+      )
+    }
+    // Give the downhill leg room to extend without stretching the skeleton.
+    this.drop = Math.max(drop, T.MathUtils.damp(this.drop, drop, 8, dt))
+    const weight = 1 - this.air
+    pelvis.y -= this.drop * weight
+    for (const { s, hip, knee, foot, support } of this.limbs) {
+      target.subVectors(support.ankle, pelvis)
+      pole.set(0.094 * s, 0, -1)
+      reach(hip, knee, 0.413, 0.397, weight)
+      inverse.copy(hip.quaternion).multiply(knee.quaternion).invert().multiply(support.rotation)
+      foot.quaternion.slerp(inverse, weight)
+    }
+  }
+
   // Pose over the idle clip. Sit up first, swing both legs over the edge,
   // then plant the feet and straighten into the normal walking pose.
   wake(progress: number) {

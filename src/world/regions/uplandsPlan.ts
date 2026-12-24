@@ -1,4 +1,5 @@
 import type { Point } from '../plan.ts'
+export const ridge: Point = [43, -121]
 export const falls: Point = [71, -119]
 export const teaLine = (z: number) => 4 + 8 * Math.sin(0.121 * z)
 // Keep the near leaf clusters and the underlying hedge on the same contour.
@@ -25,5 +26,6 @@ export const fallsPath: Point[] = [
   [falls[0], -103],
 ]
 export function uplandReserve(x: number, z: number) {
+  if (Math.abs(x - ridge[0]) < 10 && Math.abs(z - ridge[1]) < 6) return true
   return (x > -28 && x < 36 && z < -106 && z > -165) || Math.hypot(x - falls[0], z - falls[1]) < 14
 }

@@ -4,11 +4,14 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Scene } from 'three'
 import { Simulation, step } from '../src/physics/Simulation.ts'
 import { village } from '../src/world/village.ts'
+import { landmarkArt } from '../src/world/regions/landmarkArt.ts'
 import { landmarks } from '../src/world/landmarks.ts'
 import { dressTerrain } from '../src/world/details.ts'
 import { waterside } from '../src/world/water.ts'
 import { camps } from '../src/world/regions/camps.ts'
 import { storySites } from '../src/world/regions/storySites.ts'
+import { kingdomSites } from '../src/world/regions/kingdom.ts'
+import { meeting } from '../src/story/kingdom.ts'
 import { QuestRuntime } from '../src/story/QuestRuntime.ts'
 import { Journey } from '../src/story/Journey.ts'
 import { Bicycle } from '../src/vehicles/Bicycle.ts'
@@ -27,7 +30,8 @@ const sim = new Simulation(),
   clock = { value: 0 }
 village(scene, sim)
 waterside(scene, sim, clock)
-landmarks(scene, sim, clock)
+landmarks(scene, sim, clock, true)
+landmarkArt(scene, sim)
 dressTerrain(scene, sim, clock)
 camps(scene, sim)
 const move = storySites(scene, sim)
@@ -54,6 +58,12 @@ function walk(...targets: [number, number][]) {
   }
 }
 after(() => sim.world.free())
+test('the carved gate keeps the Lotus Temple route open and blocks pillar crossings', () => {
+  start(0, -57)
+  walk([0, -63], [0, -66], [0, -63.31])
+  for (let i = 0; i < 84; i++) tick(1, 0)
+  assert.ok(sim.feet.x > 1.8 && sim.feet.x < 2.3)
+})
 test('walk from the temple flower to the east chamber after opening', () => {
   start(0, -72)
   walk([6.8, -72], [8.42, -76.5])
@@ -168,9 +178,149 @@ test('versioned checkpoints preserve each story boundary, side work, purchased b
   assert.ok(!decode(JSON.stringify({ ...save, journey: { ...save.journey, money: 9999 } })))
   assert.ok(!decode(JSON.stringify({ ...save, journey: { ...save.journey, done: ['assemble'] } })))
   saves.restore(save, () => {})
-  assert.ok(story.journey?.complete)
+  assert.ok(story.journey?.assembled)
   assert.equal(story.journey?.trade.money, 150)
   assert.equal(bike.position.x, -42)
   saves.restore(saves.classic('auto')!, () => {})
   assert.equal(story.journey, undefined)
+})
+test('on foot from the falls to the settlement, through the three gates and back to the forest', async () => {
+  const sites = kingdomSites(scene, sim)
+  const life = {
+    walkers: [
+      {
+        person: { name: 'Meera' },
+        position: meeting.clone(),
+        stationAt(v: typeof meeting) {
+          this.position.copy(v)
+        },
+      },
+    ],
+    nearby() {},
+    reset() {},
+    elder: {},
+  } as unknown as VillageLife
+  const bike = new Bicycle(sim),
+    story = new ChapterOne(sim, bike, life)
+  const game = (story.journey = new Journey())
+  story.restore('journey', false)
+  const run = (activeRoute = new QuestRuntime(story, sim, bike, life))
+  game.done = new Set(chapters.map((s) => s.id))
+  game.plate = 3
+  game.trade.borrowed = true
+  run.start()
+  sites(game)
+  start(71, -107)
+  assert.ok(game.finish('studyMap'))
+  const interact = (id: string) => {
+    assert.equal(game.current.id, id)
+    assert.equal(run.nearby?.id, 'story', id + ' at ' + sim.feet.toArray())
+    assert.ok(game.finish(id, game.current.lock?.answer))
+    game.endScene()
+    sites(game)
+  }
+  walk([65, -101], [63, -98], [63, -85], [58, -84], [58, -74], [52, -72], [51, -64], [56, -57])
+  interact('friend')
+  walk([64, -57], [64, -64], [61.7, -63.4])
+  interact('well')
+  walk([66.35, -65])
+  interact('canal')
+  walk([62, -66.6])
+  interact('tide')
+  walk([64, -66.6])
+  interact('waterGate')
+  run.passage(true)
+  assert.ok(run.palace)
+  walk([64, -61])
+  interact('emblem')
+  walk([61, -61.5])
+  interact('gallery')
+  function activate(x: number, z: number, i: number) {
+    walk([x, z])
+    assert.equal(run.nearby?.index, i, game.current.id + ' at ' + sim.feet.toArray())
+    assert.ok(game.activate(i))
+  }
+  activate(62, -64.5, 1)
+  activate(62, -60.6, 2)
+  walk([62, -63], [67, -63])
+  activate(67.3, -64.5, 1)
+  activate(65.4, -64.3, 2)
+  walk([64, -63], [61, -63])
+  activate(60.9, -59, 0)
+  interact('royalKey')
+  walk([61, -63], [64, -63], [64, -66.25])
+  for (let i = 0; i < 44; i++) tick(0, -1)
+  assert.ok(sim.feet.z > -67)
+  interact('royalDoor')
+  walk([64, -70], [61.4, -70])
+  interact('charter')
+  walk([66.6, -70])
+  interact('records')
+  run.recover()
+  walk([64, -60], [58, -58.5])
+  interact('diary')
+  interact('invoice')
+  walk([56.8, -58.5])
+  interact('warning')
+  walk([51, -56])
+  interact('trailOne')
+  walk([45, -55])
+  interact('trailTwo')
+  walk([40, -53.8])
+  interact('case')
+  interact('tape')
+  walk([40.8, -53.8])
+  interact('ambush')
+  walk([54, -56], [64, -57], [64, -66.5])
+  assert.equal(run.nearby?.id, 'descend')
+  run.passage(true)
+  walk([63, -60], [63, -63], [64, -66], [64, -72])
+  interact('entrance')
+  interact('vaultDoor')
+  walk([64, -75], [61.35, -75])
+  interact('coins')
+  walk([61.35, -77])
+  interact('ornaments')
+  walk([66.65, -77])
+  interact('manuscripts')
+  walk([66.65, -75])
+  interact('sculpture')
+  walk([62, -77.1])
+  interact('evidence')
+  walk([64, -78])
+  interact('secretDoor')
+  walk([64, -82.25])
+  interact('lastTape')
+  const saves = new Saves(
+    sim,
+    bike,
+    story,
+    new TreasureHunt(sim, bike),
+    life,
+    new FollowCamera(),
+    new Climate(),
+    undefined,
+  )
+  const underground = decode(JSON.stringify(saves.snapshot()))!
+  assert.ok(underground)
+  interact('confront')
+  run.recover()
+  walk([64, -57], [54, -56], [41, -54], [40, -60], [40, -70])
+  interact('reunion')
+  assert.equal(run.nearby?.id, 'story')
+  const collection = scene.getObjectByName('Royal collection')!
+  assert.ok(collection.visible)
+  assert.ok(game.finish('legacy', [2]))
+  sites(game)
+  assert.ok(!collection.visible)
+  walk([40, -64])
+  const final = await importSave(new Blob([exportSave(saves.snapshot())]))
+  saves.restore(underground, () => sites(story.journey))
+  assert.ok(collection.visible)
+  assert.ok(run.palace && sim.grounded)
+  assert.equal(run.game?.current.id, 'confront')
+  saves.restore(final, () => sites(story.journey))
+  assert.equal(run.game?.choice, 2)
+  assert.ok(!run.palace && sim.grounded)
+  activeRoute = undefined
 })

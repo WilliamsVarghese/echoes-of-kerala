@@ -1,12 +1,9 @@
 import type { Scene } from 'three'
 import type { Simulation } from '../../physics/Simulation.ts'
 import { Build, wood, teak, roof, column } from '../build.ts'
-import { canoe, kettuvallam } from './boats.ts'
+import { canoe } from './boats.ts'
 
 export function backwaters(scene: Scene, sim: Simulation) {
-  kettuvallam(scene, sim, -76, -38, 1.47)
-  kettuvallam(scene, sim, -46, -38, 1.28)
-  kettuvallam(scene, sim, -49, -79, 0.03)
   canoe(scene, sim, -56, -44, 1.1, 0xb4482c)
   canoe(scene, sim, -50, -57, 0.08, 0x055757)
   // Walk-in coir store and fish auction sheds at the village landing.

@@ -217,7 +217,26 @@ export function neighbourView(w: Walker, source: Group) {
   return view
 }
 
+// The privately licensed tea seller is compiled locally by import-temple.
+const teaSeller = import.meta.env
+  ? import.meta.glob<{ default: (w: Walker) => Promise<ReturnType<typeof importedView>> }>(
+      './suma.local.js',
+    )
+  : {}
 export async function villagerView(w: Walker) {
+  if (w.person.name === 'Madhavan' || w.person.name === 'Suma') {
+    try {
+      if (w.person.name === 'Madhavan')
+        return importedView(
+          w,
+          (await modelLoader().loadAsync('/assets/characters/Elder.glb')).scene,
+          1.72 / 1.845,
+        )
+      if (teaSeller['./suma.local.js']) return await (await teaSeller['./suma.local.js']()).default(w)
+    } catch (error) {
+      console.warn('Using previous village model for ' + w.person.name, error)
+    }
+  }
   if (w.person === meera)
     return meeraView(w, (await modelLoader().loadAsync('/assets/characters/Meera.glb')).scene)
   if (['Leela', 'Fathima', 'Nikhil'].includes(w.person.name)) {
