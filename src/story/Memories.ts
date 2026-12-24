@@ -1,4 +1,6 @@
 import * as T from 'three'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { devanAt, fatherPoint } from './kingdom.ts'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Journey } from './Journey.ts'
 import type { Simulation } from '../physics/Simulation.ts'
@@ -6,18 +8,51 @@ import { home } from '../world/regions/west.ts'
 import { indoors } from './ChapterOne.ts'
 import { Build, gold, teak } from '../world/build.ts'
 
-// Reuse loaded actors. Scene doubles never register a Rapier or navigation body.
+// A story actor occupies one spot only during a live encounter. Flashbacks
+// share the rig but never move the village resident or its crowd agent.
+function encounter(sim: Simulation, root: T.Object3D) {
+  let body: RAPIER.Collider | undefined, last: T.Vector3 | undefined
+  const arm = root.getObjectByName('armL')!,
+    head = root.getObjectByName('head')!
+  return (point?: T.Vector3) => {
+    root.visible = !!point
+    if (point !== last) {
+      body ??= sim.world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.285))
+      body.setEnabled(!!point)
+      if (point) body.setTranslation({ x: point.x, y: point.y + 0.85, z: point.z })
+      last = point
+    }
+    if (!point) return
+    root.position.copy(point)
+    root.rotation.y = Math.atan2(point.x - sim.feet.x, point.z - sim.feet.z)
+    const sway = Math.sin(performance.now() * 0.002)
+    arm.rotation.set(0.29 + 0.1 * sway, 0, 0.11)
+    head.rotation.set(0.045 * sway, 0, 0)
+  }
+}
 export function recollections(
   scene: T.Scene,
   sim: Simulation,
   camera: T.PerspectiveCamera,
   player: T.Group,
   actor: T.Group,
+  rival: T.Group,
 ) {
+  const devan = clone(rival)
+  devan.name = 'Devan'
+  devan.traverse((o) => {
+    if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) {
+      o.material = o.material.clone()
+      o.material.color.multiplyScalar(0.68)
+    }
+  })
+  scene.add(devan)
+  const showRival = encounter(sim, devan)
   const father = clone(actor)
   father.name = 'Krishnan'
   father.scale.setScalar(1.02)
   scene.add(father)
+  const showFather = encounter(sim, father)
   const joint = (id: string) => father.getObjectByName(id)!
   const desk = new Build(scene, sim, 'Field chart', home.x, home.z, home.yaw)
   desk.box(0xffdd95, 2.76, 1.248, -1.99, 0.85, 0.018, 0.49, false, -0.04)
@@ -58,6 +93,7 @@ export function recollections(
   return (q: Journey | undefined, boat: T.Object3D) => {
     const id = q?.scene,
       t = Math.min(1, (q?.elapsed ?? 0) / 7.4)
+    showRival(q && id === undefined ? devanAt(q) : undefined)
     debris.visible = id === 5
     lantern.visible = id === 4
     if (id === 'ending') {
@@ -73,7 +109,7 @@ export function recollections(
       player.visible = false
     }
     chart.visible = id === 1
-    child.visible = id === 2
+    child.visible = id === 2 || id === 6
     father.visible = typeof id === 'number'
     light.visible = father.visible
     if (id === 'intro') {
@@ -92,8 +128,11 @@ export function recollections(
       camera.position.copy(boat.position).add(eye.set(3.6, 2.75, 5.25))
       camera.lookAt(boat.position)
     }
-    if (!father.visible) return
-    player.visible = false
+    const reunion = id === undefined && q?.done.has('confront')
+    if (!father.visible && !reunion) {
+      showFather()
+      return
+    }
     const seated = id === 1
     father.rotation.y = home.yaw
     for (const side of ['L', 'R']) {
@@ -103,8 +142,25 @@ export function recollections(
       joint('elbow' + side).rotation.x = seated ? 0.51 : 0.08
     }
     joint('chest').rotation.x = seated ? -0.22 : 0
+    if (reunion) {
+      showFather(fatherPoint)
+      joint('armR').rotation.set(0.45, 0, -0.16)
+      return
+    }
+    player.visible = false
     joint('head').rotation.x = (seated ? -0.33 : 0) + 0.079 * Math.sin(t * 7)
     light.intensity = 1.55
+    if (id === 6 || id === 7) {
+      father.position.set(63.3, -6, -63)
+      father.rotation.y = -2.22
+      child.position.set(65 - t * 0.9, -6, -62.5)
+      child.rotation.y = 1.13
+      child.getObjectByName('armR')!.rotation.z = -0.45 - 0.3 * Math.sin(7 * t)
+      joint('armL').rotation.x = 0.8 + 0.27 * Math.sin(t * 5)
+      light.position.set(64, -4, -62)
+      camera.position.set(65 - t * 1.6, -4.56, -59.8 - t)
+      camera.lookAt(63.8, -4.92, -63)
+    }
     if (id === 5) {
       father.position.set(52, 1.45, -93.9)
       father.rotation.y = Math.PI

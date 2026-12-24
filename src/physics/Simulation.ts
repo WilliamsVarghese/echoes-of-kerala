@@ -7,6 +7,8 @@ import { crossings, openWater, deck, waterLevel } from '../world/plan.ts'
 export const step = 1 / 60
 export const footOffset = 0.87
 const radius = 0.32
+const climbAngle = Math.PI * 0.26
+const soleFilter = RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
 const cameraProbe = new RAPIER.Ball(0.18)
 const noRotation = { x: 0, y: 0, z: 0, w: 1 }
 
@@ -18,6 +20,7 @@ export class Simulation {
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly motor = this.world.createCharacterController(0.015)
+  private readonly soleRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   readonly feet = new Vector3()
   private velocity = new Vector3()
   private safe = new Vector3()
@@ -68,7 +71,8 @@ export class Simulation {
       this.body,
     )
     this.motor.enableSnapToGround(0.25)
-    this.motor.setMaxSlopeClimbAngle(Math.PI * 0.26)
+    this.motor.enableAutostep(0.2, 0.24, false)
+    this.motor.setMaxSlopeClimbAngle(climbAngle)
     this.motor.setMinSlopeSlideAngle(Math.PI * 0.28)
     this.reset()
   }
@@ -157,6 +161,19 @@ export class Simulation {
     this.grace = this.jumpBuffer = this.speed = this.recoveryTime = 0
     this.grounded = true
     this.recovered = false
+  }
+
+  // The foot probes use the same terrain triangles, treads and decks as
+  // the walking capsule. Reject walls, sensors and moving bodies.
+  footSurface(x: number, y: number, z: number, normal: Vector3) {
+    const ray = this.soleRay
+    ray.origin.x = x
+    ray.origin.y = y + 0.38
+    ray.origin.z = z
+    const hit = this.world.castRayAndGetNormal(ray, 0.89, true, soleFilter)
+    if (!hit || hit.timeOfImpact <= 0 || hit.normal.y < Math.cos(climbAngle)) return
+    normal.copy(hit.normal).normalize()
+    return ray.origin.y - hit.timeOfImpact
   }
 
   cameraLimit(origin: Vector3, direction: Vector3, distance: number, speaker?: RAPIER.Collider) {

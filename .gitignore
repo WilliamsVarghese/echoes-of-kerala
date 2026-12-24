@@ -3,5 +3,6 @@ dist/
 *.log
 .vite/
 *.local
+src/life/suma.local.js
 scripts/Kerala_T4.local.ipynb
 .colab-backups/

@@ -7,6 +7,7 @@ import { FollowCamera } from '../src/render/FollowCamera.ts'
 import { village } from '../src/world/village.ts'
 import { houseShell } from './actorLoader.ts'
 import { waterside } from '../src/world/water.ts'
+import { landmarkArt } from '../src/world/regions/landmarkArt.ts'
 import { landmarks } from '../src/world/landmarks.ts'
 import { dressTerrain } from '../src/world/details.ts'
 import {
@@ -32,6 +33,7 @@ const scene = new Scene(),
 village(scene, sim, await houseShell())
 waterside(scene, sim, time)
 landmarks(scene, sim)
+landmarkArt(scene, sim)
 const draw = dressTerrain(scene, sim, time)
 after(() => sim.world.free())
 function start(...pos: Point) {
@@ -74,7 +76,7 @@ test('all render batches have finite positions and bounds', () => {
     'Village well',
     'Rice Terraces',
     'Arjun’s garden',
-    'Kettuvallam',
+    'Moored rowboat',
     'Fishing canoe',
     'Shore lift net',
     'Vellara Lighthouse',

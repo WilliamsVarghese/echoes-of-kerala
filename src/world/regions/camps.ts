@@ -71,7 +71,7 @@ export function camps(scene: Scene, sim: Simulation) {
   estate.dome(gold, 1.38, 1.57, -1.31, 0.27, 0.27, 0.11)
   estate.finish()
   const boat = new Build(scene, sim, 'Ravi’s canoe', 0, 0, 0, 0)
-  hull(boat, 5.4, 1.4, 0x155b52, false, false)
+  hull(boat, 5.4, 1.4, 0x155b52, false)
   const canoe = boat.finish()
   const supplies: { mesh: { visible: boolean }; key: string }[] = []
   for (const [x, name] of [

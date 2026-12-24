@@ -1,12 +1,55 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Backwaters, Stone Hollow and the ridge shrine
+
+The three open boats share one mesh and material. Ravi's ferry, the fishing canoes and their story sequences remain separate. The Stone Hollow replacement follows the existing descent and widens around the lamps and tablet. Its collision bounds leave the eastern route to the courtyard open. The pressure plates, equipment, chamber lights and rear seal are independent of the streamed shell.
+
+Krishnan's 2 July diary entry mentions the ruined shrine on the left when walking east from the tea estate. Look north near the bend at (43, −103). The scan sits at (43, −121) with a blocked doorway. It is a visual landmark with no new interaction, waypoint or save flag. Lotus Temple and the Old Courtyard retain their existing roles.
+
+Run `node_modules\.bin\tsx.cmd scripts/import-landmarks.ts "$HOME\Downloads"` in PowerShell with the original three GLBs and Python with Pillow available. Append `boat`, `cave` or `ridge` to rebuild just one. Reimport the cave after changes to its terrain profile. The three compressed models total about 11 MB and stream independently on approach. The game retains simple scenery if a download fails. See [the asset manifest](public/assets/MANIFEST.md) for the credits and noncommercial restriction on the ridge scan.
+
+Run `npm test` and `npm run build`. The asset tests check the source links and licences, hull dimensions, cave clearances and the ridge footprint. The journey tests exercise the pressure plates and eastern return path with the new colliders. For visual checks, inspect all three moorings, the climb from the tea rows, the cave mouth and the lamp-lit panel at the bottom.
+
+## Chapters VII–X · The Lost Kingdom
+
+After joining the five fragments in Chapter VI, open **M → Treasure map → Trace the waterway**. Older journey saves with a joined map resume at this step. The classic grandfather quest stays separate. If a village job or custom pin is active, **J → Track story** restores the main waypoint.
+
+Use **F** on foot to inspect objects and speak. The marker points to the courtyard entrance or palace stairs when a goal is on the other floor. **R** returns to the courtyard from anywhere in the palace. A bicycle, purchases and village work are optional. **J → Memories** includes the two new memories and recovered recordings. The recordings use English and Malayalam dialogue captions without new voice audio.
+
+<details>
+<summary>Show puzzle answers and ending spoilers</summary>
+
+7. **The Lost Kingdom** — Keep east of the cave cliffs on the walk south from Upper Falls, then turn west around the ridge to the fork. Meet Meera at the southeast bend. Enter the eastern courtyard from the south. Read the well, canal and tide stones. Set **Lotus → Wave → Moon** at the north wall. Collect the emblem inside.
+8. **The Guardian’s Trial** — Inspect the beam source. From the initial alignment leave mirror 1 alone, turn mirror 2 south and mirror 3 east. Each press flips a mirror. Touch the pillars with **2 → 3 → 1** rings and enter **231** at the single-ring pillar. Use the royal key, read the copper plates and inspect the register.
+9. **The Man Behind the Mystery** — Return outside. Study the diary and sale list at the canvas camp. Talk to Meera. Count the two red strips, three strips and single case tie westward. Enter **231**. Play the tape, face Devan, escape east and return through the courtyard. Inspect the north wall beyond the register.
+10. **The Guardian’s Legacy** — Use the key and emblem. Inspect the coins, necklace, manuscripts, sculpture and pack. Enter **Fish → Bird → Boat → Lamp**. Play the last reel and present the **Signed sale list**. Leave the palace, follow the trail west and head north to the two houses. Speak to Krishnan twice.
+
+Choose **1**, **2** or **3** and confirm separately. Preserving the kingdom keeps the collection on its plinths. Entrusting it to the archaeology department clears the plinths. The family ending also clears them and adds Mother’s brass boat to the backpack. The completion screen returns to free exploration. **J → Replay ending** reopens the chosen epilogue. Use a separate manual save before confirming to try other outcomes.
+
+</details>
+
+### Implementation and verification
+
+- `src/story/kingdom.ts` extends the ordered objectives with 41 steps. `Journey` validates the completed sequence, mirror angles, partial pillar sequence and final decision. Local and portable saves retain their existing format. The palace floor is restored only for unlocked rooms.
+- `src/world/regions/kingdom.ts` builds the story sites once after assembly. Existing terrain and courtyard buildings stay in place. The new rooms have their own floor, local light, gated passages and interaction points below the courtyard. The surface props and their collision volumes switch off for earlier saves.
+- Meera uses her existing walker. Devan uses a separate instance of Rajan’s rig. Krishnan uses his existing memory actor based on Unni. The original villagers keep their roles. No new asset downloads or dependencies are needed.
+- `tests/kingdom.test.ts` covers the old Chapter VI boundary, puzzle failures, every objective checkpoint and all endings. `tests/journey-world.test.ts` walks a Rapier character from the falls through the palace, camp and refuge, then restores an underground save and a completed portable save. Chrome checks use test positioning between objectives and exercise the field book, encounters, completion options and local storage.
+
 ## Arjun’s walk and sprint
 
-The game passes the horizontal distance between rendered positions to `Avatar.update`. The inspection viewer uses speed and elapsed time so the same character can walk in place. A full left-to-left stride covers 1.81 m at a walk and 3.25 m at a sprint. The controller still targets 3.15 and 6.4 m/s. Acceleration, collision response, jumping and bicycle physics are unchanged.
+The game passes the horizontal distance between rendered positions to `Avatar.update`. The inspection viewer uses speed and elapsed time so the same character can walk in place. A full left-to-left stride on level ground covers 1.81 m at a walk and 3.25 m at a sprint. The controller still targets 3.15 and 6.4 m/s.
 
 `src/player/gait.ts` describes the ankle path in metres. During stance the shoe rolls about its toe. Running adds a flight phase and a higher heel recovery. The existing rig handles knee bends, arm swing and transitions to the saddle. Each half-stride triggers a footfall in `Soundscape`. Jumping, riding and large position corrections skip the step clock.
 
-The tests in `tests/graphics.test.ts` check the GLB toe contact, opposite arm swing, heel clearance and footfall counts at 30, 60 and 120 Hz. Contact is relative to the character’s ground plane. Each shoe does not independently sample steep slopes or stairs.
+The tests in `tests/graphics.test.ts` check the GLB toe contact, opposite arm swing, heel clearance and footfall counts at 30, 60 and 120 Hz.
+
+### Slopes and stairs
+
+`src/player/footing.ts` samples the heel, middle and toe of each shoe against fixed Rapier surfaces. The higher tread supports a shoe that spans a stair edge. On hills, each ankle follows its own surface normal. The pelvis lowers to keep the downhill leg within reach. A seventh probe during movement adjusts stride length along the grade. Jumping and cycling bypass these probes.
+
+The walking controller allows automatic steps up to 20 cm with 24 cm of clear landing width. The existing climb angle limit still applies. Decorative geometry without a collision surface cannot support a foot. No stairs were added to the map.
+
+`tests/footing.test.ts` checks the player GLB on tilted surfaces, walking and running in both directions on a simulated 42° grade, standing across two treads, traversing a five-step test staircase and stopping at a high ledge. The bridge check covers sensor filtering. Local Chrome checks used the lookout hillside and Vellara Bridge.
 
 ## Bake ground and water with the VS Code Colab extension
 
@@ -34,7 +77,15 @@ In headless Chrome on Intel Iris Xe at Medium (960 × 640 window), a 60-frame fo
 
 ## Model credits
 
-Players can select Credits on the title screen or in the pause menu. Back and Escape return to the screen that opened the credits. The six Sketchfab entries in `src/ui/credits.ts` include model and creator links, the shared CC BY 4.0 licence and adaptation notes. The credits test compares them with the shipped GLB metadata. Indian Teenager uses the current creator name Nodeaxis Interactive and retains the original Pixel_Monster credit.
+Players can select Credits on the title screen or in the pause menu. Back and Escape return to the screen that opened the credits. The ten Sketchfab entries in `src/ui/credits.ts` link each model, creator and individual licence. See the [asset manifest](public/assets/MANIFEST.md) for the source records and adaptation notes.
+
+### Madhavan, Suma and the Lotus Temple
+
+Madhavan uses Kalakar’s character at the village fork. Suma uses the saree model at the market tea stall. Both use their existing walkers, dialogue, collision and save indices. The game drives gestures and movement in place of the showcase clips. The elder uses 15 pose joints derived from the original 497 control and deformation joints. The sari retains the original skeleton, including its extra forearm joints.
+
+Run `node_modules\.bin\tsx.cmd scripts/import-temple.ts "$HOME\Downloads"` in PowerShell to regenerate these adaptations from the four named downloads using the existing tools and Python with Pillow. The original files remain in Downloads. The private Suma module `src/life/suma.local.js` is ignored by Git. A local Vite build includes this module when present, so keep that build private. A clean checkout without the module loads the previous Suma model. The wall relief is restricted to noncommercial use. Review these two licences before public deployment.
+
+The carved gate reuses one shaft and bracket pair four times and keeps the central walking route open. The reliefs share one set of texture maps that load within 50 metres of the gate. The stage puzzles and their marker positions remain unchanged. `tests/temple-art.test.ts` checks the fitted gate, relief clearance and actor movement. `tests/journey-world.test.ts` checks the entrance and pillars against the walking controller.
 
 ## Arjun's home and three village residents
 
@@ -56,7 +107,7 @@ The [asset guide](public/assets/README.md) covers rebuilding the character. Repe
 
 ## Earlier supplied models · Meera and the spice market
 
-- **Meera** wears a red sari and a darker red blouse. She walks between the garden lane and the village fork near the first village objective. Approach on foot and press F. Choose 1 or 2 to talk about childhood, then F or Esc to leave. Her recollections change after the second map fragment and the ending. J → Subtitles selects English or Malayalam in the six-chapter journey. Meeting her is optional. It never advances the main objective or changes the inventory.
+- **Meera** wears a red sari and a darker red blouse. She walks between the garden lane and the village fork near the first village objective. Approach on foot and press F. Choose 1 or 2 to talk about childhood, then F or Esc to leave. Her recollections change after the second map fragment and the ending. J → Subtitles selects English or Malayalam. Her village conversations are optional through Chapter VI. She joins the investigation in Chapter VII.
 - **Indian post box** stands at the roadside corner of Nikhil’s spice stall. It is decorative only. Its original eight parts are drawn as one 1.32 m prop, seated just below the terrain surface with contact shading and the existing shadow settings. It loads within 52 m of the player. It has no interaction, quest or collision registration.
 - **Previous Arjun model** used a fitted game mesh with a separate head and neck because the original Tripo GLB was unavailable. The supplied male FBX is a static base mesh with separate eyebrows. Its archives lack a matching skin and eye texture set, rig and explicit licence. Neither the FBX nor those textures were added to the game.
 
@@ -109,7 +160,7 @@ The story is playable with an empty purse. A selected job shows beneath the main
 4. **Secrets Beneath the Water** — Find Ravi, gather coir and resin, repair the canoe and board on foot. Examine the register inside the fishing hut. Hook, Float and Net give **143**. Read the letter and collect the third piece. Return from the jetty. If you leave early, Ravi’s landing still offers passage.
 5. **Beyond the Mist** — Speak to Anju and Jose on the tea path. Enter the bungalow from the south. Read the register, both shelves and the last page. The three diary days give **629**. Take the fourth piece.
 6. **The Hidden Cave** — Stand between the cairn and the rock ring at Upper Falls. Press F to cross the rocks, then wade into the spray. If you have no light, climb back at the rocks and collect the lamp on the cairn. Return through the spray. Read the threshold. Step on **Moon → Lotus → Wave**. Walk around the middle plate between Moon and Lotus. Turn the next seals in order of ray count, **Lotus → Wave → Moon**. Search the pack for the compass and final piece.
-7. **Map assembly** — In M, assemble **House → Wave → Lotus → Lantern → Tea leaf**. Join the map. The eastern forest location appears on the atlas. Skipping the closing shot still leaves the world and outstanding jobs available. The story stops here.
+7. **Map assembly** — In M, assemble **House → Wave → Lotus → Lantern → Tea leaf**. Join the map. The eastern forest location appears on the atlas. Skipping the closing shot still leaves the world and outstanding jobs available. Open the treasure map again to begin Chapter VII.
 
 </details>
 

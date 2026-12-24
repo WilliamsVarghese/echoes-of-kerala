@@ -118,9 +118,9 @@ test('all six chapters can be finished on foot for zero rupees with five skippab
   }
   assert.deepEqual(recalls, [1, 2, 3, 4, 5])
   assert.equal(q.fragments, 5)
-  assert.ok(q.complete)
+  assert.ok(q.assembled && !q.complete)
   assert.equal(q.trade.money, 0)
   assert.deepEqual(q.trade.bought, [])
-  assert.equal(q.chapter, 6)
+  assert.equal(q.chapter, 7)
   for (const j of jobs) assert.ok(q.trade.accept(j))
 })

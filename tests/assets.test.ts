@@ -10,8 +10,9 @@ import { actorLoader } from './actorLoader.ts'
 import { surfaceMaterial } from '../src/assets/materials.ts'
 import { Avatar } from '../src/player/Avatar.ts'
 import { modelCredits } from '../src/ui/credits.ts'
+import { existsSync } from 'node:fs'
 
-test('in-game Sketchfab credits match the six shipped model files', async () => {
+test('in-game Sketchfab credits match the embedded titles, authors, sources and licences', async () => {
   const io = new NodeIO()
   const files = [
     'characters/arjun',
@@ -20,9 +21,15 @@ test('in-game Sketchfab credits match the six shipped model files', async () => 
     'characters/Dhoti',
     'props/arjun-home',
     'props/indian-post-box',
+    'characters/Elder',
+    'props/lotus-pillar',
+    'props/lotus-relief',
+    'props/boat',
+    'props/cave',
+    'props/ridge',
   ]
   const sources = new Set(modelCredits.map((c) => 'https://sketchfab.com/3d-models/' + c.model))
-  assert.equal(sources.size, files.length)
+  assert.equal(sources.size, files.length + 1)
   for (const file of files) {
     const { json } = await io.binaryToJSON(await readFile('public/assets/' + file + '.glb'))
     const data = json.asset.extras as Record<string, string>
@@ -30,8 +37,13 @@ test('in-game Sketchfab credits match the six shipped model files', async () => 
     const credit = modelCredits.find((c) => c.title === data.title)
     assert.ok(credit, file)
     assert.equal(data.source, 'https://sketchfab.com/3d-models/' + credit.model)
-    assert.match(data.license, /^CC-BY-4\.0 /)
-    const author = file === 'characters/arjun' ? 'Pixel_Monster' : credit.creator
+    assert.ok(data.license.startsWith((credit.license ?? 'CC-BY-4.0') + ' '))
+    const author =
+      file === 'characters/arjun'
+        ? 'Pixel_Monster'
+        : file === 'props/lotus-pillar'
+          ? 'Rushat Saiyush J Narayan'
+          : credit.creator
     assert.equal(
       data.author,
       author + ' (https://sketchfab.com/' + (credit.profile ?? credit.creator) + ')',
@@ -42,6 +54,10 @@ test('in-game Sketchfab credits match the six shipped model files', async () => 
       assert.match(credit.changes, /Pixel_Monster/)
     }
   }
+  const privateCredit = modelCredits.find((c) => c.license === 'SKETCHFAB Standard')!
+  assert.deepEqual([...sources], ['https://sketchfab.com/3d-models/' + privateCredit.model])
+  assert.match(privateCredit.changes, /Pixel_Monster/)
+  assert.ok(!existsSync('public/assets/characters/indian_woman_in_saree.glb'))
 })
 
 test('face texture projection stays centered and invertible through both profiles', () => {

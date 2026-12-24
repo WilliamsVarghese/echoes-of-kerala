@@ -4,6 +4,23 @@ The game serves these files locally. Original project work retains the project's
 
 ## Supplied Sketchfab models
 
+### Backwaters and waterfall trail
+
+- [Boat](https://sketchfab.com/3d-models/boat-5cdc4fc134e84a8d97fb2d3ffaf5c5fb) by [DJMaesen](https://sketchfab.com/bumstrum), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `props/boat.glb` combines the paddle and hull, scaled to six metres and instanced at three moorings with animated pitching and rolling.
+- [Rock Mountain with cave (realistic version)](https://sketchfab.com/3d-models/rock-mountain-with-cave-realistic-version-184293c4ef6f49daa06ea2654a40b6ed) © [Jungle Jim](https://sketchfab.com/jungle_jim), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Sketchfab listing and supplied download screenshot identify the licence. The original GLB carries an older title and copyright notice for the same model ID. Both are preserved in the adapted metadata. `props/cave.glb` follows the Stone Hollow descent and chamber, with diffuse and gloss maps converted to metallic-roughness shading.
+- [Angkor Temple in Kampong Cham Cambodia](https://sketchfab.com/3d-models/angkor-temple-in-kampong-cham-cambodia-88eb6f8836544b53976a5cd696f77b5a) by [3DKapture](https://sketchfab.com/3DKapture), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **Noncommercial only.** `props/ridge.glb` is a cropped portion of the scan, adapted as a fictional ruined shrine on the Upper Falls trail.
+
+All three adaptations use resized textures, combined meshes and Meshopt compression. The original downloads stay outside the repository.
+
+### Lotus Temple and villagers
+
+- [Indian Male Character](https://sketchfab.com/3d-models/indian-male-character-a311adcb82a3457db16a548a8d261114) by [Kalakar](https://sketchfab.com/Kalakar), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `characters/Elder.glb` fits Madhavan. The conversion binds hair to the head, reduces the control rig, bakes the expression, tints the iris rings, adapts garment weights, omits covered skin and resizes textures.
+- [Indian Woman in Saree](https://sketchfab.com/3d-models/indian-woman-in-saree-b5965a93b03440dea65160f7cbac1fc7) by [Nodeaxis Interactive](https://sketchfab.com/ar.jethin), credited as Pixel_Monster in the file. [Sketchfab Free Standard](https://sketchfab.com/licenses). Local Suma adaptation with reduced hair, sari and texture detail and game-driven poses. Keep the generated module and the private build containing it out of public repositories and asset downloads.
+- [Hindu Temple Pillar](https://sketchfab.com/3d-models/hindu-temple-pillar-3603511f971e4379aa5ef9ec5b3b1052) by [Rush At Games](https://sketchfab.com/rushat_saiyush), credited as Rushat Saiyush J Narayan in the file. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `props/lotus-pillar.glb` contains one shaft and bracket from the set. The game fits four instances to the gate and applies the local stone material.
+- [Free India Wall Temple](https://sketchfab.com/3d-models/free-india-wall-temple-42b9445ff1604799898dadeb0e8aacb6) by [Mega 3D](https://sketchfab.com/3dlandscape), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **Noncommercial use only.** `props/lotus-relief.glb` preserves the carving with reduced PBR maps. Four instances flank the gate. Omit or separately license this work before commercial use.
+
+### Previously integrated models
+
 The following supplied GLBs identify their respective creators and [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) in their asset metadata. Preserve these credits with distributed copies. The adapted files retain the embedded credits.
 
 - [Indian House Old](https://sketchfab.com/3d-models/indian-house-old-3beb064c1ae841c5beb556b5aa267036) by [bhagathartworks](https://sketchfab.com/bhagathartworks), CC BY 4.0. `props/arjun-home.glb` fits the existing homestead. Removed the enclosed yard, opened the front wall and interior, adjusted the plaster material and applied Meshopt. The game supplies the interior, open doors, shutters and garden.

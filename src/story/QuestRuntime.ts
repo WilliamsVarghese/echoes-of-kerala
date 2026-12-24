@@ -6,6 +6,16 @@ import type { ChapterOne } from './ChapterOne.ts'
 import { stations, bank, jetty, plates } from './chapters.ts'
 import { jobs, ground, type Line } from './VillageTrade.ts'
 import { shopBike } from './Journey.ts'
+import {
+  inPalace,
+  meeraAt,
+  stairs,
+  threshold,
+  reflectors,
+  pillars,
+  beamCount,
+  pillarOrder,
+} from './kingdom.ts'
 
 const pool = ground(71, -113.3),
   shore = ground(71, -109.93),
@@ -34,6 +44,7 @@ export class QuestRuntime {
     return this.story.journey
   }
   start() {
+    this.post = undefined
     const q = this.game
     this.pressed =
       q?.current.id === 'plates' ? plates.findIndex((p) => q.within(this.sim.feet, p, 0.62)) : -1
@@ -43,6 +54,26 @@ export class QuestRuntime {
       const point = q ? stations[this.name(w.person.name)] : undefined
       if (point) w.stationAt(point)
     }
+    this.placeMeera()
+  }
+  private post?: Vector3
+  private placeMeera() {
+    const q = this.game
+    if (!q?.assembled) return
+    const point = meeraAt(q)
+    if (this.post === point) return
+    this.life.walkers.find((w) => w.person.name === 'Meera')?.stationAt(point)
+    this.post = point
+  }
+  get palace() {
+    const p = this.sim.feet
+    return inPalace(p.x, p.y, p.z)
+  }
+  passage(enter: boolean) {
+    if (!this.available || !this.game?.done.has('waterGate')) return
+    this.move(enter ? stairs : ground(64, -66))
+    this.facePassage()
+    if (enter) this.game.lit = true
   }
   name(id: string) {
     return id === 'Biju' ? 'Ravi' : id
@@ -59,6 +90,7 @@ export class QuestRuntime {
     return Math.abs(p.x - 52) < 3.95 && p.z < -78 && p.z > -96 && p.y < 6
   }
   recover() {
+    if (this.palace) return this.passage(false)
     const q = this.game
     if (!q || !this.available || !q.done.has('enter') || !this.underground) return
     this.pressed = -1
@@ -80,7 +112,17 @@ export class QuestRuntime {
     if (q.island) return q.done.has('third') ? jetty : this.locate(q.current.at)
     if (q.done.has('enter') && !q.done.has('fifth') && !this.underground) return spray
     if (!q.island && q.done.has('sail') && !q.done.has('third')) return bank
-    return this.locate(q.current.at)
+    const point =
+      q.current.kind === 'mirror'
+        ? reflectors[beamCount(q.mirrors)]
+        : q.current.kind === 'pillar'
+          ? pillars[pillarOrder[q.pillars]]
+          : this.locate(q.current.at)
+    if (q.done.has('waterGate')) {
+      if (this.palace && (!point || point.y >= -2)) return stairs
+      if (!this.palace && point && point.y < -2) return threshold
+    }
+    return point
   }
   move(p: Vector3) {
     this.sim.reset(p.x, p.z, p.y + 0.03)
@@ -103,6 +145,12 @@ export class QuestRuntime {
     if (!q || !this.available) return
     const step = q.current
     const p = this.sim.feet
+    if (q.done.has('waterGate')) {
+      if (this.palace && p.z > -59.8 && q.within(p, stairs, 1.6))
+        return { id: 'ascend', label: 'Return to the courtyard' }
+      if (!this.palace && q.within(p, threshold, 1.6))
+        return { id: 'descend', label: 'Descend into the palace' }
+    }
     if (q.done.has('repair') && q.within(p, q.island ? jetty : bank, 1.95))
       return { label: q.island ? 'Return to the riverbank' : 'Board Ravi’s canoe', id: 'ferry' }
     if (q.island && q.done.has('third')) return
@@ -115,6 +163,19 @@ export class QuestRuntime {
     if (q.done.has('enter') && q.within(p, exit, 0.78))
       return { id: 'back', label: 'Return to the waterfall' }
     const target = this.target
+    if (this.palace && (step.kind === 'mirror' || step.kind === 'pillar')) {
+      const mirror = step.kind === 'mirror'
+      const i = (mirror ? reflectors : pillars).findIndex((v) => q.within(p, v, 1.45))
+      if (i >= 0)
+        return {
+          id: 'mechanism',
+          index: i,
+          label: mirror
+            ? 'Turn mirror ' + (i + 1)
+            : 'Touch pillar · ' + (i + 1) + ' ring' + (i ? 's' : ''),
+        }
+      return
+    }
     const inside =
       (!indoorSteps.has(step.id) || this.story.home) &&
       (!(step.chapter === 5 && q.done.has('bungalow')) ||
@@ -147,7 +208,10 @@ export class QuestRuntime {
     if (this.game?.scene === 'ending')
       return [
         ['The Forgotten Past', 'മറന്നുപോയ ഭൂതകാലം'],
-        ['To Be Continued...', 'തുടരും...'],
+        [
+          'Five pieces. One waterway. I know where to start.',
+          'അഞ്ചു കഷണങ്ങൾ. ഒരു ജലപാത. എവിടെ തുടങ്ങണമെന്ന് ഇപ്പോൾ അറിയാം.',
+        ],
       ]
     if (this.game?.scene === 'passage')
       return [['A narrow cleft leads down beneath the falls.', 'വെള്ളച്ചാട്ടത്തിനടിയിലേക്ക് ഇടുങ്ങിയ വഴി.']]
@@ -182,6 +246,7 @@ export class QuestRuntime {
   tick(dt: number) {
     const q = this.game
     if (!q || this.story.stage !== 'journey') return
+    this.placeMeera()
     if (q.done.has('panel')) q.slide = Math.min(1, q.slide + dt)
     if (q.done.has('chest')) q.lid = Math.min(1, q.lid + dt)
     if (q.scene !== undefined) {

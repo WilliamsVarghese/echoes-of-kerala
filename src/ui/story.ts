@@ -1,5 +1,6 @@
 import type { QuestRuntime } from '../story/QuestRuntime.ts'
 import { names, numerals, memories, seals } from '../story/chapters.ts'
+import { laterMemories } from '../story/kingdom.ts'
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { ChapterOne } from '../story/ChapterOne.ts'
 import type { Input } from '../input.ts'
@@ -109,10 +110,11 @@ export function storyHud(
     const scene = q?.scene
     reel.hidden = scene === undefined
     if (q && scene !== undefined) {
-      const memory = typeof scene === 'number' ? memories[scene - 1] : undefined
+      const memory =
+        typeof scene === 'number' ? (memories[scene - 1] ?? laterMemories[scene - 6]) : undefined
       const seal = reel.querySelector<HTMLElement>('.pieceMark')!
-      seal.hidden = typeof scene !== 'number'
-      if (typeof scene === 'number' && seal.textContent !== seals[scene - 1])
+      seal.hidden = typeof scene !== 'number' || scene > 5
+      if (typeof scene === 'number' && scene <= 5 && seal.textContent !== seals[scene - 1])
         seal.textContent = seals[scene - 1]
       const lines = memory?.lines ?? route.lines
       if (scene === 'ending') {
@@ -120,7 +122,10 @@ export function storyHud(
         const reveal = q.line(['Lost kingdom · Eastern forest', 'നഷ്ടരാജ്യം · കിഴക്കൻ കാട്'])
         if (seal.textContent !== reveal) seal.textContent = reveal
       }
-      const title = memory ? 'Map fragment ' + scene + ' / 5 · ' + memory.title : route.caption
+      const title = memory
+        ? (typeof scene === 'number' && scene > 5 ? 'Memory · ' : 'Map fragment ' + scene + ' / 5 · ') +
+          memory.title
+        : route.caption
       const subtitle = lines[Math.min(lines.length - 1, Math.floor(q.elapsed / 3.7))][q.language]
       const h = reel.querySelector('div')!,
         p = reel.querySelector('p')!
@@ -162,10 +167,13 @@ export function storyHud(
     if (text && name.textContent !== text[0]) name.textContent = text[0]
     if (text && help.textContent !== text[1]) help.textContent = text[1]
     const extra = q
-      ? (route.underground && q.done.has('enter')
-          ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
-          : '') +
+      ? (route.palace
+          ? 'R Return to courtyard · '
+          : route.underground && q.done.has('enter')
+            ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
+            : '') +
         (q.current.id === 'plates' ? q.plate + '/3 plates · ' : '') +
+        (q.current.kind === 'pillar' ? q.pillars + '/3 pillars · ' : '') +
         '₹' +
         q.trade.money +
         ' · ' +

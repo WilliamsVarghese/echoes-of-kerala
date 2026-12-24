@@ -1,9 +1,11 @@
 import type { Vector3 } from 'three'
 import { chapters, journeyEnd, type Step } from './chapters.ts'
+import { kingdom, beamCount, pillarOrder, endings } from './kingdom.ts'
 import { VillageTrade, jobs, ground, goods, type Line } from './VillageTrade.ts'
 
 export type SceneId = 'intro' | 'ending' | 'outbound' | 'inbound' | 'passage' | number
 const fragmentSteps = chapters.filter((s) => s.fragment)
+export const storySteps = [...chapters, ...kingdom]
 export const shopBike = ground(7.85, -20.5)
 export class Journey {
   trade = new VillageTrade()
@@ -12,6 +14,25 @@ export class Journey {
   slide = 0
   lid = 0
   plate = 0
+  mirrors = 0
+  pillars = 0
+  choice?: number
+  activate(i: number) {
+    if (this.scene !== undefined || ![0, 1, 2].includes(i)) return false
+    if (this.current.kind === 'mirror') {
+      this.mirrors ^= 1 << i
+      if (beamCount(this.mirrors) === 3) return this.finish('reflection')
+      return i < beamCount(this.mirrors)
+    }
+    if (this.current.kind !== 'pillar') return false
+    if (i !== pillarOrder[this.pillars]) {
+      this.pillars = 0
+      this.attempts++
+      return false
+    }
+    if (++this.pillars === 3) return this.finish('pillars')
+    return true
+  }
   press(id: number) {
     if (this.current.id !== 'plates' || this.scene !== undefined) return false
     if (id !== plateOrder[this.plate]) {
@@ -27,7 +48,7 @@ export class Journey {
   scene?: SceneId
   elapsed = 0
   get current() {
-    return chapters[this.done.size] ?? journeyEnd
+    return storySteps[this.done.size] ?? journeyEnd
   }
   get chapter() {
     return this.current.chapter
@@ -35,8 +56,14 @@ export class Journey {
   get fragments() {
     return fragmentSteps.reduce((n, s) => n + Number(this.done.has(s.id)), 0)
   }
-  get complete() {
+  get assembled() {
     return this.done.has('assemble')
+  }
+  get complete() {
+    return this.done.has('legacy')
+  }
+  get memoryCount() {
+    return this.fragments + Number(this.done.has('emblem')) + Number(this.done.has('records'))
   }
   get tracked() {
     return jobs.find((j) => j.id === this.trade.tracked)
@@ -51,7 +78,14 @@ export class Journey {
     const step = this.current
     if (step === journeyEnd || this.scene !== undefined || step.id !== id) return false
     if (id === 'plates' && this.plate !== 3) return false
+    if (id === 'reflection' && beamCount(this.mirrors) !== 3) return false
+    if (id === 'pillars' && this.pillars !== 3) return false
     if (id === 'light' && !this.trade.light) return false
+    if (id === 'legacy') {
+      if (answer?.length !== 1 || !Number.isInteger(answer[0]) || !endings[answer[0]]) return false
+      this.choice = answer[0]
+      this.trade.tracked = ''
+    }
     if (step.lock && !this.matches(step, answer)) {
       this.attempts++
       return false
@@ -59,6 +93,7 @@ export class Journey {
     this.done.add(id)
     this.attempts = 0
     if (step.fragment) this.play(step.fragment)
+    if (step.memory) this.play(step.memory)
     if (id === 'assemble') this.play('ending')
     return true
   }
@@ -68,7 +103,8 @@ export class Journey {
   }
   play(scene: SceneId) {
     if (this.scene !== undefined) return
-    if (typeof scene === 'number' && (scene < 1 || scene > this.fragments)) return
+    if (typeof scene === 'number' && (!Number.isInteger(scene) || scene < 1 || scene > this.memoryCount))
+      return
     this.scene = scene
     this.elapsed = 0
   }
@@ -93,6 +129,9 @@ export class Journey {
       lit: this.lit,
       island: this.island,
       plate: this.plate,
+      mirrors: this.mirrors,
+      pillars: this.pillars,
+      ...(this.choice !== undefined ? { choice: this.choice } : {}),
       attempts: this.attempts,
     }
   }
@@ -100,7 +139,7 @@ export class Journey {
     if (
       !s ||
       !Array.isArray(s.done) ||
-      !s.done.every((id, i) => id === chapters[i]?.id) ||
+      !s.done.every((id, i) => id === storySteps[i]?.id) ||
       !s.work ||
       typeof s.work !== 'object' ||
       Array.isArray(s.work) ||
@@ -121,12 +160,29 @@ export class Journey {
       return
     const q = new Journey()
     q.done = new Set(s.done)
+    if (q.complete) {
+      if (s.choice === undefined || !Number.isInteger(s.choice) || !endings[s.choice]) return
+      q.choice = s.choice
+    } else if (s.choice !== undefined) return
+    if (s.mirrors !== undefined) q.mirrors = s.mirrors
+    if (s.pillars !== undefined) q.pillars = s.pillars
+    if (
+      !Number.isInteger(q.mirrors) ||
+      q.mirrors < 0 ||
+      q.mirrors > 7 ||
+      ![0, 1, 2, 3].includes(q.pillars) ||
+      (q.mirrors !== 0 && !q.done.has('gallery')) ||
+      (beamCount(q.mirrors) === 3) !== q.done.has('reflection') ||
+      (q.pillars !== 0 && !q.done.has('reflection')) ||
+      (q.pillars === 3) !== q.done.has('pillars')
+    )
+      return
     const t = q.trade
     t.work = { ...s.work }
     t.bought = [...s.bought]
     t.borrowed = s.borrowed
     if (
-      q.chapter !== s.chapter ||
+      (q.chapter !== s.chapter && !(s.chapter === 6 && q.current.id === 'studyMap')) ||
       s.money !== t.money ||
       t.money < 0 ||
       (s.eaten && !t.owns('food')) ||
