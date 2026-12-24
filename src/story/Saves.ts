@@ -1,5 +1,6 @@
 import { Journey } from './Journey.ts'
 import { inPalace } from './kingdom.ts'
+import { inGardens, prepareGardens, tideLevel } from '../world/regions/tidePlan.ts'
 import { Vector3 } from 'three'
 import type { ChapterOne } from './ChapterOne.ts'
 import { items, type TreasureHunt } from './TreasureHunt.ts'
@@ -75,10 +76,25 @@ export function decode(raw: string | null): Save | undefined {
       new Set(bag).size !== bag.length
     )
       return
+    if (
+      s.bike.position[1] >= tideLevel - 1 ||
+      (s.feet[1] >= tideLevel - 1 && (s.version !== 2 || !inGardens(s.feet[1])))
+    )
+      return
     if (s.version === 2) {
       if (!s.journey) return
       const q = Journey.from(s.journey)
       if (!q || (s.bike.riding && (!q.trade.owns('bicycle') || q.island)) || revealed) return
+      if (
+        inGardens(s.feet[1]) &&
+        (!q.done.has('vaultDoor') ||
+          q.island ||
+          s.bike.riding ||
+          Math.abs(s.feet[0]) > 21.5 ||
+          Math.abs(s.feet[2]) > 21.5 ||
+          s.feet[1] < tideLevel)
+      )
+        return
       if (inPalace(...s.feet)) {
         const z = s.feet[2]
         if (
@@ -213,6 +229,7 @@ export class Saves {
       q?.pillars,
       q?.choice,
       inPalace(this.sim.feet.x, this.sim.feet.y, this.sim.feet.z),
+      inGardens(this.sim.feet.y),
       q?.island,
       q?.lit,
       q?.language,
@@ -302,6 +319,7 @@ export class Saves {
     // Legacy saves can sit below a raised ridge. Preserve elevated positions
     // on steps and furniture, as well as the player's original XZ coordinates.
     const [x, y, z] = s.feet
+    if (inGardens(y)) prepareGardens(sim)
     this.room?.restore(x, z, s.doorOpen)
     sim.reset(x, z, story.journey && inPalace(x, y, z) ? -5.97 : Math.max(y, height(x, z)))
     sim.facing = s.facing

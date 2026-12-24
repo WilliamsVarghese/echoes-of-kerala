@@ -1,4 +1,13 @@
-import { InstancedMesh, Mesh, Object3D, type Scene, type Vector3 } from 'three'
+import {
+  BufferAttribute,
+  MathUtils,
+  MeshStandardMaterial,
+  InstancedMesh,
+  Mesh,
+  Object3D,
+  type Scene,
+  type Vector3,
+} from 'three'
 import { modelLoader } from '../../assets/models.ts'
 import type { Simulation } from '../../physics/Simulation.ts'
 import { Build, stone } from '../build.ts'
@@ -75,27 +84,13 @@ export function landmarkArt(scene: Scene, sim: Simulation) {
   // The exposed masonry faces the Chapter V–VI trail. Seat it in a stone
   // terrace on the uphill side, outside the falls basin and the tea rows.
   const [rx, rz] = ridge
-  const base = height(rx, rz) - 0.48
+  const base = height(rx, rz + 2) - 0.5
   const site = new Build(scene, sim, 'Ridge terrace', rx, rz, 0, base)
   site.collider(0, 2, -1.12, 16.6, 5.1, 2.72, -0.14)
   site.collider(0.36, 1.48, 0.73, 2.65, 3.05, 2.62)
-  // The original scan ends at an inaccessible doorway. Fallen blocks
-  // close the threshold and bury the two cut edges of the masonry.
+  // A few collapsed courses close the doorway. The cut ends are now
+  // buried in the actual terrain, so they need no piles of cover rocks.
   const rand = randomSource(328)
-  for (let i = 0; i < 48; i++) {
-    const x = (i % 2 ? 1 : -1) * (6.85 + rand() * 2.2)
-    const z = x * 0.14 + rand() * 3 - 1.9
-    const size = 0.74 + rand() * 1.58
-    site.dome(
-      i % 4 ? 0x595746 : 0x465332,
-      x,
-      height(rx + x, rz + z) - base + rand() * 1.28,
-      z,
-      size,
-      size * 0.82,
-      size * 1.18,
-    )
-  }
   for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 4 - j; i++) {
       site.box(
@@ -120,6 +115,7 @@ export function landmarkArt(scene: Scene, sim: Simulation) {
   }
   const wall = backing.finish()
   const ruins = stream('ridge', (mesh) => {
+    weatherShrine(mesh, base)
     mesh.name = 'Upper Falls ridge ruins'
     mesh.position.set(rx, base, rz)
     scene.add(mesh)
@@ -145,4 +141,26 @@ export function landmarkArt(scene: Scene, sim: Simulation) {
     terrace.visible = above
     ruins(above)
   }
+}
+
+// Tint the original scan once along the soil contact line and exposed
+// upper stones. Vertex colour keeps the original carvings and UVs intact.
+function weatherShrine(mesh: Mesh, base: number) {
+  if (!(mesh.material instanceof MeshStandardMaterial)) return
+  const p = mesh.geometry.attributes.position
+  const color = new BufferAttribute(new Uint8Array(p.count * 3), 3, true)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
+    const gap = base + y - height(ridge[0] + x, ridge[1] + z)
+    const grain = 0.22 * Math.sin(4 * x + 2 * z) + 0.12 * Math.cos(7 * y - 6 * x)
+    const soil = 1 - MathUtils.smoothstep(gap + grain, 0, 1.15)
+    const cap = MathUtils.smoothstep(y + grain, 3.05, 4.65)
+    const moss = Math.max(soil, cap) * (0.85 + 0.15 * Math.sin(x * 3 + y))
+    color.setXYZ(i, 1 - 0.76 * moss, 1 - 0.57 * moss, 1 - 0.87 * moss)
+  }
+  mesh.geometry.setAttribute('color', color)
+  mesh.material.vertexColors = true
+  mesh.material.roughness = 0.92
 }

@@ -1,6 +1,20 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Chapter 10 · The Tide Gardens
+
+Opening the royal vault with the emblem and key takes Arjun into a memory held in the seal. Head west from the first junction for the coins, then north to the necklace, east to the manuscripts and south to the guardian. Use **F** at each plinth to record the clue. **M** opens the garden map. Gold marks the current shrine and mint marks completed shrines. The lotus changes colour when all four clues have been recorded.
+
+Press **R** on the ground at any time or use **F** at the southern arch to return to the palace. Use **F** at the glowing ring in the open vault doorway to visit again. After the guardian, search the expedition pack in the palace to continue the existing investigation.
+
+The garden uses a separate Three.js scene, built on first entry, with the same Arjun, camera, movement controller and graphics settings. `tidePlan.ts` supplies the routes and shrine coordinates to the renderer, physics, story and maps. The shallow pools and raised paths occupy a separate height band at 90 metres. Collision geometry is installed once per simulation, including when loading directly into the garden. The village scene stays in memory during the visit.
+
+Existing saves keep their ordered objective IDs. A player who saved partway through the old collection can enter the seal and continue at the next shrine. A player already past the collection can revisit without repeating it. The journey route test covers the locked gate, wading, a partial return, re-entry, portable saves, the four clues and onward progress through the final rooms.
+
 ## Backwaters, Stone Hollow and the ridge shrine
+
+Stone Hollow widens towards the west to preserve the eastern route to the Old Courtyard. The imported mouth spans about 7.6 metres with 6.9 metres of clearance at the centre. The chamber spans about 10.6 metres near the second puzzle. The floor, rain mask, camera bounds, recovery area and sliding barriers follow the expanded passage. Test both edges of the locked doors as well as the normal pressure plate sequence.
+
+The hillside wraps over the broken ends of the ridge shrine. The rock texture follows the slope, and fern clusters use the existing vegetation batch. Weathering is applied to the scan at load time according to its distance from the soil. Check the shrine from the waterfall trail and from both flanks after changing the terrain.
 
 The three open boats share one mesh and material. Ravi's ferry, the fishing canoes and their story sequences remain separate. The Stone Hollow replacement follows the existing descent and widens around the lamps and tablet. Its collision bounds leave the eastern route to the courtyard open. The pressure plates, equipment, chamber lights and rear seal are independent of the streamed shell.
 
@@ -22,7 +36,7 @@ Use **F** on foot to inspect objects and speak. The marker points to the courtya
 7. **The Lost Kingdom** — Keep east of the cave cliffs on the walk south from Upper Falls, then turn west around the ridge to the fork. Meet Meera at the southeast bend. Enter the eastern courtyard from the south. Read the well, canal and tide stones. Set **Lotus → Wave → Moon** at the north wall. Collect the emblem inside.
 8. **The Guardian’s Trial** — Inspect the beam source. From the initial alignment leave mirror 1 alone, turn mirror 2 south and mirror 3 east. Each press flips a mirror. Touch the pillars with **2 → 3 → 1** rings and enter **231** at the single-ring pillar. Use the royal key, read the copper plates and inspect the register.
 9. **The Man Behind the Mystery** — Return outside. Study the diary and sale list at the canvas camp. Talk to Meera. Count the two red strips, three strips and single case tie westward. Enter **231**. Play the tape, face Devan, escape east and return through the courtyard. Inspect the north wall beyond the register.
-10. **The Guardian’s Legacy** — Use the key and emblem. Inspect the coins, necklace, manuscripts, sculpture and pack. Enter **Fish → Bird → Boat → Lamp**. Play the last reel and present the **Signed sale list**. Leave the palace, follow the trail west and head north to the two houses. Speak to Krishnan twice.
+10. **The Guardian’s Legacy** — Use the key and emblem. Inspect the coins, necklace, manuscripts and sculpture in the Tide Gardens. Return to the palace and search the pack. Enter **Fish → Bird → Boat → Lamp**. Play the last reel and present the **Signed sale list**. Leave the palace, follow the trail west and head north to the two houses. Speak to Krishnan twice.
 
 Choose **1**, **2** or **3** and confirm separately. Preserving the kingdom keeps the collection on its plinths. Entrusting it to the archaeology department clears the plinths. The family ending also clears them and adds Mother’s brass boat to the backpack. The completion screen returns to free exploration. **J → Replay ending** reopens the chosen epilogue. Use a separate manual save before confirming to try other outcomes.
 

@@ -1,5 +1,6 @@
 import { preferences, defaults, type Overrides } from '../render/graphics.ts'
 import { groundOcclusion } from '../render/occlusion.ts'
+import { inGardens } from '../world/regions/tidePlan.ts'
 import { Vector3 } from 'three'
 import { edge, northEdge } from '../world/terrain.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
@@ -203,7 +204,7 @@ export function createHud(
 
   const label = get('.location h3')
   return (pos: Vector3, yaw: number, recovery: number, bike: Bicycle, walkers: Walker[]) => {
-    const place = district(pos.x, pos.z)
+    const place = inGardens(pos.y) ? 'Tide Gardens' : district(pos.x, pos.z)
     if (label.textContent !== place) label.textContent = place
     update(pos, yaw, bike, walkers)
     if (lastMode !== bike.mode) {

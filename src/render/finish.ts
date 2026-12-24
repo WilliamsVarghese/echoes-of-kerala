@@ -69,7 +69,7 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
    }`,
   })
   view.add(new T.Mesh(new T.PlaneGeometry(2, 2), mat))
-  return (quality: number) => {
+  return (quality: number, world = scene) => {
     const { aa, ao, bloom } = graphics(quality)
     const direct = aa && !ao && !bloom
     const samples = aa ? Math.min(2, renderer.capabilities.maxSamples) : 0
@@ -80,7 +80,7 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
       uniforms.depthMap.value = null
     }
     if (direct) {
-      renderer.render(scene, camera)
+      renderer.render(world, camera)
       return
     }
     renderer.getDrawingBufferSize(size)
@@ -99,7 +99,7 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
     uniforms.depthMap.value = target.depthTexture
     uniforms.texel.value.set(1 / size.x, 1 / size.y)
     renderer.setRenderTarget(target)
-    renderer.render(scene, camera)
+    renderer.render(world, camera)
     renderer.setRenderTarget(null)
     renderer.render(view, lens)
   }

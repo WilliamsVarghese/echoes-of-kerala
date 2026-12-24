@@ -49,11 +49,16 @@ function hollow(v: Vector3) {
     Math.sign(offset) *
     (Math.min(0.085, Math.abs(offset)) * (34 + 24 * chamber) +
       Math.max(0, Math.abs(offset) - 0.085) * 10)
-  // The chapter VII footpath passes six metres east of the entrance.
-  const dx = lateral - Math.max(0, lateral - 3) * 0.34 * (1 - chamber)
+  // Expand around the puzzle route, with more room on the west. Compress
+  // only the east buttress to keep the Chapter VII footpath six metres away.
+  const west = lateral * (1.72 - 0.31 * chamber)
+  const east = lateral * (1.31 + 0.09 * chamber) - Math.max(0, lateral - 3) * (0.93 - 0.66 * chamber)
+  const dx = lateral < 0 ? west : east
   const floor = height(cave[0], cave[1] + dz) - height(cave[0], cave[1] + 1)
   const datum = 0.061 + 0.023 * MathUtils.smoothstep(z, 0.12, 0.27)
-  return v.set(dx, floor + (y - datum) * 30, dz)
+  // Lift the vault above the local grade without moving the puzzle floor.
+  const rise = y - datum
+  return v.set(dx, floor + rise * 30 + MathUtils.clamp(rise, 0, 0.22) * 11, dz)
 }
 
 for (const key of Object.keys(assets) as (keyof typeof assets)[]) {

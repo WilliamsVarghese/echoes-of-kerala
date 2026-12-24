@@ -22,7 +22,7 @@ export function roofMask() {
   for (const p of plots) cover(p.x, p.z, p.w + 1, p.d + 1, p.yaw)
   for (const [x, z] of shops) cover(x, z, 5.6, 4.8)
   cover(studySite.x, studySite.z - 0.5, 8.6, 8.2)
-  cover(cave[0], cave[1] - 8, 9, 17)
+  cover(cave[0] - 0.7, cave[1] - 7.5, 12, 19)
   cover(temple[0], temple[1], 14, 11)
   cover(ruin[0], ruin[1] - 5.4, 4, 5)
   const mask = new T.DataTexture(bytes, w, d, T.RedFormat)

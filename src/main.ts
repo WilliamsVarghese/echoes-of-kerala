@@ -6,6 +6,7 @@ import { underfall } from './world/regions/underfall.ts'
 import { camps } from './world/regions/camps.ts'
 import { storySites } from './world/regions/storySites.ts'
 import { kingdomSites } from './world/regions/kingdom.ts'
+import { tideGardens } from './world/regions/tideGardens.ts'
 import { landmarkArt } from './world/regions/landmarkArt.ts'
 import { loadGate, templeArt } from './world/regions/templeArt.ts'
 import { recollections } from './story/Memories.ts'
@@ -66,7 +67,10 @@ async function start() {
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene()
   const rig = new FollowCamera()
-  const draw = presentation(renderer, scene, rig.camera)
+  const present = presentation(renderer, scene, rig.camera)
+  let gardens: ReturnType<typeof tideGardens> | undefined
+  let world = scene
+  const draw = (quality: number) => present(quality, world)
   const clock = { value: 0 }
   const dark = new Climate()
   dark.restore(22, 0, 'Clear')
@@ -159,7 +163,7 @@ async function start() {
   const route = new QuestRuntime(story, sim, bike, life)
   route.facePassage = () => {
     rig.yaw = 0
-    rig.pitch = 0.43
+    rig.pitch = route.garden ? 0.2 : 0.43
   }
   route.cue = (ok) => audio.mechanism(ok)
   const hunt = new TreasureHunt(sim, bike)
@@ -390,33 +394,50 @@ async function start() {
     const alpha = accumulated / step
     const lastX = pos.x,
       lastZ = pos.z
+    const inGarden = route.garden && !!story.journey && story.journey.scene === undefined
+    if (inGarden) gardens ??= tideGardens(sim)
+    const nextWorld = inGarden ? gardens!.scene : scene
+    const changedWorld = world !== nextWorld
+    if (changedWorld) {
+      world = nextWorld
+      world.add(avatar.root)
+      previous.copy(sim.feet)
+      angle = sim.facing
+      rig.update(sim, sim.feet, 1)
+    }
     pos.lerpVectors(previous, sim.feet, alpha)
-    const distance = Math.hypot(pos.x - lastX, pos.z - lastZ)
+    const distance = changedWorld ? 0 : Math.hypot(pos.x - lastX, pos.z - lastZ)
     const opacity = rig.update(sim, pos, dt, bike, life.speaker)
     const turn = sim.facing - angle
     const facing = angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker, distance)
     direct(story)
-    showErrands(story.journey)
-    showPostBox(pos)
-    updateArt(pos, clock.value)
-    updateTemple(pos)
-    recall(story.journey, landing(story.journey))
-    kingdom(story.journey)
-    model.update(bike, pos, facing)
-    villagers.forEach((v, i) => v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]))
-    caveView(route, rig.camera)
-    const raining = story.journey?.scene === 4
-    const below =
-      story.journey &&
-      (story.journey.scene === 5 || (route.underground && story.journey.scene === undefined))
-    const lightFocus = raining ? rig.camera.position : pos
-    focusLight(lightFocus, raining ? storm : below ? dark : sky, graphics(quality).shadows === 0)
-    precipitation(lightFocus, raining ? storm : sky, quality)
-    updateTerrain(pos, graphics(quality).vegetation)
-    updateLamps(pos)
-    contact(residentsInView, sim.grounded)
-    updatePlanting(pos, rig.camera)
+    if (inGarden) {
+      gardens!.update(clock.value, story.journey!, pos, graphics(quality).shadows)
+    } else {
+      showErrands(story.journey)
+      showPostBox(pos)
+      updateArt(pos, clock.value)
+      updateTemple(pos)
+      recall(story.journey, landing(story.journey))
+      kingdom(story.journey)
+      model.update(bike, pos, facing)
+      villagers.forEach((v, i) =>
+        v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]),
+      )
+      caveView(route, rig.camera)
+      const raining = story.journey?.scene === 4
+      const below =
+        story.journey &&
+        (story.journey.scene === 5 || (route.underground && story.journey.scene === undefined))
+      const lightFocus = raining ? rig.camera.position : pos
+      focusLight(lightFocus, raining ? storm : below ? dark : sky, graphics(quality).shadows === 0)
+      precipitation(lightFocus, raining ? storm : sky, quality)
+      updateTerrain(pos, graphics(quality).vegetation)
+      updateLamps(pos)
+      contact(residentsInView, sim.grounded)
+      updatePlanting(pos, rig.camera)
+    }
     if (!titleDrawn) audio.tick(dt, sky, sim, bike, story, hunt, avatar.footstep)
     updateSession()
     saves.autosave()

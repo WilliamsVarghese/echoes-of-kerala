@@ -232,34 +232,8 @@ function createSites(scene: T.Scene, sim: Simulation) {
   for (const [i, { x, z }] of exhibits.entries()) {
     b.box(teak, x, -5.6, z, 1.48, 0.8, 0.86, true)
     b.box(bronze, x, -5.21, z, 1.52, 0.06, 0.89)
-    if (i === 0) {
-      for (let j = 0; j < 24; j++)
-        objects.post(
-          j % 3 ? bronze : gold,
-          x + 0.16 * ((j % 7) - 3),
-          -5.16 + 0.04 * Math.floor(j / 7),
-          z + 0.21 * Math.sin(j * 0.89),
-          0.18,
-          0.048,
-        )
-    } else if (i === 1) {
-      objects.dome(jade, x, -4.81, z, 0.99, 0.95, 0.54)
-      for (let j = -8; j <= 8; j++)
-        objects.dome(gold, x + 0.047 * j, -5 + 0.006 * j * j, z + 0.25, 0.085, 0.089)
-      objects.dome(gold, x, -5.08, z + 0.25, 0.14, 0.16)
-    } else if (i === 2) {
-      for (let j = 0; j < 10; j++)
-        objects.box(0xe7c47b, x, -5.15 + j * 0.042, z, 1.12, 0.035, 0.43, false, 0.08 * Math.sin(j))
-      for (const dx of [-0.36, 0.36]) objects.box(red, x + dx, -4.95, z, 0.063, 0.47, 0.51)
-    } else if (i === 3) {
-      objects.cone(stone, x, -4.64, z, 0.72, 1.32)
-      objects.dome(stone, x, -4, z, 0.43, 0.48)
-      objects.cone(gold, x, -3.65, z, 0.49, 0.39)
-      for (const dx of [-0.45, 0.45]) {
-        objects.beam(stone, [x, -4.36, z], [x + dx, -4.41, z], 0.19)
-        objects.post(gold, x + dx, -4.29, z, 0.26, 0.09)
-      }
-    } else {
+    if (i < 4) royalTreasure(objects, i, x, -6, z)
+    else {
       b.box(wood, x, -4.93, z, 0.82, 0.52, 0.48)
       b.box(teak, x, -4.83, z + 0.23, 0.85, 0.28, 0.09)
       b.box(gold, x, -4.9, z + 0.28, 0.11, 0.14, 0.05)
@@ -300,6 +274,13 @@ function createSites(scene: T.Scene, sim: Simulation) {
     )
     return { id, mesh, body }
   })
+  const sealPool = new T.Mesh(
+    new T.RingGeometry(0.73, 0.93, 48),
+    new T.MeshBasicMaterial({ color: 0x70ffe0 }),
+  )
+  sealPool.rotation.x = -Math.PI / 2
+  sealPool.position.set(64, -5.975, -73)
+  hall.add(sealPool)
   const glow = new T.PointLight(0xffc074, 14, 9)
   hall.add(glow)
   return (q?: Journey) => {
@@ -310,6 +291,7 @@ function createSites(scene: T.Scene, sim: Simulation) {
     collection.visible = q?.choice === undefined || q.choice === 0
     if (obstacles[0].isEnabled() !== !!q) for (const body of obstacles) body.setEnabled(!!q)
     hall.visible = !!q && below
+    sealPool.visible = !!q?.done.has('vaultDoor')
     glow.position.set(64, -2.9, q?.scene === 6 || q?.scene === 7 ? -62 : p.z)
     seal.visible = !q?.done.has('emblem')
     reflect(q?.mirrors ?? 0)
@@ -321,6 +303,40 @@ function createSites(scene: T.Scene, sim: Simulation) {
     for (const { id, mesh, body } of doors) {
       mesh.visible = !q?.done.has(id)
       if (body.isEnabled() !== mesh.visible) body.setEnabled(mesh.visible)
+    }
+  }
+}
+
+export function royalTreasure(objects: Build, i: number, x: number, y: number, z: number) {
+  const bronze = 0xa16932,
+    jade = 0x277362,
+    red = 0xbb3823
+  if (i === 0) {
+    for (let j = 0; j < 24; j++)
+      objects.post(
+        j % 3 ? bronze : gold,
+        x + 0.16 * ((j % 7) - 3),
+        y + 0.84 + 0.04 * Math.floor(j / 7),
+        z + 0.21 * Math.sin(j * 0.89),
+        0.18,
+        0.048,
+      )
+  } else if (i === 1) {
+    objects.dome(jade, x, y + 1.19, z, 0.99, 0.95, 0.54)
+    for (let j = -8; j <= 8; j++)
+      objects.dome(gold, x + 0.047 * j, y + 1 + 0.006 * j * j, z + 0.25, 0.085, 0.089)
+    objects.dome(gold, x, y + 0.92, z + 0.25, 0.14, 0.16)
+  } else if (i === 2) {
+    for (let j = 0; j < 10; j++)
+      objects.box(0xe7c47b, x, y + 0.85 + j * 0.042, z, 1.12, 0.035, 0.43, false, 0.08 * Math.sin(j))
+    for (const dx of [-0.36, 0.36]) objects.box(red, x + dx, y + 1.05, z, 0.063, 0.47, 0.51)
+  } else if (i === 3) {
+    objects.cone(stone, x, y + 1.36, z, 0.72, 1.32)
+    objects.dome(stone, x, y + 2, z, 0.43, 0.48)
+    objects.cone(gold, x, y + 2.35, z, 0.49, 0.39)
+    for (const dx of [-0.45, 0.45]) {
+      objects.beam(stone, [x, y + 1.64, z], [x + dx, y + 1.59, z], 0.19)
+      objects.post(gold, x + dx, y + 1.71, z, 0.26, 0.09)
     }
   }
 }
