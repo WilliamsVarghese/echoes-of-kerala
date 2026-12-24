@@ -8,6 +8,7 @@ import { laterMemories, endings, closing } from '../story/kingdom.ts'
 import { goods, jobs, type Line } from '../story/VillageTrade.ts'
 import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import { drawAtlas } from './atlas.ts'
+import { tideMap } from './tideMap.ts'
 import './journey.css'
 
 export function journeyPages(
@@ -240,6 +241,10 @@ export function journeyPages(
       }
       return
     }
+    if (a.id === 'enterGarden' || a.id === 'returnVault') {
+      run.travelGarden(a.id === 'enterGarden')
+      return
+    }
     if (a.id === 'ascend' || a.id === 'descend') {
       run.passage(a.id === 'descend')
       return
@@ -288,6 +293,7 @@ export function journeyPages(
     function done(answer?: number[]) {
       if (!q.finish(s.id, answer)) return
       if (s.id === 'waterGate') run.passage(true)
+      if (s.id === 'vaultDoor') run.travelGarden(true)
       hunt.pin = undefined
       if (typeof s.at !== 'string') reach()
       if (s.note && q.scene === undefined) {
@@ -389,6 +395,17 @@ export function journeyPages(
       t = q.trade
     const entries = chapters.filter((s) => q.done.has(s.id))
     if (name === 'Map') {
+      if (run.garden) {
+        show(
+          name,
+          '<div class="atlas"><canvas width="560" height="560" style="width:100%;max-width:calc(92dvh - 130px);justify-self:center" aria-label="Map of the Tide Gardens"></canvas><aside><div class="chapterLabel">The royal seal</div><h3>Tide Gardens</h3><p>White marks your position. Gold marks the next shrine. Mint shrines are recorded in your journal.</p><p>Follow the south path to the palace gate or press R while exploring to return.</p><p class="mapGoal"></p></aside></div>',
+        )
+        tideMap(page.querySelector('canvas')!.getContext('2d')!, run.sim.feet, q)
+        page.querySelector('.mapGoal')!.textContent = run.seekingTreasure
+          ? q.current.title
+          : 'Return to the palace'
+        return
+      }
       show(name, '')
       drawAtlas(
         page,
@@ -602,7 +619,7 @@ export function journeyPages(
       else return false
       return true
     }
-    if (code === 'KeyR' && (run.underground || run.palace)) {
+    if (code === 'KeyR' && (run.underground || run.palace || run.garden)) {
       run.recover()
       return true
     }

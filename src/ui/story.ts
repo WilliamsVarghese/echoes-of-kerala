@@ -154,7 +154,17 @@ export function storyHud(
         : q && !q.island && q.done.has('sail') && !q.done.has('third')
           ? ['Return to the island', 'Board the canoe at Ravi’s landing']
           : undefined
+    const crossing =
+      route.garden && !route.seekingTreasure
+        ? ['Return to the palace', 'Use the south arch or press R']
+        : !route.garden && route.seekingTreasure
+          ? [
+              'Enter the Tide Gardens',
+              route.palace ? 'Use the seal in the vault doorway' : 'Descend through the Old Courtyard',
+            ]
+          : undefined
     const text =
+      crossing ??
       ferry ??
       (q
         ? [q.current.title, q.current.help]
@@ -167,11 +177,13 @@ export function storyHud(
     if (text && name.textContent !== text[0]) name.textContent = text[0]
     if (text && help.textContent !== text[1]) help.textContent = text[1]
     const extra = q
-      ? (route.palace
-          ? 'R Return to courtyard · '
-          : route.underground && q.done.has('enter')
-            ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
-            : '') +
+      ? (route.garden
+          ? 'R Return to palace · '
+          : route.palace
+            ? 'R Return to courtyard · '
+            : route.underground && q.done.has('enter')
+              ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
+              : '') +
         (q.current.id === 'plates' ? q.plate + '/3 plates · ' : '') +
         (q.current.kind === 'pillar' ? q.pillars + '/3 pillars · ' : '') +
         '₹' +
@@ -201,10 +213,11 @@ export function storyHud(
               : 'Slide the painting'
       if (label.textContent !== prompt) label.textContent = prompt
     }
-    const target = hunt.pin ?? route.side ?? route.target ?? quest?.target ?? story.target
-    marker.classList.toggle('custom', !!hunt.pin)
+    const pin = route.garden ? undefined : hunt.pin
+    const target = pin ?? route.side ?? route.target ?? quest?.target ?? story.target
+    marker.classList.toggle('custom', !!pin)
     marker.hidden =
-      !hunt.pin &&
+      !pin &&
       (!target ||
         inReach ||
         (story.trackingBike && (!get('cycleMarker').hidden || !get('mount').hidden)) ||
@@ -214,7 +227,7 @@ export function storyHud(
     // Project onto a safe screen rectangle, including targets behind the player.
     camera.updateMatrixWorld()
     point.copy(target)
-    if (hunt.pin) point.y += 1.26
+    if (pin) point.y += 1.26
     else if (!quest?.target && !(story.stage === 'return' && story.home))
       point.y += story.stage === 'elder' ? 2.13 : 1.26
     point.applyMatrix4(camera.matrixWorldInverse)

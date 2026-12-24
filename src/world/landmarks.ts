@@ -208,41 +208,51 @@ function hollow(scene: Scene, sim: Simulation) {
   const [x, z] = cave
   const base = height(x, z + 1)
   let b = new Build(scene, sim, 'Stone Hollow', x, z, 0, base)
-  const rand = randomSource(9292)
-  // A descending, open-ended tunnel cut into the hillside, widening into a sunken room.
-  for (let j = 0; j < 10; j++) {
+  // Two-metre sections measured at shoulder height on the fitted mesh.
+  // Each row gives the inner and outer distances from the puzzle path
+  // on the west and east sides, then the clearance under the vault.
+  const sections = [
+    [3.85, 7.15, 3.1, 5.2, 5.9],
+    [3.75, 8, 3.35, 5.2, 6.25],
+    [3.78, 8.6, 3.27, 5.15, 6.38],
+    [4, 9.2, 3.17, 5.1, 6.4],
+    [4.45, 9.4, 3.25, 5.6, 6.3],
+    [5.48, 10.15, 4, 8.7, 6.18],
+    [5.7, 10.25, 4.13, 9.5, 5.9],
+    [5.08, 10.15, 3.85, 9.5, 5.35],
+    [4.54, 10, 3.52, 9.5, 4.49],
+    [4, 9.8, 3, 9.3, 4.1],
+  ]
+  for (const [j, [west, westEdge, east, eastEdge, vault]] of sections.entries()) {
     const dz = 1 - 2 * j
     const y = height(x, z + dz) - base
-    const span = j < 5 ? 2.34 : 3.68
     for (const s of [-1, 1]) {
-      const r = 3.4 + rand() * 0.9
-      b.dome(j % 2 ? 0x615b4b : 0x504e40, s * (span + r * 0.42), y + 1.21, dz, r, 6.06, 4.33)
-      // Back the irregular stone faces with overlapping rock so the sky never leaks in.
-      b.box(0x39332d, s * (span + 1.46), y + 1.59, dz, 3.24, 5.96, 2.32)
-      // The new chamber narrows along its eastern wall near the tablet.
-      // Keep the shell solid at ground level even above the sunken floor.
-      const inside = j < 5 ? 2.18 : s < 0 ? 3.52 : j === 5 ? 3.35 : 2.9
-      const outside = j < 5 ? (s < 0 ? 4.8 : 5.36) : s < 0 ? 7.08 : 7.55
-      b.collider((s * (inside + outside)) / 2, y + 2.85, dz, outside - inside, 8.48, 2.32)
-      b.dome(0x546728, s * (span + 1.54), y + 3.63, dz, 3.84, 1.58, 3.72)
+      const inside = s < 0 ? west : east,
+        outside = s < 0 ? westEdge : eastEdge
+      const center = (s * (inside + outside)) / 2
+      b.collider(center, y + 3.6, dz, outside - inside, 10, 2.1)
+      // Stand-in rock follows the same profile until the GLB arrives.
+      b.box(0x39332d, center, y + 3.6, dz, outside - inside, 9.5, 2.23)
+      b.dome(j % 2 ? 0x615b4b : 0x504e40, center, y + 2.7, dz, outside - inside + 0.37, 7.2, 3.45)
+      b.dome(0x546728, center, y + 7.78, dz, outside - inside + 0.55, 1.58, 3.72)
     }
-    const roofY = Math.max(3.81 + y, 1.03)
-    b.dome(0x554e40, 0, roofY + 1.37, dz, span * 2 + 5, 3.12, 4.6)
-    b.dome(0x49632c, 0, roofY + 2.35, dz, span * 2 + 3, 1.68, 4.31)
-    b.box(0x423931, 0, roofY + 0.48, dz, span * 2 + 2.4, 1.49, 2.34, true)
+    const middle = (east - west) / 2
+    b.dome(0x554e40, middle, y + vault + 1.42, dz, west + east + 4, 3.12, 4.6)
+    b.dome(0x49632c, middle, y + vault + 2.35, dz, west + east + 3, 1.68, 4.31)
+    b.box(0x423931, middle, y + vault + 0.75, dz, west + east + 2, 1.5, 2.32, true)
   }
-  b.dome(0x443932, 0, -0.21, -17.3, 10.4, 7, 3.5)
-  b.collider(4.25, 1.4, 3, 1.65, 4.6, 2)
-  b.collider(0, 1.8, -18.85, 12, 5.2, 1.36)
-  b.collider(0, -0.21, -17.3, 9, 7, 3.1)
+  b.collider(4.47, 1.4, 3, 0.92, 4.6, 2)
+  b.collider(0, 1.8, -18.85, 15.5, 5.2, 1.36)
+  b.collider(0, 0.25, -17.3, 10.4, 8, 3.1)
   // Fractured basalt follows the existing collision shell. Keep the centre
   // and camera path clear while breaking up the silhouette and straight walls.
   const chips = randomSource(82)
   for (let j = 0; j < 21; j++) {
     const dz = 2 - j,
       h = height(x, z + dz) - base,
-      span = dz > -8 ? 2.34 : 3.68
+      row = sections[Math.min(sections.length - 1, Math.floor(j / 2))]
     for (const side of [-1, 1]) {
+      const span = (side < 0 ? row[0] : row[2]) + 0.38
       const rock = () => [0x4d4339, 0x393831, 0x514e42, 0x665543][Math.floor(chips() * 4)]
       for (let k = 0; k < 4; k++) {
         const w = 0.73 + chips() * 0.9
@@ -256,24 +266,24 @@ function hollow(scene: Scene, sim: Simulation) {
           1.79,
         )
       }
-      b.dome(rock(), side * (span - 0.62), h + 3.56, dz, 2.42, 1.53, 1.89)
+      b.dome(rock(), side * (span - 0.62), h + row[4] - 0.18, dz, 2.42, 1.53, 1.89)
       if (j % 2 === 0) {
         const u = side * (span - 0.56 * chips())
         b.cone(0x776044, u, h + 0.28, dz, 0.43, 0.67)
         b.dome(rock(), u, h + 0.16, dz + 0.37, 0.49, 0.46, 0.72)
       }
     }
-    b.dome(0x474236, 0.3 * Math.sin(j), h + 3.81, dz, 4.36, 1.22, 1.82)
+    b.dome(0x474236, 0.3 * Math.sin(j), h + row[4] + 0.5, dz, 6.36, 1.22, 1.82)
   }
   for (const side of [-1, 1])
     for (let k = 0; k < 5; k++) {
-      const u = side * (2.63 + 0.65 * k)
-      b.dome(0x48483c, u, 1.27, 2.36, 1.84, 4.43 + chips(), 2.22)
-      b.dome(0x486526, u, 3.72, 2.26, 2.13, 0.92, 2.4)
+      const u = side * ((side < 0 ? 4.5 : 3.86) + 0.46 * k)
+      b.dome(0x48483c, u, 2.2, 2.36, 1.84, 6.43 + chips(), 2.22)
+      b.dome(0x486526, u, 5.72, 2.26, 2.13, 0.92, 2.4)
     }
   for (let k = -9; k <= 9; k++) {
-    const u = k * 0.298
-    const y = 3.56 - 0.109 * u * u
+    const u = k * 0.45
+    const y = 5.96 - 0.088 * u * u
     b.dome(0x655946, u, y + 0.65, 2.48, 1.55, 1.36 + chips() * 0.33, 1.96)
     b.dome(0x486724, u, y + 1.32, 2.51, 1.49, 0.92, 2.02)
     const depth = 0.32 + chips() * 0.82
@@ -291,7 +301,7 @@ function hollow(scene: Scene, sim: Simulation) {
   // Keep the lamps, tablet and backing rock independent of the streamed shell.
   b.finish()
   b = new Build(scene, sim, 'Stone Hollow seals', x, z, 0, base)
-  b.box(0x45392d, 0, -0.21, -17.3, 9, 7, 3.1)
+  b.box(0x45392d, 0, 0.25, -17.3, 10.4, 8, 3.1)
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 12
     b.box(

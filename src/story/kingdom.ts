@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { shrines } from '../world/regions/tidePlan.ts'
 import type { Step } from './chapters.ts'
 import type { Journey } from './Journey.ts'
 import { ground, type Line } from './VillageTrade.ts'
@@ -376,14 +377,18 @@ export const kingdom: Step[] = [
         'Meera · I slipped the boat under the door from the side passage. The team has the list. Turn the key while I hold the catch.',
         'മീര · ഇടവഴിയിലൂടെ ഞാൻ വള്ളം വാതിലിനടിയിലിട്ടു. പട്ടിക സംഘത്തിന് കിട്ടി. ഞാൻ കൊളുത്ത് പിടിക്കാം. താക്കോൽ തിരിക്കൂ.',
       ],
+      [
+        'Arjun · The water in the seal is moving. I remember this place now. Father called it the Tide Gardens. Four shrines, one for each treasure.',
+        'അർജുൻ · മുദ്രയിലെ വെള്ളം ഇളകുന്നു. ഇപ്പോൾ ഓർമ വരുന്നു. അച്ഛൻ ഈ സ്ഥലത്തെ തിരത്തോട്ടം എന്നു വിളിച്ചിരുന്നു. ഓരോ നിധിക്കും ഓരോ മണ്ഡപം.',
+      ],
     ],
   },
   {
     chapter: 10,
     id: 'coins',
     title: 'Document the coins · 1/4',
-    help: 'Inspect the western plinth',
-    at: exhibits[0],
+    help: 'Follow the causeway to the southwest shrine',
+    at: shrines[0].at,
     range: 1.85,
     item: 'Coin rubbing',
     note: 'A spring and a mason’s name on a copper coin. On the reverse, a fish.',
@@ -392,8 +397,8 @@ export const kingdom: Step[] = [
     chapter: 10,
     id: 'ornaments',
     title: 'Study the royal ornaments · 2/4',
-    help: 'Look north of the coins',
-    at: exhibits[1],
+    help: 'Follow the western path north to the necklace',
+    at: shrines[1].at,
     range: 1.85,
     note: 'A gold necklace made for the first queen. A small bird hangs from the clasp.',
   },
@@ -401,8 +406,8 @@ export const kingdom: Step[] = [
     chapter: 10,
     id: 'manuscripts',
     title: 'Read the manuscripts · 3/4',
-    help: 'Cross to the eastern stand',
-    at: exhibits[2],
+    help: 'Cross the northern causeway to the scribes’ shrine',
+    at: shrines[2].at,
     range: 1.85,
     item: 'Manuscript transcription',
     note: 'Our family copied the kingdom’s records. Each scribe signed with a boat. I trace the two folds with my thumb.',
@@ -411,10 +416,10 @@ export const kingdom: Step[] = [
     chapter: 10,
     id: 'sculpture',
     title: 'Examine the sculpture · 4/4',
-    help: 'Look south of the manuscripts',
-    at: exhibits[3],
+    help: 'Follow the eastern path south to the guardian',
+    at: shrines[3].at,
     range: 1.85,
-    note: 'A stone guardian holds a lamp above the names of the families who kept watch.',
+    note: 'A stone guardian holds a lamp above the names of the families who kept watch. The south arch lights up. Back in the vault, Father’s expedition pack is still waiting.',
   },
   {
     chapter: 10,

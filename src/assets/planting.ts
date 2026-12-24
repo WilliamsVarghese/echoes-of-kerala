@@ -1,5 +1,5 @@
 import { paved } from '../world/surfaces.ts'
-import { falls } from '../world/regions/uplandsPlan.ts'
+import { falls, ridge } from '../world/regions/uplandsPlan.ts'
 import * as T from 'three'
 import { modelLoader, propParts } from './models.ts'
 import { home } from '../world/regions/west.ts'
@@ -67,6 +67,18 @@ export async function planting(scene: T.Scene, time: T.IUniform<number>) {
         1.95 + rand() * 2.27,
       ])
     }
+  // Use the existing fern batch for colonies rooted in the earthen seams
+  // around the shrine. Leave the recessed entrance and approach bare.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 54; i++) {
+      const u = side * (2.1 + rand() * 6.8)
+      const seam = u * 0.14 + 3.1 * T.MathUtils.smoothstep(Math.abs(u), 3.1, 8.6)
+      const v = seam + (i < 24 ? 0.55 + rand() * 1.8 : -2.9 + rand() * 2.85)
+      const x = ridge[0] + u,
+        z = ridge[1] + v
+      sites.fern_02.push([x, height(x, z) - 0.06, z, rand() * 6.28, 1.25 + rand() * 2.6])
+    }
+  }
   const batches = await Promise.all(
     models.map(async (type) => {
       try {

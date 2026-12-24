@@ -37,10 +37,15 @@ test('Stone Hollow mesh clears the walk, three plates, lantern and rear tablet',
   shell.position.set(cave[0], height(cave[0], cave[1] + 1), cave[1])
   shell.updateMatrixWorld(true)
   const ray = new Raycaster()
-  function clear(x: number, z: number) {
+  function clear(x: number, z: number, minimum = 2.1) {
     ray.set(new Vector3(x, height(x, z), z), new Vector3(0, 1, 0))
-    assert.ok((ray.intersectObject(shell)[0]?.distance ?? 0) > 2.1, 'headroom at ' + x + ',' + z)
+    assert.ok((ray.intersectObject(shell)[0]?.distance ?? 0) > minimum, 'headroom at ' + x + ',' + z)
   }
+  clear(52, -80, 6.5)
+  clear(48.9, -80)
+  clear(54.8, -80)
+  clear(47.2, -91)
+  clear(55.3, -91)
   for (let z = -78; z >= -94.75; z -= 0.5) clear(52, z)
   for (const p of plates) for (const dx of [-0.48, 0.48]) clear(p.x + dx, p.z)
   ray.set(new Vector3(52, height(52, -93) + 1.45, -93), new Vector3(0, 0, -1))
@@ -49,8 +54,13 @@ test('Stone Hollow mesh clears the walk, three plates, lantern and rear tablet',
 
 test('mountain masonry meets the ledge and stays clear of the waterfall trail', async () => {
   const ruin = await asset('ridge')
-  ruin.position.set(ridge[0], height(...ridge) - 0.48, ridge[1])
+  ruin.position.set(ridge[0], height(ridge[0], ridge[1] + 2) - 0.5, ridge[1])
   const box = new Box3().setFromObject(ruin)
   assert.ok(box.min.y < height(...ridge) && box.max.y > height(...ridge) + 4)
+  assert.ok(height(ridge[0], ridge[1] - 4) > box.max.y, 'mountain rises behind the roof')
+  for (const side of [-1, 1]) {
+    const x = ridge[0] + side * 8
+    assert.ok(height(x, ridge[1] + side) > ruin.position.y + 4, 'hillside wraps the broken wing')
+  }
   for (const [x, z] of fallsPath) assert.ok(box.distanceToPoint(new Vector3(x, height(x, z), z)) > 8)
 })

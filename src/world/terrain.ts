@@ -89,11 +89,10 @@ function baseElevation(x: number, z: number) {
         (1 - smooth(z, 41, 49))
     )
   }
-  if (Math.abs(x - cave[0]) < 8 && z < -79 && z > -101) {
-    return (
-      base -
-      3.4 * smooth(-z, 79, 89) * (1 - smooth(-z, 96, 101)) * (1 - smooth(Math.abs(x - cave[0]), 4, 8))
-    )
+  if (Math.abs(x - cave[0]) < 10 && z < -79 && z > -101) {
+    const side = x - cave[0]
+    const bank = side < 0 ? smooth(-side, 6, 10) : smooth(side, 4.7, 8)
+    return base - 3.4 * smooth(-z, 79, 89) * (1 - smooth(-z, 96, 101)) * (1 - bank)
   }
   // Keep the original elevated starting look-out. Blend to level house plots.
   return base + 1.26 * (1 - smooth(Math.abs(x), 1, 4)) * (1 - smooth(Math.abs(z), 0.3, 7))
@@ -105,19 +104,38 @@ export const vertices = new Float32Array(side * rows * 3)
 export const triangles = new Uint32Array((side - 1) * (rows - 1) * 6)
 const margins = new Float32Array(side * rows)
 const relief = createRelief()
+
+// The shrine is cut into a south-facing outcrop. Its east wing angles
+// forward. Bring the hillside around both ends and over the broken roof,
+// leaving the lintel, carved central stones and footpath exposed.
+function ridgeHeight(x: number, z: number, natural: number) {
+  const u = x - ridge[0],
+    v = z - ridge[1]
+  if (Math.abs(u) >= 12 || Math.abs(v) >= 11) return natural
+  const smooth = MathUtils.smoothstep
+  const wing = smooth(Math.abs(u), 3.1, 8.6)
+  // The west side of the scan has a broken lower wall. Push soil into
+  // the gap under its overhang without covering the carved doorway.
+  const shoulder = smooth(-u, 1.45, 3.6) * (1 - smooth(-u, 4.8, 7.3))
+  const face = v - u * 0.14 - 3.1 * wing - 0.23 * Math.sin(1.32 * u) - shoulder * 0.68
+  const crest = 7.85 - 2.7 * wing + 0.86 * Math.sin(u * 0.73) + 0.46 * Math.sin(u * 1.71 + v * 0.69)
+  const bank = 1 - smooth(face, -3.8, 0.1)
+  const ledge =
+    11.15 -
+    0.09 * v +
+    0.18 * Math.sin(x) +
+    bank * crest +
+    (1 - smooth(face, 0.2, 3.8)) * (wing * 1.35 + shoulder * 1.3)
+  const blend = (1 - smooth(Math.abs(u), 8, 12)) * (1 - smooth(Math.abs(v), 4, 11))
+  return MathUtils.lerp(natural, ledge, blend)
+}
 let index = 0
 for (let z = -northEdge; z <= edge; z++) {
   for (let x = -edge; x <= edge; x++) {
     const a = (z + northEdge) * side + x + edge
     margins[a] = roadMargin(x, z)
-    // A weathered shelf beneath the ruined facade. Blend back into the
-    // mountainside before the tea paths or the waterfall approach.
-    const dx = Math.abs(x - ridge[0]),
-      dz = z - ridge[1]
-    const shelf = (1 - MathUtils.smoothstep(dx, 8, 12)) * (1 - MathUtils.smoothstep(Math.abs(dz), 3, 9))
     const natural = baseElevation(x, z) + relief(x, z, margins[a])
-    const ledge = 11.15 - 0.075 * dz + 0.18 * Math.sin(x) + 3.6 * MathUtils.smoothstep(-dz, 1, 5)
-    vertices.set([x, MathUtils.lerp(natural, ledge, shelf), z], a * 3)
+    vertices.set([x, ridgeHeight(x, z, natural), z], a * 3)
     if (z < edge && x < edge) {
       triangles.set([a, a + side, a + 1, a + 1, a + side, a + side + 1], index)
       index += 6

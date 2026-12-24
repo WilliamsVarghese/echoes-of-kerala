@@ -239,7 +239,11 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
           float slope=smoothstep(.08,.29,incline+.08*(patchiness-.5));
           vec3 turf=sampleColor(uvSoil,0.)*vec3(1.36,1.51,1.16);
           vec3 trail=mix(sampleColor(uvSoil,1.)*1.65,sampleColor(uvSoil,2.)*1.52,grit);
-          vec3 stone=sampleColor(uvSoil*.64,10.)*vec3(1.3,1.34,1.38);
+          // Project rock up the steep shrine bank to avoid vertical smearing.
+          float bank=smoothstep(.1,.38,incline)*(1.-smoothstep(8.,12.,length(p-vec2(43.,-121.))));
+          vec2 rockUV=uvSoil*.64+bank*vec2(.032*(p.y+121.),-.21*(vWorldY-14.));
+          vec3 stone=sampleColor(rockUV,10.)*vec3(1.3,1.34,1.38);
+          stone*=mix(vec3(1.),vec3(.46,.61,.34),bank*smoothstep(.35,.73,patchiness+.23*detail));
           float rut=1.-smoothstep(.095,.26,abs(lane+.79+.06*(detail-.5)));
           trail*=.91+.22*detail-.19*rut+.24*(sampleColor(uvSoil*2.8,3.).r-.15);
           float growth=maskReady ? texture2D(groundMask,${growthUV}*p).r : fbm(p*.17);
@@ -253,11 +257,12 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
           diffuseColor.rgb=mix(diffuseColor.rgb,bed,smoothstep(5.,9.,sand)*.92);
           if(fidelity>=1.){
             soilNormal=mix(sampleDetail(uvSoil,mix(1.,2.,step(.5,grit))),sampleDetail(uvSoil,0.),border);
-            soilNormal=mix(soilNormal,sampleDetail(uvSoil*.64,10.),slope);
+            soilNormal=mix(soilNormal,sampleDetail(rockUV,10.),slope);
           }
         }
-        float hollow=1.-smoothstep(3.4,4.4,abs(p.x-52.));
-        hollow*=smoothstep(77.,81.,-p.y)*(1.-smoothstep(96.,99.,-p.y));
+        float chamber=smoothstep(85.,90.,-p.y);
+        float hollow=1.-smoothstep(4.1,5.1,abs(p.x-51.4)-chamber*1.8);
+        hollow*=smoothstep(75.6,80.,-p.y+.62*(detail-.5))*(1.-smoothstep(96.,99.,-p.y));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.125,.082)*(.5+patchiness+.27*detail),hollow);
         diffuseColor.rgb*=1.-wet*(.19+.24*patchiness);
         vec2 route=texture2D(roadAtlas,(p+vec2(70.,64.))/vec2(76.,130.)).rg;

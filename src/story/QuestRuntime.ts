@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { arch, gate, inGardens, landing, prepareGardens, shrines } from '../world/regions/tidePlan.ts'
 import type { Simulation } from '../physics/Simulation.ts'
 import type { VillageLife } from '../life/VillageLife.ts'
 import type { Bicycle } from '../vehicles/Bicycle.ts'
@@ -69,6 +70,24 @@ export class QuestRuntime {
     const p = this.sim.feet
     return inPalace(p.x, p.y, p.z)
   }
+  get garden() {
+    return inGardens(this.sim.feet.y)
+  }
+  get seekingTreasure() {
+    return shrines.some((s) => s.id === this.game?.current.id)
+  }
+  travelGarden(enter: boolean) {
+    if (!this.available || !this.game?.done.has('vaultDoor')) return
+    if (enter) {
+      if (!this.palace || !this.game.within(this.sim.feet, gate, 2.25)) return
+      prepareGardens(this.sim)
+      this.move(landing)
+    } else {
+      if (!this.garden) return
+      this.move(new Vector3(64, -6, -75.6))
+    }
+    this.facePassage()
+  }
   passage(enter: boolean) {
     if (!this.available || !this.game?.done.has('waterGate')) return
     this.move(enter ? stairs : ground(64, -66))
@@ -87,9 +106,10 @@ export class QuestRuntime {
   cue = (_open: boolean) => {}
   get underground() {
     const p = this.sim.feet
-    return Math.abs(p.x - 52) < 3.95 && p.z < -78 && p.z > -96 && p.y < 6
+    return p.x > 46 && p.x < 56.4 && p.z < -78 && p.z > -96 && p.y < 6
   }
   recover() {
+    if (this.garden) return this.travelGarden(false)
     if (this.palace) return this.passage(false)
     const q = this.game
     if (!q || !this.available || !q.done.has('enter') || !this.underground) return
@@ -118,6 +138,8 @@ export class QuestRuntime {
         : q.current.kind === 'pillar'
           ? pillars[pillarOrder[q.pillars]]
           : this.locate(q.current.at)
+    if (this.garden) return this.seekingTreasure ? point : arch
+    if (this.seekingTreasure) return this.palace ? gate : threshold
     if (q.done.has('waterGate')) {
       if (this.palace && (!point || point.y >= -2)) return stairs
       if (!this.palace && point && point.y < -2) return threshold
@@ -130,6 +152,7 @@ export class QuestRuntime {
     this.sim.recovered = true
   }
   get side() {
+    if (this.garden || this.seekingTreasure) return
     return this.locate(this.game?.side)
   }
   get available() {
@@ -145,6 +168,14 @@ export class QuestRuntime {
     if (!q || !this.available) return
     const step = q.current
     const p = this.sim.feet
+    if (this.garden) {
+      if (q.within(p, arch, 2.1)) return { id: 'returnVault', label: 'Return to the palace' }
+      if (this.seekingTreasure && this.target && q.within(p, this.target, step.range))
+        return { id: 'story', label: step.title }
+      return
+    }
+    if (q.done.has('vaultDoor') && this.palace && q.within(p, gate, 2.25))
+      return { id: 'enterGarden', label: 'Enter the Tide Gardens' }
     if (q.done.has('waterGate')) {
       if (this.palace && p.z > -59.8 && q.within(p, stairs, 1.6))
         return { id: 'ascend', label: 'Return to the courtyard' }

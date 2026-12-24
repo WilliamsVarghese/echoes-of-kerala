@@ -1,4 +1,6 @@
 import { beacon, coastalDistance } from '../world/regions/west.ts'
+import { inGardens } from '../world/regions/tidePlan.ts'
+import { tideMap } from './tideMap.ts'
 import { edge, northEdge, groundHeight as height, randomSource } from '../world/terrain.ts'
 import {
   openWater,
@@ -109,23 +111,27 @@ export function instruments(dial: HTMLCanvasElement, tape: HTMLCanvasElement) {
     lastYaw = yaw
     ctx.fillStyle = '#132720'
     ctx.fillRect(0, 0, 300, 300)
-    ctx.drawImage(map, 3 * (pos.x + edge) - 81, 3 * (pos.z + northEdge) - 81, 162, 162, 0, 0, 300, 300)
+    const garden = inGardens(pos.y)
+    if (garden) tideMap(ctx, pos)
+    else
+      ctx.drawImage(map, 3 * (pos.x + edge) - 81, 3 * (pos.z + northEdge) - 81, 162, 162, 0, 0, 300, 300)
     ctx.save()
     ctx.translate(150, 150)
-    for (const w of walkers) {
-      if (!w.body.isEnabled()) continue
-      const x = ((w.position.x - pos.x) * 300) / 54,
-        z = ((w.position.z - pos.z) * 300) / 54
-      if (x * x + z * z > 136 ** 2) continue
-      ctx.fillStyle = '#92ffe1'
-      ctx.strokeStyle = '#0a352e'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.arc(x, z, 7, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    }
-    if (bike.owned && parked && bike.distance > 2) {
+    if (!garden)
+      for (const w of walkers) {
+        if (!w.body.isEnabled()) continue
+        const x = ((w.position.x - pos.x) * 300) / 54,
+          z = ((w.position.z - pos.z) * 300) / 54
+        if (x * x + z * z > 136 ** 2) continue
+        ctx.fillStyle = '#92ffe1'
+        ctx.strokeStyle = '#0a352e'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(x, z, 7, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
+    if (!garden && bike.owned && parked && bike.distance > 2) {
       const scale = Math.min(300 / 54, 125 / bike.distance)
       ctx.save()
       ctx.translate((bike.position.x - pos.x) * scale, (bike.position.z - pos.z) * scale)
