@@ -1,5 +1,11 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Conversations and controls
+
+On foot, the bottom movement guide stays hidden. The controls still work, and the bicycle guide and nearby interaction prompts remain available. Story dialogue and short discoveries use a bottom panel up to 500 pixels wide. The journal, inventory, shops, maps and puzzles retain their larger layouts.
+
+For a quick check, talk to Leela, advance with **F**, switch between English and Malayalam, then open the map with **M**. Check a separate village conversation with Meera and use **1** or **2** to choose a topic. Both panels should fit a narrow screen, and closing them should restore the normal HUD.
+
 ## Chapter 10 · The Tide Gardens
 
 Opening the royal vault with the emblem and key takes Arjun into a memory held in the seal. Head west from the first junction for the coins, then north to the necklace, east to the manuscripts and south to the guardian. Use **F** at each plinth to record the clue. **M** opens the garden map. Gold marks the current shrine and mint marks completed shrines. The lotus changes colour when all four clues have been recorded.

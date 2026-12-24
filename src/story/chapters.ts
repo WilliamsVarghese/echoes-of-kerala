@@ -61,12 +61,12 @@ const elderLines: Line[] = [
     'അർജുൻ · ക്ഷമിക്കണം. എന്റെ വീട്ടുകാരെ അറിയാമെന്ന് ലീല പറഞ്ഞു.',
   ],
   [
-    'Madhavan · Your father Krishnan and I kept the village records. He traced an old treasure map torn into five pieces.',
+    'Madhavan · Your father, Krishnan, kept the village records with me. He was looking for five pieces of a treasure map.',
     'മാധവൻ · ഞാനും നിന്റെ അച്ഛൻ കൃഷ്ണനും ഗ്രാമരേഖകൾ സൂക്ഷിച്ചിരുന്നു. അഞ്ചായി കീറിയ ഒരു നിധിഭൂപടം അവൻ തേടുകയായിരുന്നു.',
   ],
   ['Arjun · Where is he now?', 'അർജുൻ · അച്ഛൻ ഇപ്പോൾ എവിടെയാണ്?'],
   [
-    'Madhavan · He never came back from his last expedition. One piece stayed at home. Look through his papers by the sunset painting.',
+    'Madhavan · He never came home from his last trip. One map piece is at home. Check his papers by the sunset painting.',
     'മാധവൻ · അവസാന യാത്രയിൽ നിന്ന് മടങ്ങിയില്ല. ഒരു കഷണം വീട്ടിലുണ്ട്. അസ്തമയ ചിത്രത്തിനടുത്തുള്ള കടലാസുകൾ നോക്കൂ.',
   ],
 ]
@@ -88,20 +88,17 @@ chapters.push(
     help: 'She’s waiting near the door · F',
     at: 'Leela',
     lines: [
+      ['Arjun · Where am I? Whose house is this?', 'അർജുൻ · ഞാനെവിടെയാണ്? ഇതാരുടെ വീടാണ്?'],
       [
-        'Arjun · Where am I? I know how to tie these laces. I don’t know whose house this is.',
-        'അർജുൻ · ഞാനെവിടെയാണ്? ചെരുപ്പിന്റെ കെട്ടിടാൻ അറിയാം. ഇതാരുടെ വീടാണ്?',
-      ],
-      [
-        'Leela · Your own, Arjun. I’m Leela, an old friend of the family. I’ve stayed with you since the accident.',
+        'Leela · You’re home, Arjun. I’m Leela, a family friend. I’ve been here since your accident.',
         'ലീല · നിന്റെ വീടാണ് അർജുൻ. ഞാൻ ലീല, വീട്ടുകാരുടെ പഴയ കൂട്ടുകാരി. അപകടം മുതൽ ഞാൻ കൂടെയുണ്ട്.',
       ],
       [
-        'Arjun · An accident? Even the faces in these pictures feel strange.',
+        'Arjun · An accident? I don’t know anyone in these photos.',
         'അർജുൻ · അപകടമോ? ഈ ചിത്രങ്ങളിലെ മുഖങ്ങൾ പോലും എനിക്ക് ഓർമയില്ല.',
       ],
       [
-        'Leela · Give it time. Take your bag and the blank journal. Madhavan knows your family. Look for him at the village fork.',
+        'Leela · It’s okay. Take your bag and journal. Meet Madhavan at the fork in the road. He knows your family.',
         'ലീല · പതുക്കെ മതി. ബാഗും ഒഴിഞ്ഞ ഡയറിയും എടുത്തോളൂ. കവലയിലെ മാധവന് നിന്റെ കുടുംബത്തെ അറിയാം.',
       ],
     ],
@@ -219,11 +216,11 @@ memories.push({
   title: 'The writing desk',
   lines: [
     [
-      'Krishnan · A map folded five ways. See this thin line? Follow it across the river.',
+      'Krishnan · See this line on the map? Follow it across the river.',
       'കൃഷ്ണൻ · അഞ്ചായി മടക്കിയ ഭൂപടം. ഈ നേർത്ത വര കണ്ടോ? പുഴ കടന്ന് അതിലൂടെ പോകണം.',
     ],
     [
-      'Arjun · I remember his lamp. His finger stopped at the old Lotus Temple north of Vellara.',
+      'Arjun · I remember his lamp. He pointed to Lotus Temple, north of Vellara.',
       'അർജുൻ · ആ വിളക്ക് ഓർമയുണ്ട്. വിരൽ നിന്നത് വടക്കുള്ള പഴയ താമരക്ഷേത്രത്തിലാണ്.',
     ],
   ],
@@ -333,12 +330,12 @@ chapters.push(
     at: 'Ravi',
     lines: [
       [
-        'Ravi · I ferried Krishnan to the little island. He made me put out the lantern halfway across.',
+        'Ravi · I took Krishnan to the island. Halfway there, he asked me to turn off the lamp.',
         'രവി · കൃഷ്ണനെ ഞാൻ ആ തുരുത്തിൽ കൊണ്ടുപോയി. പകുതിവഴി വിളക്ക് കെടുത്താൻ പറഞ്ഞു.',
       ],
       ['Arjun · Can you take me there?', 'അർജുൻ · എന്നെയും അവിടെ എത്തിക്കാമോ?'],
       [
-        'Ravi · My hull split. Find coir in the landing shed and resin in the next one. We can mend it together.',
+        'Ravi · My boat has a crack. Get coir rope from the first shed and resin from the next. We can fix it.',
         'രവി · വള്ളം പൊട്ടി. കടവിലെ പുരയിൽ നിന്ന് കയറും അടുത്തതിൽ നിന്ന് പശയും കൊണ്ടുവരൂ. നമുക്ക് നന്നാക്കാം.',
       ],
     ],
@@ -367,7 +364,7 @@ chapters.push(
     at: 'Ravi',
     lines: [
       [
-        'Ravi · Pull that knot tight. Now press the resin into the seam. There! Take her across and tie up by the hut.',
+        'Ravi · Pull the knot tight. Seal the crack with resin. That’s it! Tie the boat by the hut when you arrive.',
         'രവി · കെട്ട് മുറുക്കി വിടവിൽ പശ തേക്കൂ. ഇനി വള്ളം തുഴഞ്ഞ് കുടിലിനടുത്ത് കെട്ടാം.',
       ],
     ],
@@ -438,7 +435,7 @@ memories.push({
       'കൃഷ്ണൻ · വിളക്ക് മറച്ചുപിടിക്കൂ. പിന്നിലേക്ക് നോക്കൂ അർജുൻ.',
     ],
     [
-      'Arjun · Two wakes on the water. Only one boat at the jetty. Someone followed us.',
+      'Arjun · I saw two trails in the water. Another boat was following us.',
       'അർജുൻ · വെള്ളത്തിൽ രണ്ടു വള്ളങ്ങളുടെ പാടുകൾ. കടവിൽ ഒരൊറ്റ വള്ളം. ആരോ ഞങ്ങളെ പിന്തുടർന്നു.',
     ],
   ],
@@ -462,7 +459,7 @@ chapters.push(
     at: 'Anju',
     lines: [
       [
-        'Anju · Krishnan rented a bungalow just below the first tea rows. Ask Jose. He brought supper there.',
+        'Anju · Krishnan rented a house below the tea fields. Ask Jose. He took dinner there.',
         'അഞ്ജു · കൃഷ്ണൻ ആദ്യത്തെ തേയില നിരയ്ക്കു താഴെ ബംഗ്ലാവ് വാടകയ്ക്കെടുത്തു. ഭക്ഷണം കൊണ്ടുപോയ ജോസിനോട് ചോദിക്കൂ.',
       ],
     ],
@@ -475,7 +472,7 @@ chapters.push(
     at: 'Jose',
     lines: [
       [
-        'Jose · Two plates every night. You always left your tea untouched. The green shutters are just east of here.',
+        'Jose · I brought dinner for two. You never drank your tea. Look east for the house with green shutters.',
         'ജോസ് · എന്നും രണ്ട് പാത്രം. നീ ചായ കുടിക്കാറില്ലായിരുന്നു. പച്ച ജനാലയുള്ള വീട് കിഴക്കാണ്.',
       ],
     ],
@@ -551,7 +548,7 @@ memories.push({
   title: 'The rainy night',
   lines: [
     [
-      'Arjun · I carried the lantern. I was there with him. Rain had washed away the footprints.',
+      'Arjun · I was with him. I held the lamp. The rain washed away our footprints.',
       'അർജുൻ · വിളക്ക് എന്റെ കൈയിലായിരുന്നു. ഞാനും കൂടെയുണ്ടായിരുന്നു. മഴയിൽ കാൽപ്പാടുകൾ മാഞ്ഞു.',
     ],
     [
@@ -661,11 +658,11 @@ memories.push({
   title: 'When the stone fell',
   lines: [
     [
-      'Arjun · Stone gave way. He pushed me clear. I reached for him and caught only the strap of his pack.',
+      'Arjun · The rocks fell. He pushed me to safety. All I could grab was his bag strap.',
       'അർജുൻ · പാറ ഇടിഞ്ഞു. അച്ഛൻ എന്നെ തള്ളി രക്ഷിച്ചു. പിടിക്കാൻ നോക്കിയപ്പോൾ കൈയിൽ കിട്ടിയത് ബാഗിന്റെ വള്ളി മാത്രം.',
     ],
     [
-      'Krishnan · Find the remaining pieces, Arjun. The truth is hidden where the kingdom fell.',
+      'Krishnan · Find the other pieces, Arjun. The old kingdom holds the answer.',
       'കൃഷ്ണൻ · ബാക്കി കഷണങ്ങൾ കണ്ടെത്തൂ, അർജുൻ. രാജ്യം തകർന്നിടത്താണ് സത്യം മറഞ്ഞിരിക്കുന്നത്.',
     ],
   ],

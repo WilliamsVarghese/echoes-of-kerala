@@ -40,7 +40,7 @@ export function createDialogue(
     if (!story.canAsk && question.hidden) return
     if (story.ask() || story.stage === 'return') {
       line.textContent =
-        'I helped him hide a little teak box. Back in your room, slide the sunset painting beside your bed to the left. He wanted you to find it yourself.'
+        'We hid a small box in your room. Slide the sunset painting beside your bed to the left.'
       topics.forEach((b) => b.setAttribute('aria-pressed', 'false'))
     }
   }
@@ -75,8 +75,7 @@ export function createDialogue(
     panel.querySelector('#occupation')!.textContent = friend?.role ?? person.role
     line.innerText = friend?.greeting ?? hunt.greeting(person.name) ?? life.line
     if (story.canAsk)
-      line.textContent =
-        'Arjun! Seeing you on that bicycle takes me back. Your grandfather made me promise to tell you something when you rode out here.'
+      line.textContent = 'Arjun! Your grandfather asked me to tell you something when you rode here.'
     topics.forEach((button, i) => {
       button.querySelector('span')!.textContent = friend?.topics[i][0] ?? person.topics[i][0]
       button.setAttribute('aria-pressed', 'false')

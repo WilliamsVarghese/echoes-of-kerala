@@ -229,10 +229,6 @@ h3 {
   bottom: var(--space);
   gap: clamp(13px, 1.65vw, 34px);
   font-size: 14px;
-  transition: opacity 0.65s;
-}
-.keys.quiet {
-  opacity: 0;
 }
 #hud [hidden] {
   display: none;
@@ -334,12 +330,6 @@ h3 {
 .keys span {
   gap: 4px;
   white-space: nowrap;
-}
-.keys svg {
-  width: 20px;
-  height: 25px;
-  color: #fff5d7;
-  margin-right: 2px;
 }
 .keys i {
   font-style: normal;

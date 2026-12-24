@@ -14,8 +14,6 @@ export class Input {
   storyKey = (_code: string) => false
   dialogueKey = (_code: string) => false
   onPause = (_paused: boolean) => {}
-  onActivity = () => {}
-  onLock = (_locked: boolean) => {}
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -75,7 +73,6 @@ export class Input {
         if (e.code === 'Space') this.jump = true
         if (e.code === 'KeyE') this.interact = true
         if (e.code === 'KeyC') camera.recenter()
-        this.onActivity()
       }
     })
     window.addEventListener('keyup', (e) => this.held.delete(e.code))
@@ -113,12 +110,10 @@ export class Input {
     canvas.addEventListener('lostpointercapture', () => (this.dragging = false))
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas
-      this.onLock(locked)
       if (!locked && !this.talking && !this.cinematic && !this.reading) this.pause(true)
       else if (locked && (this.paused || this.talking || this.cinematic || this.reading))
         document.exitPointerLock()
     })
-    document.addEventListener('pointerlockerror', () => this.onLock(false))
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -138,7 +133,7 @@ export class Input {
     try {
       await this.canvas.requestPointerLock?.()
     } catch {
-      this.onLock(false)
+      // Drag-to-look remains available if the browser declines pointer lock.
     }
   }
 

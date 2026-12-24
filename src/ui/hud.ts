@@ -50,13 +50,6 @@ export function createHud(
         <span><kbd>S</kbd><i>Back up</i></span><span><kbd>Space</kbd><i>Brake</i></span>
         <span><kbd>Shift</kbd><i>Sprint</i></span><span><kbd>E</kbd><i>Dismount</i></span>
       </div>
-      <div class="keys" id="walkKeys">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><i>Move</i></span>
-        <span><kbd>Shift</kbd><i>Run</i></span>
-        <span><kbd>Space</kbd><i>Jump</i></span>
-        <span><svg viewBox="0 0 24 28"><rect x="4.5" y="2" width="15" height="24" rx="7.5"/><path d="M12 2v10M5 12h14"/><path fill="currentColor" d="M6 10Q6 4 11 4v6Z"/></svg><i id="look">Drag to look</i></span>
-        <span><svg viewBox="0 0 24 28"><rect x="4.5" y="2" width="15" height="24" rx="7.5"/><path d="M12 7v6" stroke-width="3"/></svg>Zoom</span>
-      </div>
       <div id="notice" role="status" hidden></div>
     </div>
     <dialog id="settings" aria-labelledby="title">
@@ -106,7 +99,6 @@ export function createHud(
   )
   const get = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
   const menu = get<HTMLDialogElement>('dialog')
-  const keys = get('#walkKeys')
   const rideKeys = get('#rideKeys')
   const speed = get('#speed')
   const number = get('#speed b')
@@ -120,8 +112,7 @@ export function createHud(
   const level = get<HTMLSelectElement>('select')
   const notice = get('#notice')
   const update = instruments(get('#dial'), get('#tape'))
-  let hideAt = Infinity,
-    messageUntil = 0
+  let messageUntil = 0
 
   const controls = Array.from(menu.querySelectorAll<HTMLSelectElement>('[data-render]'))
   function restoreOptions(options: Partial<Overrides> = {}) {
@@ -170,15 +161,7 @@ export function createHud(
     if (!paused && menu.open) {
       menu.close()
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      keys.classList.remove('quiet')
-      hideAt = Infinity
     }
-  }
-  input.onLock = (locked) => {
-    get('#look').textContent = locked ? 'Look' : 'Drag to look'
-  }
-  input.onActivity = () => {
-    if (hideAt === Infinity) hideAt = performance.now() + 7700
   }
   get('#pause').onclick = () => input.pause(true)
   get('#resume').onclick = () => input.pause(false)
@@ -209,9 +192,7 @@ export function createHud(
     update(pos, yaw, bike, walkers)
     if (lastMode !== bike.mode) {
       lastMode = bike.mode
-      keys.hidden = bike.mode !== 'parked'
       rideKeys.hidden = speed.hidden = bike.mode !== 'riding' && bike.mode !== 'stopping'
-      if (!keys.hidden) hideAt = performance.now() + 5500
     }
     if (!speed.hidden) {
       const n = String(Math.round(3.6 * Math.abs(bike.speed)))
@@ -234,7 +215,6 @@ export function createHud(
       const distance = Math.ceil(bike.distance) + ' m'
       if (metres.textContent !== distance) metres.textContent = distance
     }
-    keys.classList.toggle('quiet', performance.now() > hideAt)
     const text =
       bike.message ||
       (bike.mode === 'stopping'

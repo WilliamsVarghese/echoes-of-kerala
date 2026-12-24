@@ -81,7 +81,7 @@ jobs.push(
     task: 'Gather fallen coconuts by the coast road',
     at: ground(-62, 18),
     offer: [
-      'My coir wheel needs fresh husks. Bring the basket under the palms.',
+      'I need coconut husks for rope. Can you bring the basket under the palms?',
       'കയറുപിരിക്കാൻ ചകിരി വേണം. തെങ്ങിൻ ചുവട്ടിലെ കൊട്ട കൊണ്ടുവരാമോ?',
     ],
     thanks: ['Keep the milk. The husks are all I need.', 'വെള്ളം നീ എടുത്തോ. എനിക്ക് ചകിരി മതി.'],
@@ -112,7 +112,7 @@ jobs.push(
     task: 'Pick up dry branches at the pond path',
     at: ground(-34, -5),
     offer: [
-      'The kiln is cold. Bring the bundle from the pond path.',
+      'I need firewood. Please bring the bundle by the pond path.',
       'അടുപ്പ് കെട്ടു. കുളത്തിനടുത്തുള്ള വിറക് കൊണ്ടുവരാമോ?',
     ],
     thanks: ['Dry all the way through. Good work.', 'നന്നായി ഉണങ്ങിയിട്ടുണ്ട്. നന്ദി.'],
@@ -140,6 +140,6 @@ jobs.push(
     task: 'Free the snagged net on the beach',
     at: ground(-87, 24),
     offer: ['My net caught on the beach. Can you loosen it?', 'വല കരയിൽ കുടുങ്ങി. അഴിച്ചെടുക്കാമോ?'],
-    thanks: ['No torn knots. I can fish tonight.', 'വല കീറിയില്ല. ഇന്ന് മീൻ പിടിക്കാം.'],
+    thanks: ['The net is safe. I can fish tonight.', 'വല കീറിയില്ല. ഇന്ന് മീൻ പിടിക്കാം.'],
   },
 )
