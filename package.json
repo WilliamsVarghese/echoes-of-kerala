@@ -1,6 +1,7 @@
 {
   "name": "echoes-of-kerala",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Echoes of Kerala - The Hidden Treasure",
   "scripts": {
     "colab": "tsx scripts/colab.ts",
