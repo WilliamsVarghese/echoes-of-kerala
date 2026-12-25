@@ -369,7 +369,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     storm = new T.Color(0x94abba)
   const lantern = new T.PointLight(0xffb662, 0, 7, 1.85)
   scene.add(lantern)
-  return (center: T.Vector3, climate: Climate, low: boolean) => {
+  return (center: T.Vector3, climate: Climate, low: boolean, speaker?: T.Vector3, fill = 0) => {
     const { angle, daylight, twilight, mist: fog, rain } = climate
     const overcast = Math.max(rain, fog * 0.52)
     const warm = twilight * (1 - overcast)
@@ -397,6 +397,15 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     lantern.position.y += 2.35
     lantern.position.z += 0.45
     lantern.intensity = (1 - daylight) * 5.3
+    // Reuse the travelling light as warm reflected daylight between the
+    // speakers. The night lantern keeps its normal colour and falloff.
+    const bounce = fill * daylight
+    if (speaker) {
+      lantern.position.x += (speaker.x - center.x) * 0.5 * bounce
+      lantern.position.z += ((speaker.z - center.z) * 0.5 - 0.45) * bounce
+    }
+    lantern.position.y -= 0.29 * bounce
+    lantern.intensity += 1.65 * bounce
     const air = scene.fog as T.FogExp2
     air.color
       .copy(mist)

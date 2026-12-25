@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 116">
+  <defs>
+    <linearGradient id="mist">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".68" stop-color="white"/>
+    </linearGradient>
+    <mask id="fade"><rect width="232" height="116" fill="url(#mist)"/></mask>
+    <path id="palm" d="M0 0Q-12-30-2-68Q-17-65-18-46Q-23-61-12-67Q-27-66-32-57Q-28-72-9-71Q-21-79-32-76Q-18-86-4-73Q-6-84-15-89Q-3-87 0-75Q9-92 24-87Q10-84 5-73Q24-83 33-68Q19-75 8-70Q25-67 24-52Q16-65 3-67Q14-58 8-45Q7-61 0-66Q-7-29 6 0Z"/>
+  </defs>
+  <g mask="url(#fade)">
+    <circle cx="138" cy="53" r="24" fill="#edc27d" opacity=".32"/>
+    <g fill="#489386">
+      <path d="M0 77L57 51 74 58 96 49 137 70 175 50 203 55 232 42V89H0Z" opacity=".65"/>
+      <path d="M0 86L76 65 100 72 128 79 167 70 205 52 232 60V87H0Z"/>
+    </g>
+    <path fill="#83b6a0" d="M0 87H232V116H0Z" opacity=".33"/>
+    <g fill="#ffda84" opacity=".67">
+      <path d="M104 88H176L149 90H126ZM122 92h36l-20 2ZM112 96h36l-14 1ZM131 100h26l-11 1ZM121 104h18l-9 1Z"/>
+      <path d="M79 43q6-2 10 2 3-5 9-5-5 2-9 8-3-4-10-5M103 34q3-1 6 1 1-4 6-4-4 2-6 6Z"/>
+    </g>
+    <g fill="#02120f">
+      <use href="#palm" transform="translate(199 87) rotate(-9) scale(.77)"/>
+      <use href="#palm" transform="translate(209 89) rotate(12) scale(.93)"/>
+      <use href="#palm" transform="translate(185 85) rotate(-22) scale(.48)"/>
+      <path d="M139 87q14-3 20-7l5 1 11-9 5 4 4-6 6 6 9-10 13 4 20-17v63h-20l-23-8 32-1-3-2-42-2 30-3-13-6-36-2 25-3Z"/>
+      <path d="M53 90q15 8 62 3l8-4q-3 8-17 9H71q-12 0-18-8M74 94q4-15 13-15h14q9 0 12 15Z"/>
+    </g>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
 import { fragmentTable } from './fragments.ts'
 import { Vector3 } from 'three'
 import type { Input } from '../input.ts'
+import type { Walker } from '../life/VillageLife.ts'
 import type { QuestRuntime } from '../story/QuestRuntime.ts'
 import { names, memories } from '../story/chapters.ts'
 import { storySteps as chapters } from '../story/Journey.ts'
@@ -27,7 +28,10 @@ export function journeyPages(
   let tab = '',
     index = 0
   let choices: (() => void)[] = []
+  let partner: Walker | undefined
+  let arjunSpeaking = false
   function close() {
+    partner = undefined
     book.close()
     input.book(false)
     tab = ''
@@ -38,6 +42,8 @@ export function journeyPages(
   function show(name: string, body: string) {
     if (input.paused) return
     tab = name
+    arjunSpeaking = false
+    if (tab !== 'Action') partner = undefined
     input.book(true)
     choices = []
     book
@@ -57,7 +63,12 @@ export function journeyPages(
   }
   function choice(label: string, fn: () => void) {
     choices.push(fn)
-    button(choices.length + ' · ' + label, fn)
+    if (tab !== 'Action') return button(choices.length + ' · ' + label, fn)
+    const b = button(label, fn)
+    const key = document.createElement('kbd')
+    key.textContent = String(choices.length)
+    b.prepend(key)
+    return b
   }
   function text(title: string, line: string) {
     if (input.paused) return
@@ -65,6 +76,25 @@ export function journeyPages(
     page.querySelector('h2')!.textContent = title
     page.querySelector('p')!.textContent = line
   }
+  function clickThrough(advance: () => void) {
+    choices.push(advance)
+    const speech = page.querySelector<HTMLElement>('.speech')!
+    speech.setAttribute('role', 'button')
+    speech.setAttribute('aria-keyshortcuts', 'F')
+    speech.tabIndex = 0
+    speech.onkeydown = (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      if (!event.repeat) advance()
+    }
+  }
+  // An answer or language click can replace the page before it bubbles up.
+  // Only advance clicks that started on the current, non-interactive content.
+  page.addEventListener('click', (event) => {
+    const target = event.target
+    if (!(target instanceof Element) || !page.contains(target) || target.closest('button')) return
+    if (page.querySelector('.speech[role="button"]')) choices[0]?.()
+  })
   function say(title: string, lines: Line[], finish: () => void = close) {
     index = 0
     function next() {
@@ -75,14 +105,26 @@ export function journeyPages(
       const split = line.indexOf(' · ')
       if (split > 0) text(line.slice(0, split), line.slice(split + 3))
       else text(title, line)
-      choice(index === lines.length - 1 ? 'Continue' : 'Next', () => {
+      // Use the same actor in both translations and when switching mid-line.
+      arjunSpeaking = lines[index][0].startsWith('Arjun · ')
+      const heading = page.querySelector('h2')!
+      page.querySelector('p')!.lang = q.language ? 'ml' : 'en'
+      if (lines.length > 1) {
+        const track = document.createElement('span')
+        track.className = 'lineProgress'
+        track.setAttribute('aria-label', 'Line ' + (index + 1) + ' of ' + lines.length)
+        track.setAttribute('role', 'img')
+        lines.forEach((_, i) => track.append(document.createElement(i === index ? 'b' : 'i')))
+        heading.append(track)
+      }
+      clickThrough(() => {
         if (++index < lines.length) next()
         else finish()
       })
       button(q.language ? 'English' : 'മലയാളം', () => {
         q.language = q.language ? 0 : 1
         next()
-      })
+      }).className = 'language'
     }
     next()
   }
@@ -128,6 +170,7 @@ export function journeyPages(
       return shop()
     }
     const person = run.life.walkers.find((w) => run.name(w.person.name) === name)!
+    partner = person
     const delivery = jobs.find((j) => j.deliver === name && t.work[j.id] === 'carrying')
     if (delivery) {
       text(name, 'Deliver ' + delivery.item + ' · ₹' + delivery.reward)
@@ -230,7 +273,7 @@ export function journeyPages(
       sound(ok)
       if (q.done.has(step.id)) {
         text(step.title, step.note!)
-        choice('Continue', close)
+        clickThrough(close)
       } else if (!ok && step.kind === 'pillar') {
         text(
           'The rings go dark',
@@ -273,7 +316,7 @@ export function journeyPages(
       q.trade.collect(j)
       reach()
       text(j.item, 'Take this to ' + j.deliver + '.')
-      choice('Continue', close)
+      clickThrough(close)
       return
     }
     if (a.id !== 'story') return npc(a.id)
@@ -297,7 +340,7 @@ export function journeyPages(
       if (typeof s.at !== 'string') reach()
       if (s.note && q.scene === undefined) {
         text(s.item ?? s.title, s.note)
-        choice('Continue', close)
+        clickThrough(close)
       } else close()
     }
     if (s.id === 'legacy') return decide()
@@ -381,7 +424,10 @@ export function journeyPages(
     }
     if (s.lines && typeof s.at === 'string') {
       const listener = run.life.walkers.find((w) => run.name(w.person.name) === s.at)
-      if (listener) listener.met = true
+      if (listener) {
+        listener.met = true
+        partner = listener
+      }
     }
     if (s.lines) say(typeof s.at === 'string' ? s.at : s.title, s.lines, done)
     else done()
@@ -644,13 +690,22 @@ export function journeyPages(
     .querySelectorAll<HTMLButtonElement>('nav [data-tab]')
     .forEach((b) => replace(b, () => open(b.dataset.tab!)))
   book.addEventListener('cancel', () => {
+    partner = undefined
     tab = ''
   })
-  return () => {
-    if (!active()) return
-    const a = input.talking ? undefined : run.nearby
-    prompt.hidden = !a
-    if (a && prompt.querySelector('span')!.textContent !== a.label)
-      prompt.querySelector('span')!.textContent = a.label
+  return {
+    get arjunSpeaking() {
+      return arjunSpeaking
+    },
+    get partner() {
+      return book.open ? partner : undefined
+    },
+    update() {
+      if (!active()) return
+      const a = input.talking ? undefined : run.nearby
+      prompt.hidden = !a
+      if (a && prompt.querySelector('span')!.textContent !== a.label)
+        prompt.querySelector('span')!.textContent = a.label
+    },
   }
 }

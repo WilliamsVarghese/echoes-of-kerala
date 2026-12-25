@@ -17,6 +17,7 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
     ao: { value: false },
     bloom: { value: false },
     fine: { value: false },
+    dialogueFocus: { value: 0 },
   }
   const mat = new T.ShaderMaterial({
     depthTest: false,
@@ -28,9 +29,10 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
    uniform vec2 texel;
    uniform mat4 unproject;
    uniform bool ao,bloom,fine;
+   uniform float dialogueFocus;
    varying vec2 v;
    vec3 reconstruct(vec2 p){
-     vec4 pos=unproject*vec4(p*2.-1.,texture2D(depthMap,p).x*2.-1.,1.);
+     vec4 pos=unproject*vec4(p*2.-1.,textureLod(depthMap,p,0.).x*2.-1.,1.);
      return pos.xyz/pos.w;
    }
    float occlusion(){
@@ -50,8 +52,26 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
      }
      return 1.-clamp(sum*1.41/count,0.,.38)*(1.-smoothstep(19.,42.,-centre.z));
    }
+   // Blur distant scenery only. Reject foreground taps so faces and hair
+   // don't bleed out into the background at depth discontinuities.
+   vec3 portrait(vec3 centre){
+     float nearEdge=dialogueFocus+1.;
+     float amount=smoothstep(nearEdge,nearEdge+3.,-reconstruct(v).z);
+     if(amount<.02)return centre;
+     vec3 total=centre;
+     float weight=1.;
+     for(int i=0;i<10;i++){
+       float a=float(i)*2.4;
+       vec2 tap=v+texel*vec2(cos(a),sin(a))*sqrt(float(i)+1.)*amount;
+       float w=smoothstep(nearEdge,nearEdge+.4,-reconstruct(tap).z);
+       total+=textureLod(frame,tap,0.).rgb*w;
+       weight+=w;
+     }
+     return total/weight;
+   }
    void main(){
      vec3 c=texture2D(frame,v).rgb;
+     if(dialogueFocus>0.) c=portrait(c);
      if(ao)c*=occlusion();
      vec3 glow=vec3(0.);
      if(bloom){
@@ -69,8 +89,9 @@ export function presentation(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
    }`,
   })
   view.add(new T.Mesh(new T.PlaneGeometry(2, 2), mat))
-  return (quality: number, world = scene) => {
+  return (quality: number, world = scene, dialogueFocus = 0) => {
     const { aa, ao, bloom } = graphics(quality)
+    uniforms.dialogueFocus.value = quality >= 2 && (ao || bloom) ? dialogueFocus : 0
     const direct = aa && !ao && !bloom
     const samples = aa ? Math.min(2, renderer.capabilities.maxSamples) : 0
     if (target && (target.samples !== samples || direct)) {
