@@ -1,6 +1,6 @@
 # Echoes of Kerala asset manifest
 
-The game serves these files locally. Original project work retains the project's existing terms. The listed Poly Haven, ambientCG and MakeHuman source assets are CC0 1.0. The player texture has separate provenance below. See [Poly Haven's asset licence](https://polyhaven.com/license), [ambientCG's licence](https://docs.ambientcg.com/license/) and [CC0](https://creativecommons.org/publicdomain/zero/1.0/). These terms cover the individual art assets.
+The MIT licence applies to the game's original source code and accompanying documentation. The art files have separate terms. The listed Poly Haven, ambientCG and MakeHuman source assets are CC0 1.0. The player texture has separate provenance below. See [Poly Haven's asset licence](https://polyhaven.com/license), [ambientCG's licence](https://docs.ambientcg.com/license/) and [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Supplied Sketchfab models
 
