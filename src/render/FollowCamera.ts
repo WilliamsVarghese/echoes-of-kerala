@@ -13,6 +13,9 @@ export class FollowCamera {
   sensitivity = 1
   zoom = 5.15
   private distance = this.zoom
+  get dialogueFocus() {
+    return this.conversationYaw === undefined ? 0 : this.distance
+  }
   private arm = this.zoom
   private lookTime = 0
   private cycling = 0
@@ -58,7 +61,7 @@ export class FollowCamera {
     this.focus.setScalar(0)
     if (speaker) {
       this.focus.subVectors(speaker.position, feet).multiplyScalar(0.5)
-      this.focus.y -= 0.24
+      this.focus.y -= 0.19
       if (this.conversationYaw === undefined) {
         const bearing = Math.atan2(this.focus.x, -this.focus.z)
         const center = feet.clone().add(this.focus)
@@ -82,8 +85,9 @@ export class FollowCamera {
       const target = this.conversationYaw ?? (bike && bike.mode !== 'parked' ? bike.yaw : -sim.facing)
       const delta = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw))
       this.yaw += delta * (1 - Math.exp(-dt * 10))
-      this.pitch = MathUtils.damp(this.pitch, 0.155, 10, dt)
-      if (Math.abs(delta) < 0.002 && Math.abs(this.pitch - 0.155) < 0.002) this.centering = false
+      const pitch = speaker ? 0.055 : 0.155
+      this.pitch = MathUtils.damp(this.pitch, pitch, 10, dt)
+      if (Math.abs(delta) < 0.002 && Math.abs(this.pitch - pitch) < 0.002) this.centering = false
     } else if (
       bike &&
       this.lookTime === 0 &&
@@ -112,7 +116,7 @@ export class FollowCamera {
     const cos = Math.cos(pitch)
     this.offset.set(-Math.sin(this.yaw) * cos, Math.sin(pitch), Math.cos(this.yaw) * cos)
     const targetArm = speaker
-      ? Math.max(2.65, Math.min(4.4, this.zoom * 0.62), (this.focus.length() * 2.7) / this.camera.aspect)
+      ? Math.max(1.65, Math.min(4.4, this.zoom * 0.4), (this.focus.length() * 2.6) / this.camera.aspect)
       : this.zoom + this.cycling * 1.05
     this.arm = MathUtils.damp(this.arm, targetArm, speaker ? 10 : 15, dt)
     const limit = sim.cameraLimit(this.pivot, this.offset, this.arm, speaker?.body)

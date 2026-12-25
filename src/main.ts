@@ -48,7 +48,7 @@ import { storyHud } from './ui/story.ts'
 import { Bicycle } from './vehicles/Bicycle.ts'
 import { BikeView } from './vehicles/BikeView.ts'
 import { initializeNavigation, bakeLanes } from './navigation/lanes.ts'
-import { VillageLife } from './life/VillageLife.ts'
+import { VillageLife, turn as turnTowards } from './life/VillageLife.ts'
 import { villagerView } from './life/VillagerView.ts'
 import { loadHome } from './world/regions/home.ts'
 import { meera, residents } from './life/residents.ts'
@@ -70,7 +70,7 @@ async function start() {
   const present = presentation(renderer, scene, rig.camera)
   let gardens: ReturnType<typeof tideGardens> | undefined
   let world = scene
-  const draw = (quality: number) => present(quality, world)
+  const draw = (quality: number) => present(quality, world, rig.dialogueFocus)
   const clock = { value: 0 }
   const dark = new Climate()
   dark.restore(22, 0, 'Clear')
@@ -341,11 +341,47 @@ async function start() {
   rig.update(sim, sim.feet, 1)
   let then = performance.now(),
     accumulated = 0
+  let fill = 0
+  function lightScene(position: T.Vector3, dt: number, speaker?: T.Vector3) {
+    const raining = story.journey?.scene === 4
+    const below =
+      story.journey &&
+      (story.journey.scene === 5 || (route.underground && story.journey.scene === undefined))
+    const center = raining ? rig.camera.position : position
+    fill = T.MathUtils.damp(fill, speaker ? 1 : 0, 9, dt)
+    focusLight(
+      center,
+      raining ? storm : below ? dark : sky,
+      graphics(quality).shadows === 0,
+      speaker,
+      fill,
+    )
+    precipitation(center, raining ? storm : sky, quality)
+  }
   function frame(now: number) {
     const dt = Math.max(0, Math.min(0.1, (now - then) / 1000))
     then = now
     if (input.paused) return
     if (input.reading) {
+      // Keep nearby speakers alive during story lines without ticking navigation,
+      // quest timers or physics while the player reads.
+      const partner = pages.partner
+      if (partner && partner.position.distanceToSquared(sim.feet) < 9) {
+        const dx = partner.position.x - sim.feet.x
+        const dz = partner.position.z - sim.feet.z
+        sim.facing = turnTowards(sim.facing, dx, dz, dt)
+        partner.yaw = turnTowards(partner.yaw, -dx, -dz, dt)
+        partner.speed = 0
+        previous.copy(sim.feet)
+        angle = sim.facing
+        clock.value += dt
+        const opacity = rig.update(sim, sim.feet, dt, bike, partner)
+        avatar.update(sim.feet, sim.facing, 0, sim.grounded, dt, opacity, bike, pages.arjunSpeaking, 0)
+        villagers[partner.index]?.render(sim.feet, 1, clock.value, dt, !pages.arjunSpeaking)
+        lightScene(sim.feet, dt, partner.position)
+        contact(residentsInView, sim.grounded)
+        draw(quality)
+      }
       saves.autosave()
       return
     }
@@ -413,7 +449,7 @@ async function start() {
     avatar.update(pos, facing, sim.speed, sim.grounded, dt, opacity, bike, !!life.speaker, distance)
     direct(story)
     if (inGarden) {
-      gardens!.update(clock.value, story.journey!, pos, graphics(quality).shadows)
+      gardens!.update(clock.value, story.journey!, pos, graphics(quality).shadows, quality)
     } else {
       showErrands(story.journey)
       showPostBox(pos)
@@ -426,13 +462,7 @@ async function start() {
         v?.render(pos, alpha, clock.value, dt, life.speaker === life.walkers[i]),
       )
       caveView(route, rig.camera)
-      const raining = story.journey?.scene === 4
-      const below =
-        story.journey &&
-        (story.journey.scene === 5 || (route.underground && story.journey.scene === undefined))
-      const lightFocus = raining ? rig.camera.position : pos
-      focusLight(lightFocus, raining ? storm : below ? dark : sky, graphics(quality).shadows === 0)
-      precipitation(lightFocus, raining ? storm : sky, quality)
+      lightScene(pos, dt, life.speaker?.position)
       updateTerrain(pos, graphics(quality).vegetation)
       updateLamps(pos)
       contact(residentsInView, sim.grounded)
@@ -446,7 +476,7 @@ async function start() {
     else dialogue.update()
     showStory(pos)
     if (!showStudy()) {
-      if (story.stage === 'journey') pages()
+      if (story.stage === 'journey') pages.update()
       else updateBook()
     }
     draw(quality)

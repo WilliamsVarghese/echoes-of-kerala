@@ -35,6 +35,18 @@ export function createDialogue(
   const who = talk.querySelector('span')!
   const panel = hud.querySelector<HTMLElement>('#conversation')!
   const line = panel.querySelector('p')!
+  function speak(message: string) {
+    line.replaceChildren()
+    message.split('\n').forEach((speech, i) => {
+      if (i) line.append('\n')
+      const split = speech.indexOf(' · ')
+      if (split > 0) {
+        const name = document.createElement('strong')
+        name.textContent = speech.slice(0, split)
+        line.append(name, '  ·  ', speech.slice(split + 3))
+      } else line.append(speech)
+    })
+  }
   const question = panel.querySelector<HTMLButtonElement>('#storyQuestion')!
   function askStory() {
     if (!story.canAsk && question.hidden) return
@@ -58,7 +70,7 @@ export function createDialogue(
   }
   function ask(index: 0 | 1) {
     life.topic = index
-    line.textContent = friend?.topics[index][1] ?? life.line
+    speak(friend?.topics[index][1] ?? life.line)
     topics.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
   }
   function open() {
@@ -73,7 +85,7 @@ export function createDialogue(
     hud.classList.add('speaking')
     panel.querySelector('#speaker')!.textContent = person.name
     panel.querySelector('#occupation')!.textContent = friend?.role ?? person.role
-    line.innerText = friend?.greeting ?? hunt.greeting(person.name) ?? life.line
+    speak(friend?.greeting ?? hunt.greeting(person.name) ?? life.line)
     if (story.canAsk)
       line.textContent = 'Arjun! Your grandfather asked me to tell you something when you rode here.'
     topics.forEach((button, i) => {

@@ -148,11 +148,27 @@ test('a conversation holds Arjun, frames both faces and leaves other villagers f
   )
   for (const p of screen) assert.ok(Math.abs(p.x) < 0.88 && p.y > -0.2 && p.y < 0.85)
   assert.ok(Math.abs(screen[0].x - screen[1].x) > 0.25)
+  const closeUp = rig.dialogueFocus
+  assert.ok(closeUp > 0 && closeUp < rig.zoom)
+  rig.camera.aspect = 360 / 640
+  rig.camera.updateProjectionMatrix()
+  for (let frame = 0; frame < 90; frame++) rig.update(sim, sim.feet, 1 / 60, bike, life.speaker)
+  rig.camera.updateMatrixWorld()
+  for (const feet of [sim.feet, elder.position]) {
+    const face = feet
+      .clone()
+      .add(new Vector3(0, 1.58, 0))
+      .project(rig.camera)
+    assert.ok(Math.abs(face.x) < 0.9 && face.y > 0)
+  }
   for (const choice of [0, 1] as const) {
     life.topic = choice
     assert.equal(life.line, elder.person.topics[choice][1])
   }
   life.end()
+  rig.update(sim, sim.feet, 1 / 60, bike)
+  assert.equal(rig.dialogueFocus, 0)
+  assert.equal(rig.zoom, 5.15)
   assert.ok(life.begin(bike))
   assert.equal(life.line, elder.person.again)
   life.reset()

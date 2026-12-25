@@ -16,7 +16,42 @@ import {
   recorder,
 } from '../../story/kingdom.ts'
 import { ground } from '../../story/VillageTrade.ts'
-import { Build, gold, stone, teak, wood, roof } from '../build.ts'
+import { Build, gold, stone, teak, wood, roof, type XYZ } from '../build.ts'
+
+// Stretch the cloth between the ridge and the corner ties. Keep the old
+// footprint so the recorder, approach path and interaction range stay put.
+function canvasShelter(trail: Build, site: T.Vector3, side: number) {
+  const { x, y, z } = site
+  const cloth = site === camp ? 0xc6aa73 : 0x59644b
+  const trim = site === camp ? 0x84613c : 0x313e35
+  function point(u: number, v: number): XYZ {
+    const loose = Math.sin(Math.PI * v)
+    const crease = Math.sin(22 * u + 5 * v) * 0.018 + Math.sin(47 * u - 9 * v) * 0.009
+    const bow = Math.sin(Math.PI * u) * (0.072 + 0.045 * loose + crease)
+    return [x + side * (u * 1.3 - bow), y + 2.2 - u * 1.84 - bow - 0.09 * u * loose, z + 0.83 - 2.37 * v]
+  }
+  trail.tiles(8)
+  const panels = [0, 0.021, 0.12, 0.24, 0.32, 0.33, 0.43, 0.57, 0.67, 0.68, 0.76, 0.88, 0.979, 1]
+  for (let j = 1; j < panels.length; j++) {
+    const a = panels[j - 1],
+      b = panels[j]
+    for (let i = 0; i < 28; i++) {
+      const u = i / 28,
+        next = (i + 1) / 28
+      const shade = b - a < 0.03 || i === 27 ? trim : cloth
+      trail.face(shade, point(u, a), point(next, a), point(next, b), point(u, b))
+    }
+  }
+  trail.tiles(0)
+  for (const v of [0, 0.5, 1]) {
+    const anchor = point(1, v)
+    const peg = x + side * 1.73,
+      end = anchor[2] + 0.68 * (0.5 - v)
+    trail.beam(0xd6bd88, anchor, [peg, y + 0.04, end], 0.016)
+    trail.post(teak, peg, y, end, 0.052, 0.26)
+    trail.post(gold, peg, y + 0.09, end, 0.064, 0.032)
+  }
+}
 
 // Build the story set once on first discovery. Keep it out of the overworld
 // bake and navigation mesh. The enclosed rooms have their own Rapier floor.
@@ -74,15 +109,9 @@ function createSites(scene: T.Scene, sim: Simulation) {
     const { x, y, z } = site
     for (const side of [-1, 1]) {
       const edge = x + side * 1.3
-      trail.face(
-        site === camp ? 0xb39b67 : 0x495442,
-        [x, y + 2.2, z + 0.83],
-        [edge, y + 0.36, z + 0.83],
-        [edge, y + 0.36, z - 1.54],
-        [x, y + 2.2, z - 1.54],
-      )
+      canvasShelter(trail, site, side)
       trail.beam(teak, [edge, y + 0.32, z + 0.86], [x, y + 2.22, z + 0.86], 0.065)
-      trail.beam(teak, [edge, y + 0.35, z + 0.83], [edge + side * 0.38, y - 0.18, z + 1.26], 0.025)
+      trail.beam(teak, [edge, y + 0.32, z - 1.54], [x, y + 2.22, z - 1.54], 0.065)
     }
     trail.beam(teak, [x, y + 2.2, z - 1.54], [x, y + 2.2, z + 1], 0.082)
     trail.box(wood, x, y + 0.35, z, 1.24, 0.7, 0.86)

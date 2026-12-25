@@ -10,9 +10,9 @@ import { residents, type Resident } from './residents.ts'
 
 type Lanes = ReturnType<typeof bakeLanes>
 const up = new Vector3(0, 1, 0)
-function turn(angle: number, dx: number, dz: number) {
+export function turn(angle: number, dx: number, dz: number, dt = step) {
   const d = Math.atan2(-dx, -dz) - angle
-  return angle + MathUtils.clamp(Math.atan2(Math.sin(d), Math.cos(d)), -step * 4, step * 4)
+  return angle + MathUtils.clamp(Math.atan2(Math.sin(d), Math.cos(d)), -dt * 4, dt * 4)
 }
 
 export class Walker {

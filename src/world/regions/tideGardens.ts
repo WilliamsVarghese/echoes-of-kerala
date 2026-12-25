@@ -5,6 +5,8 @@ import { Build, gold, stone, teak, wood } from '../build.ts'
 import { randomSource } from '../terrain.ts'
 import { arch, columns, paths, shrines, tideLevel } from './tidePlan.ts'
 import { royalTreasure } from './kingdom.ts'
+import { tideWater } from './tideWater.ts'
+import { slopes } from '../../render/ripples.ts'
 
 const tau = Math.PI * 2
 const jade = 0x22776d
@@ -208,60 +210,66 @@ export function tideGardens(sim: Simulation) {
     }
   }
   root.add(leaves)
+  // Notched pads and two tiers of cupped petals, batched across the pond.
+  const pads = new T.InstancedMesh(
+    new T.CircleGeometry(1, 28, 0.16, tau - 0.32),
+    new T.MeshStandardMaterial({ roughness: 0.38 }),
+    290,
+  )
+  const blossoms = new T.InstancedMesh(
+    frond,
+    new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.65 }),
+    97 * 12,
+  )
+  pads.count = blossoms.count = 0
+  root.add(pads, blossoms)
   for (let i = 0; i < 290; i++) {
     const x = random() * 41 - 20.5,
       z = random() * 41 - 20.5
     if (paths.some(([u, v, w, d]) => Math.abs(x - u) < w / 2 + 0.4 && Math.abs(z - v) < d / 2 + 0.4))
       continue
-    b.post(0x459554, x, 0.097, z, 0.25 + random() * 0.57, 0.022)
-    if (i % 3 === 0) b.dome(i % 2 ? 0xff9fba : 0xffdea6, x, 0.19, z, 0.23, 0.21)
+    const radius = 0.13 + random() * 0.28
+    dummy.position.set(x, 0.1 + 0.002 * (i % 5), z)
+    dummy.rotation.set(-Math.PI / 2, i * 2.4, 0, 'YXZ')
+    dummy.scale.set(radius, radius * 0.87, 1)
+    dummy.updateMatrix()
+    pads.setMatrixAt(pads.count, dummy.matrix)
+    pads.setColorAt(
+      pads.count++,
+      new T.Color().setHSL(0.24 + 0.034 * Math.sin(i), 0.5, 0.11 + radius * 0.16),
+    )
+    if (i % 3 === 0) {
+      const tint = new T.Color(i % 2 ? 0xff86ac : 0xffe2b8)
+      for (let j = 0; j < 12; j++) {
+        if (j === 6) tint.lerp(new T.Color(0xfff4cf), 0.45)
+        dummy.rotation.set(j < 6 ? -0.12 : -0.7, i + (j * tau) / 6 + (j < 6 ? 0 : 0.52), 0, 'YXZ')
+        dummy.scale.set(0.09, 0.14, 0.13)
+        dummy.updateMatrix()
+        blossoms.setMatrixAt(blossoms.count, dummy.matrix)
+        blossoms.setColorAt(blossoms.count++, tint)
+      }
+    }
   }
   cliffs.finish().castShadow = false
   b.finish()
   props.finish()
   const time = { value: 0 }
-  const water = mesh(
-    new T.PlaneGeometry(46, 46),
-    new T.ShaderMaterial({
-      uniforms: { time },
-      vertexShader: `varying vec3 p; void main(){p=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `varying vec3 p; uniform float time;
-   void main(){
-     vec2 q=p.xz;
-     float r=length(q);
-     vec2 p2=q+vec2(.09*sin(q.y*4.+time),.12*sin(q.x*4.-time));
-     float ripples=sin(8.*r-time*1.6+sin(q.x*3.))+sin(p2.y*17.+time+sin(p2.x*7.+time))+.45*sin(dot(p2,vec2(19.,8.))+time);
-     float fresnel=pow(1.-abs(normalize(cameraPosition-p).y),3.);
-     vec3 col=mix(vec3(.003,.045,.055),vec3(.025,.16,.185),.3+.11*ripples+.48*fresnel);
-     col+=vec3(.14,.28,.27)*smoothstep(1.91,2.45,ripples);
-     col+=vec3(.83,.33,.07)*exp(-.32*r)*(.98+ripples*.24);
-     float pier=length(abs(q)-vec2(13.,10.));
-     col*=.67+.33*smoothstep(3.6,7.,pier+.23*ripples);
-     gl_FragColor=vec4(col,1.);
-     #include <tonemapping_fragment>
-     #include <colorspace_fragment>
-   }`,
-    }),
-    0,
-    0.082,
-    0,
-  )
-  water.rotation.x = -Math.PI / 2
+  const updateWater = tideWater(root, time)
   // Light from the opening above the northern rock face catches the falling water.
   const falls = new T.ShaderMaterial({
-    uniforms: { time },
+    uniforms: { time, slopes },
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
     vertexShader: `varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v; uniform float time;
+    fragmentShader: `varying vec2 v; uniform float time; uniform sampler2D slopes;
     void main(){
-      float x=v.x*46.+.35*sin(v.y*9.+time);
-      float streaks=sin(x)*sin(x*.6+1.)+.35*sin(x*4.);
-      float flow=sin(19.*v.y+time*4.+7.*sin(x));
+      vec2 flow=texture2D(slopes,vec2(v.x*1.8,v.y*.31+time*.21)).rg;
+      float strands=texture2D(slopes,vec2(v.x*4.+.027*flow.x,v.y*.19+time*.095)).r;
       float mist=exp(-v.y*9.);
-      float a=.38+.18*streaks+.09*flow+mist;
-      gl_FragColor=vec4(.45,.87,1.,a*smoothstep(0.,.18,min(v.x,1.-v.x))*(1.-smoothstep(.68,1.,v.y)));
+      float a=.12+.41*flow.y+.27*strands+mist;
+      gl_FragColor=vec4(mix(vec3(.19,.48,.55),vec3(.76,.95,1.),strands*.5+mist*.5),
+        a*smoothstep(0.,.24,min(v.x,1.-v.x))*(1.-smoothstep(.68,1.,v.y)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -297,7 +305,8 @@ export function tideGardens(sim: Simulation) {
     motes,
     new T.PointsMaterial({
       color: 0xffdf81,
-      size: 0.056,
+      size: 0.16,
+      map: glowMap,
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
@@ -320,7 +329,8 @@ export function tideGardens(sim: Simulation) {
   shadow.rotation.x = -Math.PI / 2
   return {
     scene,
-    update(t: number, q: Journey, p: T.Vector3, shadows: number) {
+    update(t: number, q: Journey, p: T.Vector3, shadows: number, quality: number) {
+      updateWater(quality)
       light.castShadow = shadows > 0
       time.value = t
       fireflies.rotation.y = t * 0.019
