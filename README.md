@@ -4,7 +4,7 @@
 
 Arjun wakes up in a house he can’t remember. As he follows his father’s trail through the fictional village of Vellara, each piece of a torn map brings back a memory. Explore Kerala’s backwaters, tea hills and temples, solve the puzzles, and decide what should happen to the treasure.
 
-**[Play in your browser](https://echoes-of-kerala.vercel.app/)** · [Controls](#controls) · [Run locally](#run-locally) · [Code and asset licences](#code-and-asset-licences)
+**[Play at echoesofkerala.live](https://echoesofkerala.live/)** · [Controls](#controls) · [Run locally](#run-locally) · [Code and asset licences](#code-and-asset-licences)
 
 ## Start your journey
 
