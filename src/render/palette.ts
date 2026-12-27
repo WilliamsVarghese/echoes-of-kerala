@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { microSurface } from './microSurface.ts'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 
 // Pack the 4 × 3 transport sheets into WebGL2 array layers. Independent
 // mip chains keep tile borders clean even at grazing angles.
 export const palette = {
+  micro: { value: microSurface() },
   albedos: { value: null as T.DataArrayTexture | null },
   reliefs: { value: null as T.DataArrayTexture | null },
   mapped: { value: false },
@@ -71,6 +73,7 @@ export async function environment(scene: T.Scene) {
 }
 
 export const surfaceShader = `
+uniform sampler2D micro;
 uniform highp sampler2DArray albedos;
 uniform highp sampler2DArray reliefs;
 uniform bool mapped;
@@ -128,15 +131,20 @@ export function architecture() {
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.067,.078,.022),.58*smoothstep(.25,.55,grime*.52+mottled*.14)*ridge);
        packedSurface.xy+=vec2(.18*cos(cell.x*6.283),.28*ridge-.11);
     }else if(layer==5.){
+       vec4 pores=texture2D(micro,st*3.3);
+       packedSurface.rg+=(pores.rg-.5)*.43;
+       packedSurface.b=mix(packedSurface.b,pores.b,.37);
+       diffuseColor.rgb*=.93+.13*pores.a;
        vec3 weather=sampleColor(st*.67+vec2(.19,.31),2.);
        float damp=1.-smoothstep(.44,.91,altitude-.92*weather.r);
        float bloom=smoothstep(.115,.24,weather.r+grime*.19+.065*damp+texel.r*.052);
        float edge=1.-.31*smoothstep(2.42,3.15,altitude);
-       diffuseColor.rgb*=(.38+texel*1.8)*edge;
+       diffuseColor.rgb*=(.58+texel*1.22)*edge;
        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.52,.46,.36),bloom*.85);
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.087,.098,.034),.72*damp*bloom);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.087,.098,.034),.45*damp*bloom);
     }else if(layer==6.){
        diffuseColor.rgb*=.42+texel*6.3; diffuseColor.rgb*=.88+.24*sampleColor(st*vec2(3.,.61),7.).r;
+       packedSurface.b=clamp(.54+.18*texel.g+.14*packedSurface.b,.46,.8);
     }else if(layer==8.){
        diffuseColor.rgb*=.62+2.9*texel.b;
     }else if(layer==10.){

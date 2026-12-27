@@ -2,6 +2,17 @@ import type { FollowCamera } from './render/FollowCamera.ts'
 
 export class Input {
   readonly held = new Set<string>()
+  readonly touch = { right: 0, forward: 0, run: false, brake: false }
+  resetTouch = () => {}
+  get canMove() {
+    return !this.paused && !this.reading && !this.cinematic && !this.talking
+  }
+  touchJump() {
+    if (this.canMove) this.jump = true
+  }
+  touchBicycle() {
+    if (this.canMove) this.interact = true
+  }
   private jump = false
   private interact = false
   private dragging = false
@@ -77,6 +88,7 @@ export class Input {
     })
     window.addEventListener('keyup', (e) => this.held.delete(e.code))
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return
       if (this.paused || this.reading || this.cinematic || document.pointerLockElement || e.button !== 0)
         return
       this.dragging = true
@@ -96,6 +108,7 @@ export class Input {
     })
     canvas.addEventListener('pointerup', () => (this.dragging = false))
     canvas.addEventListener('click', (e) => {
+      if ('pointerType' in e && e.pointerType === 'touch') return
       if (
         !this.talking &&
         !this.reading &&
@@ -156,7 +169,8 @@ export class Input {
     if (active && document.pointerLockElement) document.exitPointerLock()
   }
 
-  private clear() {
+  clear() {
+    this.resetTouch()
     this.held.clear()
     this.dragging = this.jump = false
     this.interact = false
@@ -170,7 +184,8 @@ export class Input {
   }
 
   axis(plus: string, minus: string) {
-    return Number(this.held.has(plus)) - Number(this.held.has(minus))
+    const keys = Number(this.held.has(plus)) - Number(this.held.has(minus))
+    return keys || (plus === 'KeyD' ? this.touch.right : plus === 'KeyW' ? this.touch.forward : 0)
   }
 
   consumeJump() {

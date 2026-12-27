@@ -1,0 +1,10 @@
+{
+  "name": "Echoes of Kerala – The Hidden Treasure",
+  "short_name": "Echoes of Kerala",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#112c24",
+  "theme_color": "#102d26",
+  "icons": [{ "src": "crest.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

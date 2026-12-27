@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafTransmission } from '../render/microSurface.ts'
 import { randomSource } from './terrain.ts'
 
 // One seamless, mipmapped leaf pattern shared by the plantation and forest.
@@ -98,6 +99,10 @@ export function canopyMaterial(tea = false) {
      ${tea ? '' : 'if(length(cameraPosition-grove)<2.15)discard;'}
    `,
       )
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      leafTransmission + '\n#include <opaque_fragment>',
+    )
     if (tea)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <fog_fragment>',

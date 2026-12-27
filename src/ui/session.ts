@@ -7,6 +7,7 @@ import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import { weatherModes, type Climate, type Weather } from '../world/Climate.ts'
 import './session.css'
 import { installCredits } from './credits.ts'
+import { touchDevice } from './mobile.ts'
 
 export function sessionMenu(
   input: Input,
@@ -82,6 +83,11 @@ export function sessionMenu(
   const legacy = document.createElement('button')
   wake.after(legacy)
   legacy.textContent = 'Classic journey'
+  function startDisplay() {
+    // Reuse the HUD's fullscreen toggle and refusal notice while the tap is active.
+    if (touchDevice && document.fullscreenEnabled && !document.fullscreenElement)
+      get('fullscreen').click()
+  }
   function title() {
     const original = saves.classic('auto') ?? saves.classic('manual')
     legacy.hidden = !original
@@ -93,18 +99,23 @@ export function sessionMenu(
         )
       )
         return
-      if (saves.replaceAuto(original)) load(original)
+      if (saves.replaceAuto(original)) {
+        startDisplay()
+        load(original)
+      }
     }
     const recent = saves.read('auto') ?? saves.read('manual')
     resume.hidden = !recent
-    resume.innerHTML = '<kbd>Enter</kbd> Continue game'
-    wake.innerHTML = recent ? 'New game · A Forgotten Morning' : '<kbd>Enter</kbd> New game · Wake up'
+    const play = '<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z" fill="currentColor"/></svg>'
+    resume.innerHTML = play + 'Continue game'
+    wake.innerHTML = recent ? 'New game' : play + 'Start adventure'
     progress.textContent = recent
       ? (recent.version === 1 ? 'Classic · ' : '') + stamp(recent)
       : saves.error
     resume.onclick = () => {
       if (recent) {
         resume.blur()
+        startDisplay()
         load(recent)
       }
     }
@@ -119,6 +130,7 @@ export function sessionMenu(
       )
     )
       return
+    startDisplay()
     audio.morningBell()
     begin.call(wake, e)
   }

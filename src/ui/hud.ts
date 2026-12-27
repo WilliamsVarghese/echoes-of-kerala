@@ -10,6 +10,7 @@ import { instruments } from './instruments.ts'
 import type { Walker } from '../life/VillageLife.ts'
 import { district } from '../world/plan.ts'
 import './style.css'
+import { enterLandscape, touchDevice } from './mobile.ts'
 
 export function createHud(
   input: Input,
@@ -69,13 +70,15 @@ export function createHud(
       <label class="row">Vegetation<select data-render="vegetation"><option value="0">Preset</option><option value="0.75">Sparse</option><option value="1.4">Normal</option><option value="2">Dense</option><option value="2.5">Maximum</option></select></label>
       <label class="row">Anti-aliasing<select data-render="antialias"><option value="-1">Preset</option><option value="0">Off</option><option value="1">MSAA</option></select></label>
       <label class="row">Screen-space AO<select data-render="occlusion"><option value="-1">Preset</option><option value="0">Off</option><option value="1">SSAO</option></select></label>
+      <label class="row">Volumetric fog<select data-render="fog"><option value="-1">Preset</option><option value="0">Off</option><option value="1">On</option></select></label>
+      <label class="row">Bloom<select data-render="bloom"><option value="-1">Preset</option><option value="0">Off</option><option value="1">On</option></select></label>
       </details>
       <h4>Audio</h4>
       <label class="row">Music <input id="music" type="range" min="0" max="100" value="28"></label>
       <label class="row">Sound effects <input id="effects" type="range" min="0" max="100" value="62"></label>
       </div><div><h4>World</h4>
       <label class="row">Weather <select id="weather"><option>Auto</option><option>Clear</option><option>Mist</option><option>Rain</option></select></label>
-      <label class="row">Time of day <select id="hour"><option value="">Current</option><option value="6.3">Sunrise</option><option value="12">Noon</option><option value="17.7">Sunset</option><option value="22">Night</option></select></label>
+      <label class="row">Time of day <select id="hour"><option value="">Current</option><option value="6.3">Sunrise</option><option value="12">Noon</option><option value="17">Golden hour</option><option value="17.7">Sunset</option><option value="22">Night</option></select></label>
       <h4>Progress</h4><div class="saveActions"><button id="saveGame">Save game</button><button id="loadGame">Load save</button></div>
       <div class="saveActions">
         <button id="exportSave">Export save</button><button id="importSave">Import save</button>
@@ -85,6 +88,7 @@ export function createHud(
       <small id="saveInfo" role="status"></small>
       </div></section>
       <details><summary>How to play</summary>
+      <p class="touchHelp">Drag the left stick to move. Push it to the edge to run or pedal faster. Swipe the scene to look around and pinch to zoom. Tap a nearby prompt to interact. Open the book for inventory, journal and map.</p>
       <p>Move with WASD, hold Shift to run and press Space to jump. Drag or use the arrow keys to look. Press C to centre the camera behind Arjun. Click to capture the mouse, scroll to zoom and press Esc to release and pause.</p>
       <p>In The Forgotten Past, buy the optional bicycle from Nikhil at the spice market. Press E to mount or dismount. W pedals, A and D steer, Shift sprints and Space brakes. Hold S to brake and back up.</p>
       <p>Mint dots on the map mark villagers. Walk close and press F to talk. Use 1 or 2 to ask a question and F or Esc to leave.</p>
@@ -179,6 +183,7 @@ export function createHud(
     full.blur()
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
+      else if (touchDevice) await enterLandscape()
       else await document.documentElement.requestFullscreen()
     } catch {
       messageUntil = performance.now() + 3000

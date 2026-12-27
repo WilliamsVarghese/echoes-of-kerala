@@ -2,6 +2,7 @@ import { slopes } from '../render/ripples.ts'
 import { palette } from '../render/palette.ts'
 import { landscapeNoise } from '../render/landscape.ts'
 import * as T from 'three'
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { coast } from './regions/coast.ts'
 import { backwaters } from './regions/backwaters.ts'
 import type { Simulation } from '../physics/Simulation.ts'
@@ -45,13 +46,74 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
     side: T.DoubleSide,
     transparent: true,
     roughness: 0.17,
+    envMapIntensity: 1.42,
     metalness: 0,
     ior: 1.333,
     forceSinglePass: true,
   })
+  const mesh = new T.Mesh(geo, mat)
+  const mirror = {
+    waterMirror: { value: null as T.Texture | null },
+    mirrorMatrix: { value: new T.Matrix4() },
+    waterReflection: { value: false },
+  }
+  if (river) {
+    // The winding mesh shares one level. Use a virtual plane just for
+    // the reflected camera and project its image onto the rippling surface.
+    const plane = new Reflector(new T.PlaneGeometry(1, 1), {
+      textureWidth: 512,
+      textureHeight: 320,
+      multisample: 0,
+      clipBias: 0.001,
+    })
+    plane.rotation.x = -Math.PI / 2
+    plane.position.y = waterLevel
+    plane.updateMatrixWorld()
+    const local = plane.matrixWorld.clone().invert()
+    const projection = (plane.material as T.ShaderMaterial).uniforms.textureMatrix
+    const forward = new T.Vector3()
+    mesh.onBeforeRender = (renderer, world, camera, geometry, material, group) => {
+      mirror.waterReflection.value = false
+      const { x, y, z } = camera.position
+      if (
+        palette.fidelity.value <= 2 ||
+        y <= waterLevel ||
+        y > 22 ||
+        !renderer.extensions.has('EXT_color_buffer_float')
+      )
+        return
+      camera.getWorldDirection(forward)
+      let near = false
+      for (let distance = 0; distance <= 32 && !near; distance += 4) {
+        for (const side of [-0.7, 0, 0.7]) {
+          const px = x + distance * (forward.x - side * forward.z),
+            pz = z + distance * (forward.z + side * forward.x)
+          if (openWater(px, pz)) {
+            near = true
+            break
+          }
+        }
+      }
+      if (!near) return
+      mesh.visible = false
+      try {
+        plane.onBeforeRender(renderer, world, camera, geometry, material, group)
+      } finally {
+        mesh.visible = true
+      }
+      mirror.mirrorMatrix.value.multiplyMatrices(projection.value, local)
+      mirror.waterMirror.value = plane.getRenderTarget().texture
+      mirror.waterReflection.value = true
+    }
+    mat.addEventListener('dispose', () => {
+      plane.dispose()
+      plane.geometry.dispose()
+    })
+  }
   mat.customProgramCacheKey = () => (river ? 'flow' : 'pond')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.waterQuality = palette.fidelity
+    Object.assign(shader.uniforms, mirror)
     shader.uniforms.slopes = slopes
     shader.uniforms.timer = clock
     shader.uniforms.ripples = { value: landscapeNoise }
@@ -66,7 +128,7 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
     `,
       )
     shader.fragmentShader =
-      'uniform sampler2D ripples,slopes;uniform float timer,waterQuality; varying vec3 stream;\n' +
+      'uniform sampler2D ripples,slopes,waterMirror; uniform bool waterReflection; uniform mat4 mirrorMatrix; uniform float timer,waterQuality; varying vec3 stream;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -108,10 +170,27 @@ function surface(scene: T.Scene, clock: T.IUniform<number>, river: boolean) {
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          'float roughnessFactor=(waterQuality<1.?.37:waterQuality<2.?.17:.096)+wind*.094+.25*shore;',
+          'float roughnessFactor=(waterQuality<1.?.32:waterQuality<2.?.13:.075)+wind*.094+.25*shore;',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+          if(waterReflection){
+            vec4 clip=mirrorMatrix*vec4(stream.x,${waterLevel},stream.y,1.);
+            vec2 projected=clip.xy/max(.001,clip.w);
+            vec2 uv=projected+vec2(.038,.095)*rippleN.xz;
+            float bounds=1.-smoothstep(.44,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
+            vec3 reflected=texture2D(waterMirror,clamp(uv,.001,.999)).rgb;
+            outgoingLight=mix(outgoingLight,reflected*vec3(.82,.96,.97),bounds*(.25+.58*horizon)*(1.-shore));
+          }
+          #if NUM_DIR_LIGHTS > 0
+            vec3 reflectedRay=reflect(-normalize(vViewPosition),normal);
+            float sunPath=max(0.,dot(reflectedRay,directionalLights[0].direction));
+            outgoingLight+=directionalLights[0].color*(.075*pow(sunPath,28.)+.58*pow(sunPath,320.))*(1.-shore);
+          #endif
+          #include <opaque_fragment>`,
         )
   }
-  const mesh = new T.Mesh(geo, mat)
   mesh.receiveShadow = true
   mesh.name = river ? 'Vellara River' : 'Lotus Pond'
   scene.add(mesh)

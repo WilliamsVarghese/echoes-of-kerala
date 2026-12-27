@@ -69,9 +69,11 @@ function addSky(scene: T.Scene, time: T.IUniform<number>) {
           white*=mix(vec3(.025,.046,.088),vec3(1.),day)*(1.-.6*clouds);
           color = mix(color, white*mix(vec3(1.),vec3(.82,.45,.38),dusk) + vec3(.55,.4,.2)*pow(light,8.)*day*(1.-clouds),mask);
         }
-        color += vec3(1.,.84,.5)*smoothstep(.99915,.9995,light)*day;
+        color += vec3(5.,3.4,1.7)*smoothstep(.99965,.99986,light)*day*(1.-clouds);
+        color += vec3(1.,.5,.18)*pow(light,24.)*dusk*.68;
         color=mix(color,vec3(.38,.48,.56)*(.14+.86*day),clouds*.71);
         gl_FragColor = vec4(color,1.);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     }),
@@ -292,7 +294,15 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
           float mortar=smoothstep(.457,.499,max(joint.x,joint.y));
           diffuseColor.rgb=vec3(.40,.32,.227)*grain*(1.-.46*mortar);
         }
-        float puddle=smoothstep(.57,.7,patchiness+.04*detail)*(1.-border);
+        if(fidelity>=1.){
+          vec4 gritMap=texture2D(micro,p*.97+patchiness*.17);
+          float nearDetail=(1.-smoothstep(4.,24.,length(p-cameraPosition.xz)))*(1.-.7*border);
+          diffuseColor.rgb*=1.+(gritMap.a-.53)*.54*nearDetail;
+          soilNormal.rg+=(gritMap.rg-.5)*.41*nearDetail;
+          soilNormal.b=mix(soilNormal.b,gritMap.b,.53*nearDetail);
+        }
+        float puddle=smoothstep(.54,.71,patchiness+.08*detail)*max(tar,1.-border)*(1.-smoothstep(.01,.1,incline));
+        soilNormal.rg=mix(soilNormal.rg,vec2(.5),.8*wet*puddle);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.27,.30),wet*puddle*.57);
         vec2 offset=p-traveller.xz;
         if(useAO) diffuseColor.rgb*=texture2D(groundAO,(p+vec2(128.,192.))/vec2(256.,320.)).r;
@@ -301,7 +311,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         )
         .replace(
           '#include <normal_fragment_maps>',
-          'if(mapped && fidelity>=1.)normal=surfaceNormal(normal,-vViewPosition,uvSoil,soilNormal.rg,.92);',
+          'if(fidelity>=1.)normal=surfaceNormal(normal,-vViewPosition,uvSoil,soilNormal.rg,.92);',
         )
         .replace(
           '#include <fog_fragment>',
@@ -313,7 +323,7 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          'float roughnessFactor=clamp(max(.76,soilNormal.b)-.38*wet-.18*puddle*wet,.21,.95);',
+          'float roughnessFactor=clamp(max(.62,soilNormal.b)-.26*wet-.49*puddle*wet,.12,.97);',
         )
   }
   const terrain = groundGeometry()
@@ -369,10 +379,11 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     storm = new T.Color(0x94abba)
   const lantern = new T.PointLight(0xffb662, 0, 7, 1.85)
   scene.add(lantern)
-  return (center: T.Vector3, climate: Climate, low: boolean, speaker?: T.Vector3, fill = 0) => {
+  function update(center: T.Vector3, climate: Climate, low: boolean, speaker?: T.Vector3, fill = 0) {
     const { angle, daylight, twilight, mist: fog, rain } = climate
     const overcast = Math.max(rain, fog * 0.52)
-    const warm = twilight * (1 - overcast)
+    const lowSun = 1 - T.MathUtils.smoothstep(Math.sin(angle), 0.12, 0.82)
+    const warm = Math.max(twilight, 0.68 * lowSun * daylight) * (1 - overcast)
     sky.dusk.value = warm
     sky.day.value = daylight
     sky.clouds.value = overcast
@@ -427,4 +438,5 @@ export function landscape(scene: T.Scene, time: T.IUniform<number>) {
     sun.position.multiplyScalar(57).add(focus)
     sun.castShadow = !low
   }
+  return Object.assign(update, { sun, sky })
 }

@@ -5,6 +5,28 @@ import { graphics, defaults } from '../src/render/graphics.ts'
 import { bakedRipples, waveNormals } from '../src/render/ripples.ts'
 import { readFileSync } from 'node:fs'
 import { Avatar } from '../src/player/Avatar.ts'
+import { microSurface } from '../src/render/microSurface.ts'
+
+test('ground and plaster share repeatable linear normal, roughness and grain data', () => {
+  const a = microSurface()
+  const b = microSurface()
+  assert.equal(a.colorSpace, NoColorSpace)
+  assert.equal(a.wrapS, RepeatWrapping)
+  assert.equal(a.wrapT, RepeatWrapping)
+  assert.ok(a.generateMipmaps)
+  const bytes = a.image.data as Uint8Array
+  assert.deepEqual(bytes, b.image.data)
+  assert.equal(bytes.length, 128 * 128 * 4)
+  for (let channel = 0; channel < 4; channel++) {
+    const values = bytes.filter((_, i) => i % 4 === channel)
+    const mean = values.reduce((sum, v) => sum + v, 0) / values.length
+    assert.ok(Math.max(...values) - Math.min(...values) > 48)
+    if (channel < 2) assert.ok(Math.abs(mean - 127.5) < 1)
+    if (channel === 2) assert.ok(mean > 150 && mean < 225)
+  }
+  a.dispose()
+  b.dispose()
+})
 
 test('presets scale shadows and reserve screen space occlusion for high and ultra', () => {
   const tiers = [0.75, 1.4, 2, 2.5].map((q) => graphics(q))
@@ -14,6 +36,10 @@ test('presets scale shadows and reserve screen space occlusion for high and ultr
   )
   assert.deepEqual(
     tiers.map((t) => t.ao),
+    [false, false, true, true],
+  )
+  assert.deepEqual(
+    tiers.map((t) => t.fog),
     [false, false, true, true],
   )
   assert.deepEqual(
@@ -39,12 +65,15 @@ test('custom graphics switches accept explicit zero and do not alter presets', (
     aa: false,
     ao: false,
     bloom: false,
+    fog: true,
     resolution: 0.65,
     shadows: 0,
     textureSize: 256,
     vegetation: 0.75,
   })
   assert.ok(graphics(2).aa && graphics(2).ao)
+  assert.equal(graphics(2.5, { ...defaults, fog: 0 }).fog, false)
+  assert.equal(graphics(1.4, { ...defaults, bloom: 1 }).bloom, true)
   assert.ok(graphics(0.75, { ...defaults, occlusion: 1 }).ao)
 })
 test('Colab water tile has balanced linear slopes and rejects truncated data', () => {

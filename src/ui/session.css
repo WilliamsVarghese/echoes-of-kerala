@@ -1,34 +1,122 @@
-#opening .startActions {
+#saveInfo,
+#opening #progressInfo {
+  font-size: 13px;
+  color: #f4d99f;
+}
+#opening #progressInfo:empty,
+.touchHint,
+#hud:has(#opening:not([hidden])) #pause {
+  display: none;
+}
+#opening .titleColumn {
+  width: min(390px, 38vw);
+  text-align: center;
+  margin-block: auto;
+}
+.titleSeal,
+.titleSubtitle {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+.titleSeal img {
+  width: clamp(42px, 8vh, 74px);
+}
+.titleSeal:before,
+.titleSeal:after,
+.titleSubtitle:before,
+.titleSubtitle:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(to right, transparent, #e4ba69);
+}
+.titleSeal:after,
+.titleSubtitle:after {
+  transform: rotate(180deg);
+}
+.titleSubtitle {
+  color: #ffda90;
+  font:
+    bold clamp(10px, 1vw, 13px) 'DM Sans',
+    sans-serif;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+#opening .startActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  max-width: 440px;
-  margin: 24px 0 12px;
+  max-width: 350px;
+  margin: clamp(16px, 4vh, 38px) auto 0;
+}
+#opening .startActions > * {
+  grid-column: 1/-1;
 }
 #opening .startActions button {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 8px;
+  border-radius: 5px;
+  box-shadow:
+    0 6px 16px #110b0444,
+    inset 0 0 0 3px #59391829;
 }
-#opening .startActions #loadAuto {
-  width: 100%;
-  text-align: left;
+#opening .startActions svg {
+  width: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+#opening .startActions #options,
+#opening .startActions #titleCredits {
+  grid-column: auto;
+  font-size: 14px;
 }
 #opening #options,
 #opening #titleCredits,
-#opening #loadAuto:not([hidden]) + #wake {
+#opening:has(#loadAuto:not([hidden])) #wake {
   background: #102d26de;
   border-color: #d4ae67aa;
   color: #ffe6b6;
 }
-#opening #progressInfo,
-#saveInfo {
-  font-size: 13px;
-  color: #f4d99f;
-  display: block;
+#opening .startActions button[hidden] {
+  display: none;
 }
-#opening h2 {
-  letter-spacing: 0.015em;
-  margin-bottom: 20px;
+@media (max-width: 680px) and (orientation: portrait) {
+  #opening .titleColumn {
+    width: min(390px, 100%);
+  }
+}
+@media (max-height: 540px) {
+  #opening .titleColumn {
+    width: clamp(245px, 40vw, 340px);
+  }
+  #opening .startActions {
+    gap: 6px;
+    margin-top: 14px;
+  }
+  #opening .startActions button {
+    min-height: 39px;
+    font-size: 14px;
+  }
+  .titleSeal img {
+    width: 34px;
+  }
+  .titleSubtitle {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    gap: 8px;
+  }
+  #opening p {
+    display: none;
+  }
 }
 #settings {
   width: min(760px, 95vw);
@@ -189,20 +277,5 @@
   .preferences {
     grid-template-columns: 1fr;
     gap: 12px;
-  }
-  #opening .startActions {
-    max-width: 90vw;
-  }
-}
-@media (max-height: 540px) {
-  #opening h2 {
-    font-size: 34px;
-    margin: 10px 0;
-  }
-  #opening p {
-    display: none;
-  }
-  #opening .startActions {
-    margin-top: 8px;
   }
 }

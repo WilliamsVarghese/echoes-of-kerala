@@ -17,6 +17,12 @@ Talk to Leela, pick up your bag and journal, and follow the village road. The ma
 
 ## Controls
 
+**On a phone**, turn on auto-rotate and hold the device sideways. Tap **Start adventure** or **Continue game**. The game requests fullscreen on supported browsers. If fullscreen is unavailable, stay in landscape and play in the browser.
+
+Drag the left stick to walk and push to its edge to run. Swipe the scene to look around, pinch to zoom and tap the crosshair to centre the camera. Tap nearby prompts to interact and tap story dialogue to advance. The book opens the journal, inventory and map. At the bicycle, tap **Ride**. Use the stick to pedal and steer, hold **Brake** to stop and tap **Get off** to dismount.
+
+Choose **Settings → Advanced graphics** to adjust fog, bloom and ambient occlusion. High enables sunlit mist and screen-space ambient occlusion. Ultra adds bloom and live river reflections. To see late-afternoon lighting, choose **Golden hour** under **Time of day** when the story allows it.
+
 | Action | Keyboard or mouse |
 | --- | --- |
 | Walk, run, jump | **W A S D**, hold **Shift**, **Space** |

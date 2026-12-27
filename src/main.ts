@@ -34,6 +34,7 @@ import { FollowCamera } from './render/FollowCamera.ts'
 import { landscape } from './render/landscape.ts'
 import { Avatar } from './player/Avatar.ts'
 import { Input } from './input.ts'
+import { mobileControls, touchDevice } from './ui/mobile.ts'
 import { createHud } from './ui/hud.ts'
 import { dressTerrain } from './world/details.ts'
 import { village } from './world/village.ts'
@@ -67,7 +68,6 @@ async function start() {
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene()
   const rig = new FollowCamera()
-  const present = presentation(renderer, scene, rig.camera)
   let gardens: ReturnType<typeof tideGardens> | undefined
   let world = scene
   const draw = (quality: number) => present(quality, world, rig.dialogueFocus)
@@ -79,6 +79,7 @@ async function start() {
   const sky = new Climate()
   const audio = new Soundscape()
   const focusLight = landscape(scene, clock)
+  const present = presentation(renderer, scene, rig.camera, focusLight)
   const precipitation = weather(scene, clock)
   mark('resources')
   const [avatar, updateLamps, updatePlanting, grove, homeShell, gate] = await Promise.all([
@@ -286,7 +287,9 @@ async function start() {
     renderer.setPixelRatio(
       preferences.resolution
         ? Math.min(2, devicePixelRatio * preferences.resolution)
-        : Math.min(quality, devicePixelRatio * graphics(quality).resolution),
+        : touchDevice
+          ? Math.min(quality, graphics(quality).resolution, 1.2)
+          : Math.min(quality, devicePixelRatio * graphics(quality).resolution),
     )
     renderer.setSize(innerWidth, innerHeight)
     rig.camera.aspect = innerWidth / innerHeight
@@ -337,6 +340,7 @@ async function start() {
     rig.update(sim, previous, 1, bike)
     input.storyScene(story.locked)
   })
+  const mobile = mobileControls(input, rig, canvas, bike, route)
   for (let i = 0; i < 8; i++) sim.tick(0, 0, 0, false, false)
   rig.update(sim, sim.feet, 1)
   let then = performance.now(),
@@ -361,7 +365,7 @@ async function start() {
   function frame(now: number) {
     const dt = Math.max(0, Math.min(0.1, (now - then) / 1000))
     then = now
-    if (input.paused) return
+    if (input.paused || mobile.portrait()) return
     if (input.reading) {
       // Keep nearby speakers alive during story lines without ticking navigation,
       // quest timers or physics while the player reads.
@@ -406,8 +410,9 @@ async function start() {
           input.axis('KeyD', 'KeyA'),
           input.axis('KeyW', 'KeyS'),
           rig.yaw,
-          input.held.has('ShiftLeft') || input.held.has('ShiftRight'),
-          input.consumeJump() || (bike.mode !== 'parked' && input.held.has('Space')),
+          input.touch.run || input.held.has('ShiftLeft') || input.held.has('ShiftRight'),
+          input.consumeJump() ||
+            (bike.mode !== 'parked' && (input.touch.brake || input.held.has('Space'))),
           input.consumeInteract(),
         )
       life.tick(bike)
@@ -421,7 +426,7 @@ async function start() {
       hunt.tick(step)
       updateSites(hunt)
       if (sim.recovered) {
-        input.held.clear()
+        input.clear()
         previous.copy(sim.feet)
         rig.update(sim, previous, 1)
       }
@@ -475,6 +480,7 @@ async function start() {
     if (story.journey) talkPrompt.hidden = true
     else dialogue.update()
     showStory(pos)
+    mobile.update()
     if (!showStudy()) {
       if (story.stage === 'journey') pages.update()
       else updateBook()

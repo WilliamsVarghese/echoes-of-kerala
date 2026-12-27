@@ -17,7 +17,16 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import type { Simulation } from '../physics/Simulation.ts'
 import { edge, northEdge, height, trail, width, randomSource } from './terrain.ts'
 import { bamboo, banana, flower, palm } from './foliage.ts'
-import { cave, studySite, fields, roadMargin, reserved, channel, riverRadius, waterLevel } from './plan.ts'
+import {
+  cave,
+  studySite,
+  fields,
+  roadMargin,
+  reserved,
+  channel,
+  riverRadius,
+  waterLevel,
+} from './plan.ts'
 import { inletX } from './regions/west.ts'
 
 type Instance = [x: number, z: number, scale: number, color: number, yaw: number]
@@ -76,7 +85,10 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   // Mask the expanded rock after sampling so the random sequence for
   // trees elsewhere, including the sightline to the shrine, stays intact.
   const clearedSite = (x: number, z: number, pad: number) =>
-    (x>cave[0]-10.5-pad && x<cave[0]+(z < -87 ? 10 : 6)+pad && z < -76 + pad && z > -100 - pad) ||
+    (x > cave[0] - 10.5 - pad &&
+      x < cave[0] + (z < -87 ? 10 : 6) + pad &&
+      z < -76 + pad &&
+      z > -100 - pad) ||
     (Math.abs(x - studySite.x) < 4.3 + pad &&
       z > studySite.z - 5.7 - pad &&
       z < studySite.z + 3.65 + pad) ||
@@ -457,7 +469,15 @@ export function dressTerrain(scene: T.Scene, sim: Simulation, time: T.IUniform<n
   )
   scatter(
     banana(),
-    bananas.filter((_, i) => i % 5 !== 0),
+    bananas.filter(([x, z, scale], i) => {
+      if (i % 5 === 0) return false
+      // Apply the bedroom clearance to every nursery, including side walls.
+      const dx = x - home.x,
+        dz = z - home.z
+      const u = Math.abs(dx * Math.cos(home.yaw) - dz * Math.sin(home.yaw)) - home.w / 2
+      const v = Math.abs(dx * Math.sin(home.yaw) + dz * Math.cos(home.yaw)) - home.d / 2
+      return Math.hypot(Math.max(0, u), Math.max(0, v)) >= scale * 2.7
+    }),
     41,
     true,
     plantMaterial('banana', time),

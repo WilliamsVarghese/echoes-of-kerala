@@ -7,6 +7,8 @@ export type Overrides = {
   vegetation: number
   antialias: number
   occlusion: number
+  fog: number
+  bloom: number
 }
 export const defaults: Overrides = {
   resolution: 0,
@@ -15,6 +17,8 @@ export const defaults: Overrides = {
   vegetation: 0,
   antialias: -1,
   occlusion: -1,
+  fog: -1,
+  bloom: -1,
 }
 export const preferences = { ...defaults }
 export function graphics(quality: number, p: Overrides = preferences) {
@@ -28,6 +32,7 @@ export function graphics(quality: number, p: Overrides = preferences) {
     vegetation: p.vegetation || quality,
     ao: p.occlusion < 0 ? high : !!p.occlusion,
     aa: p.antialias < 0 ? true : !!p.antialias,
-    bloom: ultra,
+    fog: p.fog < 0 ? high : !!p.fog,
+    bloom: p.bloom < 0 ? ultra : !!p.bloom,
   }
 }

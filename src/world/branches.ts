@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafTransmission } from '../render/microSurface.ts'
 import { randomSource } from './terrain.ts'
 
 // Make a reusable cutout of overlapping branchlets using a single CC0 leaf
@@ -106,6 +107,7 @@ export function branchCards(time: T.IUniform<number>, distant = false) {
    `,
       )
     s.fragmentShader = s.fragmentShader
+      .replace('#include <opaque_fragment>', leafTransmission + '\n#include <opaque_fragment>')
       .replace(
         '#include <map_fragment>',
         'vec4 cover=texture2D(map,vMapUv);diffuseColor*=vec4(cover.rgb/max(.36,cover.a),cover.a);',

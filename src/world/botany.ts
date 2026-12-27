@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafTransmission } from '../render/microSurface.ts'
 import { randomSource } from './terrain.ts'
 import { palette, surfaceShader } from '../render/palette.ts'
 import { groundMask, maskReady } from '../render/groundMask.ts'
@@ -220,7 +221,9 @@ export function plantMaterial(kind: Kind, time: T.IUniform<number>, player?: T.V
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      ${tree ? 'if(!stem)' : ''} outgoingLight+=diffuseColor.rgb*reflectedLight.indirectDiffuse*.28;
+      ${tree ? 'if(!stem)' : ''} {
+        ${leafTransmission}
+      }
       #include <opaque_fragment>`,
     )
   }

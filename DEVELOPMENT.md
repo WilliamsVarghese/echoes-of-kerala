@@ -1,5 +1,16 @@
 # Echoes of Kerala – The Hidden Treasure
 
+## Touch controls and rendering
+
+The opening menu keeps the bedroom in the live scene and groups the main action, save information, settings and credits. On touch devices the portrait screen holds the simulation until landscape. Fullscreen and orientation lock are requested from a user gesture. Neither is required to keep playing. The on-screen stick and camera use separate pointer IDs so movement, looking and braking can overlap. Pause, dialogs, focus loss and orientation changes clear held input.
+
+- The existing PBR atlas is combined with a deterministic 128 × 128 grain texture. Red and green encode wrapped slopes, blue controls roughness and alpha modulates colour. Wet roads flatten rough patches and catch stronger reflections.
+- Daylight warms at low solar angles. Leaves use a thin-sheet subsurface scattering approximation. Soft PCF shadows, ground contact shading and ACES remain enabled where supported by the chosen preset. The interface stays outside the postprocessing pass.
+- High and Ultra integrate mist along the camera ray to scene depth in six or twelve steps. Sun shadow samples modulate the haze under trees. The effect skips the night and the separate Tide Gardens scene. Advanced graphics exposes independent fog, bloom and screen-space AO controls.
+- Ultra renders a 512 × 320 reflection when the camera is near and facing open water. It requires a floating-point render target. Other presets retain the HDR environment on the river. Live water reflections cost an additional scene render. Low and Medium skip volumetric fog and bloom by default.
+
+The production build and 143 automated tests passed. Chrome touch emulation at 390 × 844 and 844 × 390 covered rotation, starting in fullscreen, leaving and re-entering fullscreen, jumping, moving while turning the camera, opening the book and settings, mounting and dismounting. Chrome declined fullscreen in a background session, and landscape play still worked. Physical phone performance and orientation locking on Android and iOS remain unverified.
+
 ## Conversations and controls
 
 Village and story exchanges share a brass frame and the original backwater illustration in `src/ui/backwaters.svg`. The lit diamond marks the current line. Click or tap the story panel to advance one line or finish the exchange. **F** still advances a story line or leaves a village chat. Numbered choices require an explicit selection. Changing the language keeps the current line.

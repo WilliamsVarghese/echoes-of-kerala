@@ -11,6 +11,7 @@ import type { TreasureHunt } from '../story/TreasureHunt.ts'
 import { drawAtlas } from './atlas.ts'
 import { tideMap } from './tideMap.ts'
 import './journey.css'
+import { deviceHint } from './mobile.ts'
 
 export function journeyPages(
   input: Input,
@@ -526,7 +527,7 @@ export function journeyPages(
           '/5</div><h2>' +
           q.current.title +
           '</h2><p>' +
-          q.current.help +
+          deviceHint(q.current.help) +
           '</p><div class="tasks"></div><h3>Field notes</h3>' +
           entries
             .filter((s) => s.note)

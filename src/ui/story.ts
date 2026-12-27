@@ -6,6 +6,7 @@ import type { ChapterOne } from '../story/ChapterOne.ts'
 import type { Input } from '../input.ts'
 import { chapterTitle, letterText, type TreasureHunt } from '../story/TreasureHunt.ts'
 import './story.css'
+import { deviceHint, touchDevice } from './mobile.ts'
 
 export function storyHud(
   story: ChapterOne,
@@ -20,15 +21,20 @@ export function storyHud(
     'beforeend',
     `
   <section id="opening" hidden>
-    <div class="chapterLabel">The Hidden Treasure</div>
-    <h2>Echoes of<br>Kerala</h2>
-    <p>A forgotten morning in Vellara Hills. A familiar voice calls your name.</p>
+    <div class="titleColumn">
+    <div class="titleSeal"><img src="/crest.svg" alt=""></div>
+    <h2>Echoes of <span>Kerala</span></h2>
+    <div class="titleSubtitle">The Hidden Treasure</div>
+    <p>A forgotten morning in Vellara Hills.<br>A familiar voice calls your name.</p>
     <div class="startActions">
     <button id="loadAuto" hidden></button>
-    <button id="wake"><kbd>Enter</kbd> New game · Wake up</button>
-    <button id="options">Settings</button>
-    <button id="titleCredits">Credits</button>
-    </div><small id="progressInfo" role="status"></small>
+    <small id="progressInfo" role="status"></small>
+    <button id="wake">New game</button>
+    <button id="options"><svg viewBox="0 0 24 24"><path d="M4 7h7m5 0h4M4 17h3m5 0h8"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>Settings</button>
+    <button id="titleCredits"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Credits</button>
+    </div>
+    <small class="touchHint">Play in landscape · Fullscreen when supported</small>
+    </div>
   </section>
   <div id="chapterNotice" role="status"></div><aside id="objective" aria-live="polite" hidden><div class="chapterLabel"></div><strong></strong><small></small><div class="purse"></div></aside><section id="recollection" hidden><strong class="pieceMark" hidden></strong><div class="chapterLabel"></div><p></p><button id="skip">Skip · F</button></section>
   <div id="waypoint" hidden><i></i><span></span></div>
@@ -41,7 +47,7 @@ export function storyHud(
       <p class="signature">With love, Appuppan</p></div>
       <figure><img src="/fragment.svg" alt="A torn map tracing a path from home across the river to Lotus Temple. The trail breaks off to the east."><figcaption>Map fragment · Vellara</figcaption></figure>
     </div>
-    <div class="chapterLabel">Chapter II unlocked · I Inventory · J Journal · M Map</div>
+    <div class="chapterLabel">Chapter II unlocked · ${touchDevice ? 'Tap the book to see the map' : 'I Inventory · J Journal · M Map'}</div>
     <h2>A forgotten treasure awaits.</h2>
     <button id="continue"><kbd>F</kbd> Continue exploring</button>
   </section>`,
@@ -60,6 +66,7 @@ export function storyHud(
   const reel = get('recollection'),
     notice = get('chapterNotice')
   let lastChapter = 0
+  if (touchDevice) get('skip').textContent = 'Skip'
   get('skip').onclick = () => route.skip()
   const purse = objective.querySelector<HTMLElement>('.purse')!
   const point = new Vector3()
@@ -175,22 +182,25 @@ export function storyHud(
             : story.objective)
     objective.hidden = !text
     if (text && name.textContent !== text[0]) name.textContent = text[0]
-    if (text && help.textContent !== text[1]) help.textContent = text[1]
+    const hint = text && deviceHint(text[1])
+    if (hint && help.textContent !== hint) help.textContent = hint
     const extra = q
-      ? (route.garden
-          ? 'R Return to palace · '
-          : route.palace
-            ? 'R Return to courtyard · '
-            : route.underground && q.done.has('enter')
-              ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
-              : '') +
+      ? (touchDevice
+          ? ''
+          : route.garden
+            ? 'R Return to palace · '
+            : route.palace
+              ? 'R Return to courtyard · '
+              : route.underground && q.done.has('enter')
+                ? 'L Light · R ' + (q.done.has('fifth') ? 'Return' : 'Recover') + ' · '
+                : '') +
         (q.current.id === 'plates' ? q.plate + '/3 plates · ' : '') +
         (q.current.kind === 'pillar' ? q.pillars + '/3 pillars · ' : '') +
         '₹' +
         q.trade.money +
         ' · ' +
         q.fragments +
-        '/5 · J Journal' +
+        (touchDevice ? '/5' : '/5 · J Journal') +
         (q.tracked ? ' · ' + (typeof q.side === 'string' ? 'Meet ' + q.side : q.tracked.task) : '')
       : ''
     if (purse.textContent !== extra) purse.textContent = extra
