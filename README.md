@@ -84,3 +84,9 @@ Before distributing a build, check the individual files you plan to include.
 Run `npm run build` and publish only `dist/` after a successful build. The release check rejects private filenames, source maps and missing browser security rules. Cloudflare applies `public/_headers` to static files. The game runs as a top-level page and requires WebAssembly. Keep credentials outside browser code and the public directory. Anything bundled into the game, including puzzles and door combinations, is visible to players.
 
 Please keep the asset manifest and runtime notices with the game so the artists and library authors receive credit.
+
+### Cloudflare deployment
+
+The connected Workers build runs `npm run build` and deploys with the repository's `wrangler.jsonc`. Keep the Worker entry point alongside the static assets when deploying to Cloudflare. It reads the site-wide rules from `public/_headers` and adds a fresh random nonce to the script policy for each HTML response. Cloudflare uses that nonce for its injected challenge script. The HTML response is never cached. The game assets still use static delivery.
+
+Keep the header file as one site-wide block. Test with `npm test` and check two uncached page loads after deployment. Their script nonces should differ, no inline script permission should be added, and the game should open without CSP errors.
