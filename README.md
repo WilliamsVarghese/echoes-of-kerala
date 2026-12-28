@@ -77,6 +77,10 @@ Before distributing a build, check the individual files you plan to include.
 | Attributed Sketchfab models | Keep the creator credits, source links, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) links and modification notes. |
 | Temple wall relief and ridge shrine | `lotus-relief.glb` and `ridge.glb` are [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Replace them or get separate permission before commercial use. |
 | Character materials | Redistribution rights for Arjun’s outfit texture and the guest model remain unverified. Review those files and the likeness permissions flagged in the manifest before publishing a build. |
-| Optional local Suma model | The private Sketchfab Standard adaptation is excluded from Git. Build from a clean checkout to use the included fallback. Keep builds containing `src/life/suma.local.js` private. |
+| Optional local Suma model | Only the local development server uses the private Sketchfab Standard adaptation. Production uses the included Suma model even when the local file exists. |
+
+### Publishing safely
+
+Run `npm run build` and publish only `dist/` after a successful build. The release check rejects private filenames, source maps and missing browser security rules. Cloudflare applies `public/_headers` to static files. The game runs as a top-level page and requires WebAssembly. Keep credentials outside browser code and the public directory. Anything bundled into the game, including puzzles and door combinations, is visible to players.
 
 Please keep the asset manifest and runtime notices with the game so the artists and library authors receive credit.

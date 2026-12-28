@@ -217,8 +217,8 @@ export function neighbourView(w: Walker, source: Group) {
   return view
 }
 
-// The privately licensed tea seller is compiled locally by import-temple.
-const teaSeller = import.meta.env
+// Only the local dev server may load the private adaptation. Production uses Suma.glb.
+const teaSeller = import.meta.env?.DEV
   ? import.meta.glob<{ default: (w: Walker) => Promise<ReturnType<typeof importedView>> }>(
       './suma.local.js',
     )

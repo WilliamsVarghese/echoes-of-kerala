@@ -175,8 +175,16 @@ export function fieldBook(
     <button id="route">Open map</button>
     <p>I · Inventory &nbsp; J · Journal &nbsp; M · Map</p>
     </section><article class="folio"><h3>Field notes</h3>
-    ${hunt.entries.map((e) => `<h4>${e.title}</h4><p>${e.note}</p>`).join('')}
     <h4>Vellara</h4><p>${hunt.started ? 'Grandfather left a letter and half a map behind his sunset painting.' : 'The lane beside my house leads north into the fishing village. Madhavan often takes this road.'}</p></article></div>`
+    // Imported journal text must stay text even if the save format changes.
+    const location = page.querySelector('.folio h4')!
+    for (const entry of hunt.entries) {
+      const heading = document.createElement('h4')
+      const note = document.createElement('p')
+      heading.textContent = entry.title
+      note.textContent = entry.note
+      location.before(heading, note)
+    }
     bind('#hint', () => {
       hint = !hint
       journal()
