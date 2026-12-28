@@ -1,11 +1,14 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 // Git ignores do not prevent Vite from copying files in public/ into a deployment.
 export async function checkRelease(root: string) {
   const files = await readdir(root, { recursive: true, withFileTypes: true })
   for (const file of files) {
     if (file.name === '.gitkeep' && file.isFile()) continue
+    // Wrangler adds this control file at the asset root before its second build.
+    if (file.name === '.assetsignore' && file.isFile() && resolve(file.parentPath) === resolve(root))
+      continue
     if (
       file.name.startsWith('.') ||
       file.isSymbolicLink() ||

@@ -20,7 +20,10 @@ test('release check rejects private files nested under assets and missing polici
   await writeFile(join(root, '_headers'), '/*\n')
   await assert.rejects(checkRelease(root), /framing protection/)
   await writeFile(join(root, '_headers'), await readFile('public/_headers'))
+  await writeFile(join(root, '.assetsignore'), 'private/')
+  await checkRelease(root)
   for (const name of [
+    '.assetsignore',
     '.env.production',
     '.dev.vars',
     'suma.local-abc.js',

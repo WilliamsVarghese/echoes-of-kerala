@@ -232,7 +232,8 @@ export async function villagerView(w: Walker) {
           (await modelLoader().loadAsync('/assets/characters/Elder.glb')).scene,
           1.72 / 1.845,
         )
-      if (teaSeller['./suma.local.js']) return await (await teaSeller['./suma.local.js']()).default(w)
+      if (import.meta.env?.DEV && teaSeller['./suma.local.js'])
+        return await (await teaSeller['./suma.local.js']()).default(w)
     } catch (error) {
       console.warn('Using previous village model for ' + w.person.name, error)
     }
