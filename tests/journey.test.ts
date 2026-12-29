@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Journey } from '../src/story/Journey.ts'
+import { Journey, storySteps } from '../src/story/Journey.ts'
 import { chapters } from '../src/story/chapters.ts'
 
 test('a new journey has an empty purse and no tools, sequence breaks or previews', () => {
@@ -78,12 +78,24 @@ test('temple rubbings precede the archive and failed attempts offer hints', () =
   assert.equal(q.fragments, 2)
 })
 
-test('island admits early return, cannot skip repairs, never grants a duplicate fragment', () => {
+test('only the photograph chest requires a number combination across the ten chapters', () => {
+  const codes = storySteps.filter((s) => s.lock?.marks.every((mark) => /^\d+$/.test(mark)))
+  assert.deepEqual(
+    codes.map((s) => s.id),
+    ['chest'],
+  )
+})
+
+test('the fishing riddle requires the register and rewards the float only once', () => {
   const q = before('ravi')
   assert.ok(!q.finish('sail'))
-  for (const id of ['ravi', 'coir', 'resin', 'repair', 'sail', 'hut', 'log']) assert.ok(q.finish(id))
-  assert.ok(!q.finish('compartment', [3, 1, 4]))
-  assert.ok(q.finish('compartment', [1, 4, 3]))
+  for (const id of ['ravi', 'coir', 'resin', 'repair', 'sail', 'hut']) assert.ok(q.finish(id))
+  assert.ok(!q.finish('compartment', [1]))
+  assert.ok(q.finish('log'))
+  assert.ok(!q.finish('compartment', [0]))
+  assert.ok(!q.finish('compartment', [2]))
+  assert.equal(q.current.lock?.marks[1], 'Float')
+  assert.ok(q.finish('compartment', [1]))
   assert.ok(q.finish('letter'))
   assert.ok(q.finish('third'))
   q.endScene()
@@ -91,14 +103,16 @@ test('island admits early return, cannot skip repairs, never grants a duplicate 
   assert.equal(q.fragments, 3)
 })
 
-test('the dated diary requires all three pages in research order', () => {
+test('the last diary page unlocks the safe without a code, even after reloading', () => {
   const q = before('pageA')
-  assert.ok(!q.finish('safe', [6, 2, 9]))
-  for (const id of ['pageA', 'pageB', 'pageC']) assert.ok(q.finish(id))
-  assert.ok(!q.finish('safe', [6, 7, 8]))
-  assert.ok(q.finish('safe', [6, 2, 9]))
-  assert.ok(q.finish('fourth'))
-  assert.equal(q.fragments, 4)
+  for (const id of ['pageA', 'pageB', 'pageC']) {
+    assert.ok(!q.finish('safe'))
+    assert.ok(q.finish(id))
+  }
+  const loaded = Journey.from(q.checkpoint())!
+  assert.ok(loaded.finish('safe'))
+  assert.ok(loaded.finish('fourth'))
+  assert.equal(loaded.fragments, 4)
 })
 
 test('all six chapters can be finished on foot for zero rupees with five skippable memories', () => {

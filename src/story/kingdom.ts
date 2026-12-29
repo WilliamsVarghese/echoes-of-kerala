@@ -183,16 +183,15 @@ export const kingdom: Step[] = [
     help: 'F beside a pillar · Count its rings · J for the promise',
     at: pillars[1],
     kind: 'pillar',
-    note: 'The first pillar split open. The key case bears the numbers of the pillars in the order I touched them.',
+    note: 'The pillar with one ring split open. A bronze key glints inside.',
   },
   {
     chapter: 8,
     id: 'royalKey',
-    title: 'Open the hidden key case',
+    title: 'Take the royal key',
     help: 'Look beneath the single ring',
     at: pillars[0],
     range: 1.55,
-    lock: { marks: ['1', '2', '3'], answer: [1, 2, 0], hint: 'Two hands, three voices, one home.' },
     item: 'Royal key',
     note: 'The narrow end fits the bronze door in the north wall.',
   },
@@ -279,7 +278,7 @@ export const kingdom: Step[] = [
     help: 'Follow the western path',
     at: markers[0],
     range: 1.65,
-    note: 'Two strips of cloth. On the back, in Father’s hand, “Count the ties, from camp to case.”',
+    note: 'Father wrote on the back of the red cloth. “I tied a strip like this around the recorder case.”',
   },
   {
     chapter: 9,
@@ -288,7 +287,7 @@ export const kingdom: Step[] = [
     help: 'Check the next red stake',
     at: markers[1],
     range: 1.65,
-    note: 'Three strips this time. Devan dragged the expedition cases west to his shelter.',
+    note: 'The same red cloth. Drag marks lead west from the stake to Devan’s shelter.',
   },
   {
     chapter: 9,
@@ -302,14 +301,9 @@ export const kingdom: Step[] = [
   {
     chapter: 9,
     id: 'case',
-    title: 'Unlock the recorder case',
-    help: 'Count the ties on both stakes and the case',
+    title: 'Untie the recorder case',
+    help: 'Look for the case wrapped in red cloth',
     at: hideout,
-    lock: {
-      marks: ['1', '2', '3'],
-      answer: [1, 2, 0],
-      hint: 'Two on the first marker, three on the second, one around the case.',
-    },
   },
   {
     chapter: 9,

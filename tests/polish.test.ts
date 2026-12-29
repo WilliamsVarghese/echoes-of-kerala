@@ -7,10 +7,27 @@ import { ambience } from '../src/audio/Soundscape.ts'
 import { edge, northEdge } from '../src/world/terrain.ts'
 import { home } from '../src/world/regions/west.ts'
 
+test('the 24-minute cycle gives 18 minutes to daylight and 6 to night', () => {
+  const sky = new Climate()
+  sky.restore(6)
+  for (const hour of [12, 18, 0, 6]) {
+    sky.tick(hour === 12 || hour === 18 ? 540 : 180, false)
+    assert.equal(sky.hour, hour)
+  }
+  assert.equal(sky.elapsed, 1440)
+  sky.restore(17.5)
+  sky.tick(60, false)
+  assert.equal(sky.hour, 18.5)
+  sky.restore(5.5)
+  sky.tick(60, false)
+  assert.equal(sky.hour, 6.5)
+  sky.tick(1440, false)
+  assert.equal(sky.hour, 6.5)
+})
 test('clock wraps at midnight, holds the temple sunset and resumes after the lotus', () => {
   const sky = new Climate()
   sky.restore(23.5)
-  sky.tick(60, false)
+  sky.tick(30, false)
   assert.equal(sky.hour, 0.5)
   assert.equal(sky.daylight, 0)
   sky.tick(120, true)

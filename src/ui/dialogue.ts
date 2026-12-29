@@ -35,18 +35,33 @@ export function createDialogue(
   const who = talk.querySelector('span')!
   const panel = hud.querySelector<HTMLElement>('#conversation')!
   const line = panel.querySelector('p')!
+  let remaining: string[] = []
   function speak(message: string) {
-    line.replaceChildren()
-    message.split('\n').forEach((speech, i) => {
-      if (i) line.append('\n')
-      const split = speech.indexOf(' · ')
-      if (split > 0) {
-        const name = document.createElement('strong')
-        name.textContent = speech.slice(0, split)
-        line.append(name, '  ·  ', speech.slice(split + 3))
-      } else line.append(speech)
-    })
+    remaining = message.split('\n')
+    nextLine()
   }
+  function nextLine() {
+    const speech = remaining.shift()
+    if (speech === undefined) return false
+    line.replaceChildren()
+    const split = speech.indexOf(' · ')
+    if (split > 0) {
+      const name = document.createElement('strong')
+      name.textContent = speech.slice(0, split)
+      line.append(name, '  ·  ', speech.slice(split + 3))
+    } else line.append(speech)
+    return true
+  }
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!input.talking || input.paused || event.button !== 0) return
+      if (event.target instanceof Element && event.target.closest('button, dialog, a, input, select'))
+        return
+      nextLine()
+    },
+    true,
+  )
   const question = panel.querySelector<HTMLButtonElement>('#storyQuestion')!
   function askStory() {
     if (!story.canAsk && question.hidden) return
@@ -98,6 +113,7 @@ export function createDialogue(
   topics[0].onclick = () => ask(0)
   topics[1].onclick = () => ask(1)
   input.dialogueKey = (code) => {
+    if (code === 'Enter' || code === 'NumpadEnter') return nextLine()
     if (code === 'KeyF' || code === 'Escape') life.speaker ? close() : open()
     else if (code === 'Digit1' || code === 'Numpad1') ask(0)
     else if (code === 'Digit2' || code === 'Numpad2') ask(1)

@@ -87,7 +87,8 @@ body:has(#fieldBook[open] .lineTitle)
   background: #ffda88;
   box-shadow: 0 0 6px #ffd98288;
 }
-#page:has(.speech[role='button']) {
+#fieldBook:has(.speech[role='button'])::backdrop,
+#fieldBook:has(.speech[role='button']) {
   cursor: pointer;
 }
 #page .speech[role='button']:focus-visible {

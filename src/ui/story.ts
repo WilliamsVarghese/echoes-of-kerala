@@ -68,6 +68,30 @@ export function storyHud(
   let lastChapter = 0
   if (touchDevice) get('skip').textContent = 'Skip'
   get('skip').onclick = () => route.skip()
+  const lineSeconds = 3.7
+  function memoryFor(scene: number | string) {
+    return typeof scene === 'number' ? (memories[scene - 1] ?? laterMemories[scene - 6]) : undefined
+  }
+  function advanceScene() {
+    const q = story.journey
+    if (!q || q.scene === undefined) return
+    const lines = memoryFor(q.scene)?.lines ?? route.lines
+    const next = Math.floor(q.elapsed / lineSeconds) + 1
+    if (next < lines.length) q.elapsed = next * lineSeconds
+    else route.skip()
+  }
+  // Check before a click on the previous conversation can start a new scene.
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (input.paused || input.reading || story.journey?.scene === undefined || event.button !== 0)
+        return
+      if (event.target instanceof Element && event.target.closest('button, dialog, a, input, select'))
+        return
+      advanceScene()
+    },
+    true,
+  )
   const purse = objective.querySelector<HTMLElement>('.purse')!
   const point = new Vector3()
   function action() {
@@ -78,7 +102,8 @@ export function storyHud(
   get('wake').onclick = inspect.onclick = get('continue').onclick = action
   input.storyKey = (code) => {
     if (story.journey?.scene !== undefined) {
-      if (['Escape', 'KeyF', 'Space', 'Enter'].includes(code)) route.skip()
+      if (code === 'Enter' || code === 'NumpadEnter') advanceScene()
+      else if (['Escape', 'KeyF', 'Space'].includes(code)) route.skip()
       return true
     }
     if (story.locked) {
@@ -117,8 +142,7 @@ export function storyHud(
     const scene = q?.scene
     reel.hidden = scene === undefined
     if (q && scene !== undefined) {
-      const memory =
-        typeof scene === 'number' ? (memories[scene - 1] ?? laterMemories[scene - 6]) : undefined
+      const memory = memoryFor(scene)
       const seal = reel.querySelector<HTMLElement>('.pieceMark')!
       seal.hidden = typeof scene !== 'number' || scene > 5
       if (typeof scene === 'number' && scene <= 5 && seal.textContent !== seals[scene - 1])
@@ -133,7 +157,7 @@ export function storyHud(
         ? (typeof scene === 'number' && scene > 5 ? 'Memory · ' : 'Map fragment ' + scene + ' / 5 · ') +
           memory.title
         : route.caption
-      const subtitle = lines[Math.min(lines.length - 1, Math.floor(q.elapsed / 3.7))][q.language]
+      const subtitle = lines[Math.min(lines.length - 1, Math.floor(q.elapsed / lineSeconds))][q.language]
       const h = reel.querySelector('div')!,
         p = reel.querySelector('p')!
       if (h.textContent !== title) h.textContent = title

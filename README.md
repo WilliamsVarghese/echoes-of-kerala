@@ -12,6 +12,7 @@ Talk to Leela, pick up your bag and journal, and follow the village road. The ma
 
 - **Clues** · Check the journal for discoveries and replay unlocked memories. Use the map to set a waypoint or put together the map fragments.
 - **Language** · Switch between English and Malayalam for story dialogue in the journal under **Subtitles**.
+- **Daylight** · Each 24-minute cycle gives you 18 minutes from sunrise to sunset and 6 minutes from sunset to sunrise.
 - **Progress** · The game saves in your browser. Use the pause menu to make a manual save, or export a save before changing devices or clearing browser data. Import it on the other device to continue.
 - **Performance** · Use a WebGL 2 browser with hardware acceleration. If movement feels slow, try Low or Medium under **Controls & graphics**.
 
@@ -27,7 +28,8 @@ Choose **Settings → Advanced graphics** to adjust fog, bloom and ambient occlu
 | --- | --- |
 | Walk, run, jump | **W A S D**, hold **Shift**, **Space** |
 | Look around, zoom, centre camera | Drag or use arrow keys, scroll, **C** |
-| Talk, inspect, advance dialogue | **F** |
+| Talk or inspect | **F** |
+| Advance a conversation | Click or tap anywhere, **Enter** or **F** |
 | Choose a reply | Number keys or click |
 | Inventory, journal, map | **I**, **J**, **M** |
 | Mount or dismount a bicycle | **E** |

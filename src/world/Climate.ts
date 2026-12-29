@@ -5,6 +5,20 @@ export type Weather = (typeof weatherModes)[number]
 const cycle: Weather[] = ['Clear', 'Mist', 'Clear', 'Rain', 'Mist', 'Clear', 'Rain']
 const smooth = MathUtils.smoothstep
 
+// Map the 06:00–18:00 solar arc to 18 real minutes and the rest to six.
+// Advance in cycle seconds so crossing dawn or dusk never loses time.
+const daySeconds = 18 * 60
+const nightSeconds = 6 * 60
+function advanceHour(hour: number, dt: number) {
+  const sinceDawn = hour < 6 ? hour + 18 : hour - 6
+  const seconds =
+    sinceDawn < 12 ? (sinceDawn * daySeconds) / 12 : daySeconds + ((sinceDawn - 12) * nightSeconds) / 12
+  const next = (seconds + dt) % (daySeconds + nightSeconds)
+  return next < daySeconds
+    ? 6 + (next * 12) / daySeconds
+    : (18 + ((next - daySeconds) * 12) / nightSeconds) % 24
+}
+
 export class Climate {
   hour = 8
   elapsed = 0
@@ -46,7 +60,7 @@ export class Climate {
     if (lotusPending) {
       if (!this.sunset) this.hour = 17.55
       this.hour = MathUtils.damp(this.hour, 17.7, 1, dt)
-    } else this.hour = (this.hour + dt / 60) % 24
+    } else this.hour = advanceHour(this.hour, dt)
     this.sunset = lotusPending
     this.rain = MathUtils.damp(this.rain, Number(this.current === 'Rain'), 0.85, dt)
     this.mist = MathUtils.damp(this.mist, Number(this.current === 'Mist'), 0.55, dt)

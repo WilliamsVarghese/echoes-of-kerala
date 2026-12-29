@@ -75,26 +75,37 @@ export function journeyPages(
     if (input.paused) return
     show('Action', '<h2 class="lineTitle"></h2><p class="speech" aria-live="polite"></p>')
     page.querySelector('h2')!.textContent = title
-    page.querySelector('p')!.textContent = line
+    const speech = page.querySelector('p')!
+    speech.textContent = line
+    // showModal may focus the close button. Start each new line on its text
+    // so Enter advances, while Tab still lets players activate controls.
+    speech.tabIndex = -1
+    speech.focus({ preventScroll: true })
   }
   function clickThrough(advance: () => void) {
     choices.push(advance)
     const speech = page.querySelector<HTMLElement>('.speech')!
     speech.setAttribute('role', 'button')
-    speech.setAttribute('aria-keyshortcuts', 'F')
+    speech.setAttribute('aria-keyshortcuts', 'Enter F')
     speech.tabIndex = 0
     speech.onkeydown = (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return
+      if (event.key !== ' ') return
       event.preventDefault()
       if (!event.repeat) advance()
     }
   }
-  // An answer or language click can replace the page before it bubbles up.
-  // Only advance clicks that started on the current, non-interactive content.
-  page.addEventListener('click', (event) => {
+  function advanceLine() {
+    if (tab !== 'Action' || choices.length !== 1) return false
+    choices[0]()
+    return true
+  }
+  // The modal backdrop targets the dialog itself. Ignore controls, including
+  // those that replaced their own page before the click bubbled here.
+  book.addEventListener('click', (event) => {
     const target = event.target
-    if (!(target instanceof Element) || !page.contains(target) || target.closest('button')) return
-    if (page.querySelector('.speech[role="button"]')) choices[0]?.()
+    if (!active() || !book.open || input.paused || event.button !== 0) return
+    if (!(target instanceof Element) || !book.contains(target) || target.closest('button')) return
+    advanceLine()
   })
   function say(title: string, lines: Line[], finish: () => void = close) {
     index = 0
@@ -361,6 +372,16 @@ export function journeyPages(
     }
     if (s.lock) {
       const { marks, answer, hint } = s.lock
+      if (answer.length === 1) {
+        text(s.title, s.help)
+        marks.forEach((mark, i) =>
+          choice(mark, () => {
+            done([i])
+            if (!q.done.has(s.id)) page.querySelector('.speech')!.textContent = hint
+          }),
+        )
+        return
+      }
       const values = answer.map(() => 0)
       show(
         'Puzzle',
@@ -657,7 +678,10 @@ export function journeyPages(
     }
     if (book.open) {
       if (code === 'Escape') close()
-      else if (code === 'KeyF') choices[0]?.()
+      else if (code === 'Enter' || code === 'NumpadEnter') {
+        if (document.activeElement instanceof HTMLButtonElement) return false
+        return advanceLine()
+      } else if (code === 'KeyF') choices[0]?.()
       else if (/^(Digit|Numpad)[1-9]$/.test(code)) choices[Number(code.at(-1)) - 1]?.()
       else return false
       return true

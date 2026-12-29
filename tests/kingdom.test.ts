@@ -73,10 +73,11 @@ test('Chapter 9 stages the pursuit, requires both clues and survives reload duri
   assert.equal(meeraAt(q).x, 56)
   for (const id of ['camp', 'diary', 'invoice', 'warning']) assert.ok(q.finish(id))
   assert.ok(devanAt(q))
-  assert.ok(!q.finish('case', [1, 2, 0]))
-  for (const id of ['trailOne', 'trailTwo', 'hideout']) assert.ok(q.finish(id))
-  assert.ok(!q.finish('case', [0, 1, 2]))
-  assert.ok(q.finish('case', [1, 2, 0]))
+  for (const id of ['trailOne', 'trailTwo', 'hideout']) {
+    assert.ok(!q.finish('case'))
+    assert.ok(q.finish(id))
+  }
+  assert.ok(q.finish('case'))
   assert.ok(q.finish('tape'))
   const r = Journey.from(q.checkpoint())!
   assert.ok(devanAt(r))
@@ -118,9 +119,9 @@ test('Chapter 8 persists mirror angles and pillar sequence, rejects skips and un
   assert.ok(loaded.activate(1))
   assert.ok(!loaded.activate(0))
   assert.equal(loaded.pillars, 0)
+  assert.ok(!loaded.finish('royalKey'))
   for (const i of [1, 2, 0]) assert.ok(loaded.activate(i))
-  assert.ok(!loaded.finish('royalKey', [0, 1, 2]))
-  assert.ok(loaded.finish('royalKey', [1, 2, 0]))
+  assert.ok(loaded.finish('royalKey'))
   for (const id of ['royalDoor', 'charter', 'records']) assert.ok(loaded.finish(id))
   assert.equal(loaded.scene, 7)
   assert.ok(!Journey.from({ ...loaded.checkpoint(), pillars: 1 }))
